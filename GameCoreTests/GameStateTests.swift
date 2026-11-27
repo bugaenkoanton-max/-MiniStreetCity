@@ -1,0 +1,272 @@
+import XCTest
+@testable import GameCore
+
+final class GameStateTests: XCTestCase {
+    func testCitySpawnsAreClearAndRoadsConnectTheMap() {
+        let state = GameState()
+        let layout = state.layout
+
+        XCTAssertEqual(layout.buildings.count, 16)
+        XCTAssertTrue(layout.isClear(at: state.player.position, radius: 0.42))
+        XCTAssertTrue(layout.isClear(at: state.car.position, radius: 1.85))
+        XCTAssertTrue(state.enemies.allSatisfy { layout.isClear(at: $0.position, radius: 0.54) })
+        XCTAssertTrue(state.pickups.allSatisfy { layout.isClear(at: $0.position, radius: 1) })
+
+        for center in layout.roadCenters {
+            XCTAssertEqual(layout.clearDistance(from: SIMD2(center, -64), direction: SIMD2(0, 1), maximum: 128), 128)
+            XCTAssertEqual(layout.clearDistance(from: SIMD2(-64, center), direction: SIMD2(1, 0), maximum: 128), 128)
+        }
+    }
+
+    func testJoystickUsesCameraAxesAndClampsDiagonalSpeed() {
+        var straight = GameState()
+        var diagonal = straight
+
+        advance(&straight, for: 1, movement: SIMD2(0, 1), yaw: .pi / 2)
+        advance(&diagonal, for: 1, movement: SIMD2(1, 1), yaw: .pi / 2)
+
+        XCTAssertEqual(straight.player.position.x, 5.3, accuracy: 0.001)
+        XCTAssertEqual(straight.player.position.y, 20, accuracy: 0.001)
+        XCTAssertEqual(length(diagonal.player.position - SIMD2(0, 20)), 5.3, accuracy: 0.001)
+    }
+
+    func testWalkingSlidesAlongBuildingAndStopsAtCityBoundary() {
+        var state = GameState()
+        let building = state.layout.buildings[10]
+        let facade = building.position.x - building.size.x / 2
+        state.player.position = SIMD2(facade - 1, building.position.y)
+
+        advance(&state, for: 1, movement: SIMD2(1, 1))
+        XCTAssertLessThanOrEqual(state.player.position.x, facade - 0.42)
+        XCTAssertLessThan(state.player.position.y, building.position.y - 3)
+
+        state.player.position = SIMD2(65, 0)
+        advance(&state, for: 1, movement: SIMD2(1, 0))
+        XCTAssertLessThanOrEqual(state.player.position.x, state.layout.halfExtent - 0.42)
+        XCTAssertGreaterThan(state.player.position.x, 65)
+    }
+
+    func testWalkToCarEnterDriveSteerAndExit() {
+        var state = GameState()
+
+        XCTAssertFalse(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertFalse(state.isDriving)
+
+        advance(&state, for: 0.6, movement: SIMD2(0, 1))
+        XCTAssertTrue(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertTrue(state.isDriving)
+        XCTAssertEqual(state.player.position, state.car.position)
+
+        let parkedPosition = state.car.position
+        advance(&state, for: 0.7, movement: SIMD2(0.35, 1))
+        XCTAssertLessThan(state.car.position.y, parkedPosition.y - 2)
+        XCTAssertGreaterThan(state.car.position.x, parkedPosition.x)
+        XCTAssertGreaterThan(state.car.yaw, 0)
+        XCTAssertFalse(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertTrue(state.isDriving)
+
+        advance(&state, for: 0.6, movement: .zero)
+        XCTAssertTrue(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertFalse(state.isDriving)
+        XCTAssertEqual(state.car.speed, 0)
+        XCTAssertGreaterThan(length(state.player.position - state.car.position), 2)
+        XCTAssertTrue(state.layout.isClear(at: state.player.position, radius: 0.42))
+    }
+
+    func testExitFallsBackToOpenSide() {
+        var state = GameState()
+        state.car.position = SIMD2(64, 0)
+        state.player.position = state.car.position
+        state.isDriving = true
+
+        XCTAssertTrue(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+
+        XCTAssertFalse(state.isDriving)
+        XCTAssertLessThan(state.player.position.x, state.car.position.x)
+        XCTAssertTrue(state.layout.isClear(at: state.player.position, radius: 0.42))
+    }
+
+    func testReverseAndShootInputWhileDriving() {
+        var state = GameState()
+        state.player.position = state.car.position
+        state.isDriving = true
+
+        let parkedPosition = state.car.position
+        let events = advance(&state, for: 1, movement: SIMD2(0, -1), fire: true)
+
+        XCTAssertLessThan(state.car.speed, 0)
+        XCTAssertGreaterThan(state.car.position.y, parkedPosition.y + 3)
+        XCTAssertFalse(events.contains { event in
+            if case .shot = event { return true }
+            return false
+        })
+    }
+
+    func testCarStopsBeforeCollidingWithBuilding() {
+        var state = GameState()
+        let building = state.layout.buildings[10]
+        let facade = building.position.x - building.size.x / 2
+        state.car.position = SIMD2(facade - 2, building.position.y)
+        state.car.yaw = .pi / 2
+        state.car.speed = 12
+        state.player.position = state.car.position
+        state.isDriving = true
+
+        state.update(deltaTime: 0.02, movement: SIMD2(0, 1), cameraYaw: 0)
+
+        XCTAssertEqual(state.car.speed, 0)
+        XCTAssertLessThanOrEqual(state.car.position.x, facade - 1.85)
+    }
+
+    func testShotCooldownAndDefeatedEnemyDropsCashOnce() throws {
+        var state = GameState()
+        state.enemies[0].position = SIMD2(0, 10)
+
+        let first = state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, fire: true)
+        guard case .shot(_, _, true) = try XCTUnwrap(first.first) else {
+            return XCTFail("Expected the shot to hit the robot")
+        }
+        XCTAssertEqual(state.enemies.first?.health, 1)
+
+        let held = state.update(deltaTime: 0.1, movement: .zero, cameraYaw: 0, fire: true)
+        XCTAssertTrue(held.isEmpty)
+        XCTAssertEqual(state.enemies.first?.health, 1)
+
+        advance(&state, for: 0.24, movement: .zero, fire: true)
+        XCTAssertEqual(state.enemiesDefeated, 1)
+        XCTAssertEqual(state.pickups.filter { $0.id == 100 }.map(\.amount), [50])
+
+        let defeatedCash = try XCTUnwrap(state.pickups.first { $0.id == 100 })
+        state.player.position = defeatedCash.position
+        let collected = state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0)
+        XCTAssertTrue(collected.contains(.collected(amount: 50)))
+        XCTAssertEqual(state.money, 50)
+        XCTAssertFalse(state.pickups.contains { $0.id == 100 })
+        XCTAssertFalse(state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0).contains(.collected(amount: 50)))
+    }
+
+    func testBuildingAndParkedCarBlockShots() throws {
+        var state = GameState()
+        let building = state.layout.buildings[10]
+        let left = building.position.x - building.size.x / 2
+        let right = building.position.x + building.size.x / 2
+        state.player.position = SIMD2(left - 1, building.position.y)
+        state.enemies = [EnemyState(id: 0, position: SIMD2(right + 1, building.position.y))]
+
+        let blockedByBuilding = state.update(deltaTime: 0.01, movement: .zero, cameraYaw: .pi / 2, fire: true)
+        guard case let .shot(_, endAtWall, hitEnemy) = try XCTUnwrap(blockedByBuilding.first) else {
+            return XCTFail("Expected a shot at the building")
+        }
+        XCTAssertFalse(hitEnemy)
+        XCTAssertEqual(endAtWall.x, left, accuracy: 0.0001)
+
+        state = GameState()
+        state.player.position.x = state.car.position.x
+        state.enemies = [EnemyState(id: 0, position: SIMD2(state.car.position.x, 8))]
+        let blockedByCar = state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, fire: true)
+        guard case let .shot(_, endAtCar, hitEnemy) = try XCTUnwrap(blockedByCar.first) else {
+            return XCTFail("Expected a shot at the car")
+        }
+        XCTAssertFalse(hitEnemy)
+        XCTAssertEqual(endAtCar.y, state.car.position.y + 1.85, accuracy: 0.0001)
+    }
+
+    func testRobotChasesAndDealsRateLimitedDamageUntilDefeat() {
+        var state = GameState()
+        state.enemies = [EnemyState(id: 0, position: SIMD2(0, 17.5))]
+
+        advance(&state, for: 0.3, movement: .zero)
+        XCTAssertGreaterThan(state.enemies[0].position.y, 17.5)
+        XCTAssertEqual(state.player.health, PlayerState.maximumHealth)
+        advance(&state, for: 0.5, movement: .zero)
+        XCTAssertEqual(state.player.health, PlayerState.maximumHealth - 16)
+        advance(&state, for: 0.3, movement: .zero)
+        XCTAssertEqual(state.player.health, PlayerState.maximumHealth - 16)
+
+        advance(&state, for: 6, movement: .zero)
+        XCTAssertTrue(state.isGameOver)
+        XCTAssertEqual(state.player.health, 0)
+        let playerPosition = state.player.position
+        XCTAssertTrue(state.update(deltaTime: 0.1, movement: SIMD2(1, 0), cameraYaw: 0, fire: true).isEmpty)
+        XCTAssertEqual(state.player.position, playerPosition)
+    }
+
+    func testVictoryRequiresClearingLastEnemyAndCollectingItsMoney() {
+        var state = GameState()
+        state.pickups = []
+        state.enemies = [EnemyState(id: 0, position: SIMD2(0, 15), health: 1)]
+
+        XCTAssertFalse(state.isVictory)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, fire: true)
+        XCTAssertTrue(state.enemies.isEmpty)
+        XCTAssertFalse(state.isVictory)
+
+        advance(&state, for: 0.9, movement: SIMD2(0, 1))
+        XCTAssertEqual(state.money, 50)
+        XCTAssertTrue(state.isVictory)
+        XCTAssertFalse(state.isGameOver)
+    }
+
+    func testDefaultMissionCanBeCompletedUsingOnlyGameInput() {
+        var state = GameState()
+        let roadRoute: [SIMD2<Float>] = [
+            SIMD2(0, 42), SIMD2(0, 0), SIMD2(42, 0), SIMD2(42, 32), SIMD2(42, 0),
+            SIMD2(-42, 0), SIMD2(-42, 18), SIMD2(-42, -42), SIMD2(0, -42), SIMD2(0, -7),
+        ]
+
+        for waypoint in roadRoute {
+            for _ in 0..<1_300 {
+                let position = state.player.position
+                let nearbyCash = state.pickups.first { pickup in
+                    let offset = pickup.position - position
+                    let distance = length(offset)
+                    return distance < 2.7 && distance > 0 &&
+                        state.layout.clearDistance(from: position, direction: offset, maximum: distance, padding: 0.42) >= distance
+                }
+                let offset = (nearbyCash?.position ?? waypoint) - position
+                let distance = length(offset)
+                if distance < 0.2 || state.isVictory || state.isGameOver { break }
+
+                let visibleEnemy = state.enemies
+                    .filter { enemy in
+                        let offset = enemy.position - position
+                        let distance = length(offset)
+                        return distance < 27 &&
+                            state.layout.clearDistance(from: position, direction: offset, maximum: distance) >= distance
+                    }
+                    .min { length($0.position - position) < length($1.position - position) }
+                let yaw = heading(visibleEnemy.map { $0.position - position } ?? offset)
+                let facing = forward(yaw)
+                let right = SIMD2(-facing.y, facing.x)
+                let direction = offset / distance
+                let movement = SIMD2(dot(direction, right), dot(direction, facing))
+                state.update(deltaTime: 1.0 / 60, movement: movement, cameraYaw: yaw, fire: visibleEnemy != nil)
+            }
+        }
+
+        XCTAssertEqual(state.enemiesDefeated, state.totalEnemies)
+        XCTAssertEqual(state.money, 500, "Remaining pickups: \(state.pickups.map(\.id))")
+        XCTAssertTrue(state.isVictory)
+    }
+
+    @discardableResult
+    private func advance(
+        _ state: inout GameState,
+        for seconds: Float,
+        movement: SIMD2<Float>,
+        yaw: Float = 0,
+        fire: Bool = false
+    ) -> [GameEvent] {
+        var events: [GameEvent] = []
+        let frames = Int((seconds * 60).rounded())
+        for _ in 0..<frames {
+            events.append(contentsOf: state.update(deltaTime: 1.0 / 60, movement: movement, cameraYaw: yaw, fire: fire))
+        }
+        return events
+    }
+}

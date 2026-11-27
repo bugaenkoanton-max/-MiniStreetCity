@@ -1,0 +1,104 @@
+name: iOS tests and unsigned IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: Test and package for iPhone
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      LC_ALL: C
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Xcode and SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+          version="$(xcodebuild -version | awk '/^Xcode / { print $2 }')"
+          [[ "${version%%.*}" -ge 16 ]]
+          mkdir -p "$RUNNER_TEMP/ministreetcity"
+          printf 'BUILD_ROOT=%s\n' "$RUNNER_TEMP/ministreetcity" >> "$GITHUB_ENV"
+
+      - name: Run gameplay tests
+        run: swift test --scratch-path "$BUILD_ROOT/core"
+
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$BUILD_ROOT/simulator" \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Build unsigned iPhone app
+        run: |
+          xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$BUILD_ROOT/device" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+
+      - name: Validate and package unsigned IPA
+        run: |
+          app="$BUILD_ROOT/device/Build/Products/Release-iphoneos/MiniStreetCity.app"
+          executable="$app/MiniStreetCity"
+
+          test -f "$app/Info.plist"
+          test -x "$executable"
+          test -f "$app/Assets.car"
+          test ! -e "$app/embedded.mobileprovision"
+          test ! -e "$app/_CodeSignature"
+
+          xcrun lipo -verify_arch arm64 "$executable"
+          xcrun vtool -show-build "$executable" > "$BUILD_ROOT/macho-build.txt"
+          grep -Eiq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$BUILD_ROOT/macho-build.txt"
+
+          if codesign --display "$executable" > "$BUILD_ROOT/executable-signature.txt" 2>&1; then
+            codesign --remove-signature "$executable"
+          fi
+          if codesign --display "$app" > "$BUILD_ROOT/codesign.txt" 2>&1; then
+            cat "$BUILD_ROOT/codesign.txt" >&2
+            echo "::error::The iPhone app was signed."
+            exit 1
+          fi
+          cat "$BUILD_ROOT/codesign.txt"
+          grep -Fq 'code object is not signed at all' "$BUILD_ROOT/codesign.txt"
+
+          mkdir -p "$BUILD_ROOT/staging/Payload" "$BUILD_ROOT/download"
+          ditto "$app" "$BUILD_ROOT/staging/Payload/MiniStreetCity.app"
+          ipa="$BUILD_ROOT/download/MiniStreetCity-unsigned.ipa"
+          (
+            cd "$BUILD_ROOT/staging"
+            zip -q -r "$ipa" Payload
+          )
+
+          unzip -tq "$ipa"
+          unzip -p "$ipa" Payload/MiniStreetCity.app/Info.plist | cmp "$app/Info.plist" -
+          unzip -p "$ipa" Payload/MiniStreetCity.app/MiniStreetCity | cmp "$executable" -
+          (
+            cd "$BUILD_ROOT/download"
+            shasum -a 256 MiniStreetCity-unsigned.ipa > MiniStreetCity-unsigned.ipa.sha256
+          )
+
+      - name: Upload unsigned IPA
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniStreetCity-unsigned
+          path: |
+            ${{ env.BUILD_ROOT }}/download/MiniStreetCity-unsigned.ipa
+            ${{ env.BUILD_ROOT }}/download/MiniStreetCity-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Write download link
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          printf '### Mini Street City\n\n[Скачать архив с неподписанным IPA](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
