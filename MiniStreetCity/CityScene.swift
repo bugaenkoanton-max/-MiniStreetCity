@@ -296,7 +296,7 @@ private final class Figure {
 
         switch kind {
         case .player:
-            addHuman(jacket: 0x198D7D, shirt: 0xDDFFF0, trousers: 0x304A64, skin: 0xDCA179, hair: 0x302D31)
+            addHuman(jacket: 0x198D7D, shirt: 0xDDFFF0, trousers: 0x304A64, skin: 0xE4B18F, hair: 0x806044, customHead: true)
         case .companion(.tolik):
             addHuman(jacket: 0xED9635, shirt: 0xFFF4D7, trousers: 0x4E596C, skin: 0xD4916D, hair: 0x4B302A)
         case .companion(.roma):
@@ -315,23 +315,29 @@ private final class Figure {
         arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
     }
 
-    private func addHuman(jacket: UInt32, shirt: UInt32, trousers: UInt32, skin: UInt32, hair: UInt32) {
+    private func addHuman(jacket: UInt32, shirt: UInt32, trousers: UInt32, skin: UInt32, hair: UInt32, customHead: Bool = false) {
         part(torso, [0.44, 0.54, 0.27], [0, 1.12, 0], jacket, 0.13)
         part(torso, [0.36, 0.19, 0.26], [0, 0.88, 0], trousers, 0.09)
         part(torso, [0.18, 0.12, 0.06], [0, 1.32, -0.12], shirt, 0.028)
         part(torso, [0.14, 0.18, 0.14], [0, 1.43, 0], skin, 0.065)
 
-        let head = CityArt.sphere(radius: 0.20, color: skin)
-        head.position = [0, 1.61, 0]
-        head.scale = [0.87, 1.09, 0.92]
-        torso.addChild(head)
-        let cap = CityArt.sphere(radius: 0.20, color: hair)
-        cap.position = [0, 1.73, 0.035]
-        cap.scale = [0.88, 0.48, 0.79]
-        torso.addChild(cap)
+        if customHead {
+            addPlayerHead(skin: skin, hair: hair)
+        } else {
+            let head = CityArt.sphere(radius: 0.20, color: skin)
+            head.position = [0, 1.61, 0]
+            head.scale = [0.87, 1.09, 0.92]
+            torso.addChild(head)
+            let cap = CityArt.sphere(radius: 0.20, color: hair)
+            cap.position = [0, 1.73, 0.035]
+            cap.scale = [0.88, 0.48, 0.79]
+            torso.addChild(cap)
+        }
 
         for side: Float in [-1, 1] {
-            part(torso, [0.033, 0.033, 0.023], [side * 0.072, 1.65, -0.164], 0x302D31, 0.01)
+            if !customHead {
+                part(torso, [0.033, 0.033, 0.023], [side * 0.072, 1.65, -0.164], 0x302D31, 0.01)
+            }
             let arm = limb(at: [side * 0.23, 1.32, 0])
             arms.append(arm)
             part(arm, [0.145, 0.29, 0.16], [side * 0.048, -0.09, 0], jacket, 0.07)
@@ -344,6 +350,58 @@ private final class Figure {
             part(leg, [0.16, 0.38, 0.185], [0, -0.60, 0.012], trousers, 0.078)
             part(leg, [0.17, 0.12, 0.28], [0, -0.802, -0.048], 0xE7EFEC, 0.05)
         }
+    }
+
+    // Original stylized geometry for the main character only. Front is -Z.
+    private func addPlayerHead(skin: UInt32, hair: UInt32) {
+        func oval(_ center: SIMD3<Float>, _ halfSize: SIMD3<Float>, _ tint: UInt32,
+                  tilt: Float = 0) {
+            let entity = CityArt.sphere(radius: 0.20, color: tint)
+            entity.position = center
+            entity.scale = halfSize / 0.20
+            entity.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
+            torso.addChild(entity)
+        }
+
+        oval([0, 1.616, 0], [0.153, 0.207, 0.171], skin)
+        oval([0, 1.51, -0.022], [0.113, 0.094, 0.135], skin)
+        oval([0, 1.605, -0.166], [0.027, 0.049, 0.036], skin)
+        oval([0, 1.548, -0.164], [0.045, 0.008, 0.009], 0xA76D61)
+        for side: Float in [-1, 1] {
+            oval([side * 0.151, 1.61, 0.008], [0.028, 0.054, 0.035], skin)
+            oval([side * 0.169, 1.613, -0.014], [0.010, 0.029, 0.014], 0xC98C76)
+            oval([side * 0.063, 1.650, -0.151], [0.036, 0.022, 0.018], 0xF6F1E6)
+            oval([side * 0.063, 1.650, -0.168], [0.016, 0.017, 0.006], 0x637E76)
+            oval([side * 0.063, 1.650, -0.173], [0.007, 0.010, 0.004], 0x292A2D)
+            oval([side * 0.060, 1.655, -0.177], [0.003, 0.003, 0.002], 0xF6F1E6)
+            oval([side * 0.063, 1.694, -0.148], [0.043, 0.009, 0.012], 0x76523D,
+                 tilt: side * 0.07)
+
+            let x = side * 0.069
+            let frame: UInt32 = 0x222326
+            // Open black frames: eyes stay visible.
+            part(torso, [0.105, 0.012, 0.018], [x, 1.684, -0.180], frame, 0.005)
+            part(torso, [0.093, 0.011, 0.018], [x, 1.615, -0.180], frame, 0.005)
+            for edge: Float in [-1, 1] {
+                let rim = CityArt.roundedBox([0.012, 0.071, 0.018],
+                    at: [x + edge * 0.048, 1.649, -0.180], color: frame, radius: 0.005)
+                rim.orientation = simd_quatf(angle: -edge * 0.10, axis: [0, 0, 1])
+                torso.addChild(rim)
+            }
+            part(torso, [0.013, 0.013, 0.174], [side * 0.132, 1.671, -0.079], frame, 0.005)
+        }
+        part(torso, [0.035, 0.011, 0.018], [0, 1.664, -0.183], 0x222326, 0.005)
+
+        // Short sides and asymmetric layered swept hair.
+        oval([0, 1.745, 0.045], [0.154, 0.096, 0.137], hair)
+        oval([-0.132, 1.715, 0.022], [0.032, 0.069, 0.095], 0x74543B)
+        oval([0.132, 1.715, 0.025], [0.032, 0.069, 0.095], 0x74543B)
+        oval([0, 1.670, 0.115], [0.137, 0.101, 0.058], 0x74543B)
+        oval([-0.038, 1.793, -0.035], [0.123, 0.059, 0.130], 0x987454, tilt: -0.23)
+        oval([-0.062, 1.777, -0.079], [0.105, 0.041, 0.086], 0x8A6647, tilt: 0.31)
+        oval([-0.025, 1.808, -0.060], [0.106, 0.031, 0.076], 0xA07B56, tilt: -0.16)
+        oval([0.041, 1.782, -0.069], [0.094, 0.047, 0.087], 0x8C6847, tilt: -0.40)
+        oval([0.087, 1.758, -0.070], [0.055, 0.051, 0.081], hair, tilt: 0.31)
     }
 
     private func addRobot() {
