@@ -11,6 +11,7 @@ enum StreetCarArt {
     private static let tailLamp: UInt32 = 0xE75651
     private static let wheelOrientation = simd_quatf(angle: .pi / 2, axis: [0, 0, 1])
     private static let lightOrientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+    private static let cylinderMesh = makeCylinder()
 
     static func gelandewagen() -> Entity {
         let car = Entity()
@@ -203,19 +204,20 @@ enum StreetCarArt {
     private static func addWheels(
         to car: Entity, radius: Float, width: Float, offset: Float, wheelbase: Float, hub: UInt32
     ) {
-        let tireMesh = MeshResource.generateCylinder(height: width, radius: radius)
-        let hubMesh = MeshResource.generateCylinder(height: 0.033, radius: radius * 0.59)
         let tireMaterial = SimpleMaterial(color: CityArt.color(rubber), roughness: 0.91, isMetallic: false)
         let hubMaterial = SimpleMaterial(color: CityArt.color(hub), roughness: 0.56, isMetallic: false)
 
         for side: Float in [-1, 1] {
             for axle in [-wheelbase, wheelbase] {
-                let tire = ModelEntity(mesh: tireMesh, materials: [tireMaterial])
+                let tire = ModelEntity(mesh: cylinderMesh, materials: [tireMaterial])
+                tire.scale = [radius, width, radius]
                 tire.position = [side * offset, radius + 0.006, axle]
                 tire.orientation = wheelOrientation
                 car.addChild(tire)
 
-                let rim = ModelEntity(mesh: hubMesh, materials: [hubMaterial])
+                let rim = ModelEntity(mesh: cylinderMesh, materials: [hubMaterial])
+                let rimRadius = radius * 0.59
+                rim.scale = [rimRadius, 0.033, rimRadius]
                 rim.position = [side * (offset + width / 2), tire.position.y, axle]
                 rim.orientation = wheelOrientation
                 car.addChild(rim)
@@ -233,9 +235,44 @@ enum StreetCarArt {
         } else {
             material = SimpleMaterial(color: CityArt.color(color), roughness: 0.63, isMetallic: false)
         }
-        let entity = ModelEntity(mesh: .generateCylinder(height: thickness, radius: radius), materials: [material])
+        let entity = ModelEntity(mesh: cylinderMesh, materials: [material])
+        entity.scale = [radius, thickness, radius]
         entity.position = position
         entity.orientation = orientation
         return entity
+    }
+
+    // A unit cylinder along Y. Separate cap vertices keep the cap edges sharp.
+    private static func makeCylinder() -> MeshResource {
+        let segments = 24
+        let bottomCenter = UInt32(segments * 4)
+        let topCenter = bottomCenter + 1
+        var positions: [SIMD3<Float>] = []
+        var normals: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        for segment in 0..<segments {
+            let angle = Float(segment) * 2 * .pi / Float(segments)
+            let radial = SIMD3<Float>(cos(angle), 0, sin(angle))
+            let bottom = SIMD3<Float>(radial.x, -0.5, radial.z)
+            let top = SIMD3<Float>(radial.x, 0.5, radial.z)
+            positions += [bottom, top, bottom, top]
+            normals += [radial, radial, [0, -1, 0], [0, 1, 0]]
+
+            let current = UInt32(segment * 4)
+            let next = UInt32((segment + 1) % segments * 4)
+            indices += [
+                current, current + 1, next + 1, current, next + 1, next,
+                bottomCenter, current + 2, next + 2,
+                topCenter, next + 3, current + 3,
+            ]
+        }
+        positions += [[0, -0.5, 0], [0, 0.5, 0]]
+        normals += [[0, -1, 0], [0, 1, 0]]
+
+        var descriptor = MeshDescriptor()
+        descriptor.positions = MeshBuffers.Positions(positions)
+        descriptor.normals = MeshBuffers.Normals(normals)
+        descriptor.primitives = .triangles(indices)
+        return (try? MeshResource.generate(from: [descriptor])) ?? .generateBox(size: [2, 1, 2])
     }
 }
