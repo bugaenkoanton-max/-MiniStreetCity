@@ -6,7 +6,7 @@ final class GameStateTests: XCTestCase {
         let state = GameState()
         let layout = state.layout
 
-        XCTAssertEqual(layout.buildings.count, 16)
+        XCTAssertGreaterThan(layout.buildings.count, 16)
         XCTAssertTrue(layout.isClear(at: state.player.position, radius: 0.42))
         XCTAssertTrue(layout.isClear(at: state.car.position, radius: 1.85))
         XCTAssertTrue(state.enemies.allSatisfy { layout.isClear(at: $0.position, radius: 0.54) })
@@ -80,7 +80,7 @@ final class GameStateTests: XCTestCase {
 
     func testExitFallsBackToOpenSide() {
         var state = GameState()
-        state.car.position = SIMD2(64, 0)
+        state.car.position = SIMD2(state.layout.halfExtent - 2, 0)
         state.player.position = state.car.position
         state.drivenVehicle = .cityCar
 

@@ -96,7 +96,8 @@ final class GameViewController: UIViewController {
         }
         hud.onInteract = { [weak self] in self?.interactPressed = true }
         hud.onBuyLipton = { [weak self] in
-            guard let self, self.active, self.game.buyLipton() else { return }
+            guard let self, self.active else { return }
+            guard self.game.isNearWeaponShop ? self.game.buyWeapon() : self.game.buyLipton() else { return }
             self.purchaseMessageTime = 2.2
             self.refreshHUD()
         }
@@ -156,10 +157,10 @@ final class GameViewController: UIViewController {
             hostiles: game.enemies.count, moneyRemaining: game.pickups.count
         )
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
-                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle)
+                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank)
         hud.setVehicleName((game.drivenVehicle ?? game.nearbyVehicle).map(\.displayName))
-        hud.setShop(nearby: game.isNearLiptonShop, canBuy: game.canBuyLipton,
-                    message: purchaseMessageTime > 0 ? "Lipton куплен · \(game.liptonCount) шт." : nil)
+        hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop, canBuy: game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton,
+                    message: purchaseMessageTime > 0 ? "Покупка выполнена" : nil, weapon: game.isNearWeaponShop)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
         hud.setOutcome(outcome)
     }
@@ -202,6 +203,9 @@ private extension VehicleID {
         case .lada: "Lada"
         case .zhiguli: "Жигули"
         case .bentley: "Bentley"
+        case .monsterJeep: "Огромный джип"
+        case .tank: "Танк"
+        case .helicopter: "Вертолёт · отпусти газ для посадки"
         }
     }
 }

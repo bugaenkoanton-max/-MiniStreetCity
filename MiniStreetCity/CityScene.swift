@@ -18,6 +18,9 @@ final class CityScene {
     private var money: [Int: Entity] = [:]
     private var effects: [ShotEffect] = []
     private var time: Float = 0
+    private let rex = CityExtras.rex()
+    private var walkers: [Figure] = []
+    private var recoil: Float = 0
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
@@ -50,6 +53,9 @@ final class CityScene {
             .lada: StreetCarArt.lada(),
             .zhiguli: StreetCarArt.zhiguli(),
             .bentley: BentleyArt.makeCar(),
+            .monsterJeep: CityExtras.jeep(),
+            .tank: CityExtras.tank(),
+            .helicopter: CityExtras.helicopter(),
         ]
         for (id, entity) in vehicles {
             if id == .gelandewagen || id == .lada || id == .zhiguli {
@@ -66,23 +72,46 @@ final class CityScene {
             root.addChild(companion.root)
         }
         root.addChild(patrol.root)
+        root.addChild(rex)
+        for i in 0..<20 {
+            let walker = Figure(kind: .pedestrian(i))
+            walkers.append(walker); root.addChild(walker.root)
+        }
+        let shop = CityArt.roundedBox([2.2, 2.4, 1.5], at: world(GameState.weaponShopPosition, y: 1.2), color: 0x344759, radius: 0.12)
+        root.addChild(shop)
+        root.addChild(CityArt.box([1.8, 0.36, 0.12], at: world(GameState.weaponShopPosition + SIMD2(0, 0.8), y: 2.1), color: 0xE8C069))
         root.addChild(camera)
         view.scene.addAnchor(root)
     }
 
     func draw(_ game: GameState, yaw: Float, pitch: Float, delta: Float) {
         time += delta
+        recoil = max(0, recoil - delta * 8)
+        CityExtras.animateRex(rex, time: time)
+        for (i, figure) in walkers.enumerated() {
+            let road = layout.roadCenters[i % layout.roadCenters.count]
+            let span = layout.halfExtent - 8
+            let phase = (time * (1.1 + Float(i % 3) * 0.2) + Float(i) * 15).truncatingRemainder(dividingBy: span * 4)
+            let coordinate = phase < span * 2 ? -span + phase : span * 3 - phase
+            let direction: Float = phase < span * 2 ? 1 : -1
+            let position = SIMD2<Float>(road + (i % 2 == 0 ? 6.3 : -6.3), coordinate)
+            figure.root.position = world(position)
+            figure.root.orientation = orientation(direction > 0 ? .pi : 0)
+            figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
+        }
         let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
         walkPhase += traveled * 8
         lastPlayerPosition = game.player.position
         let walking = traveled > 0.001
         actor.pose(phase: walkPhase, stride: walking ? 0.52 : 0, lift: 0)
+        actor.aim(recoil: recoil)
         actor.root.isEnabled = !game.isDriving
         actor.root.position = world(game.player.position)
         actor.root.orientation = orientation(game.player.yaw)
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
-            entity.position = world(vehicle.position)
+            entity.position = world(vehicle.position, y: vehicle.altitude)
+            if id == .helicopter, let rotor = entity.findEntity(named: "rotor") { rotor.orientation = simd_quatf(angle: time * 22, axis: [0,1,0]) }
             entity.orientation = orientation(vehicle.yaw)
         }
         patrol.update(
@@ -91,6 +120,7 @@ final class CityScene {
         )
         for companion in game.companions {
             guard let figure = companions[companion.id] else { continue }
+            figure.root.isEnabled = !game.isDriving
             figure.root.position = world(companion.position)
             figure.root.orientation = orientation(companion.yaw)
             let phase = time * 11 + (companion.id == .tolik ? 0 : 1.7)
@@ -129,11 +159,11 @@ final class CityScene {
         }
 
         moveCamera(focus: game.player.position,
-                   yaw: yaw, pitch: pitch, driving: game.isDriving, delta: delta)
+                   yaw: yaw, pitch: pitch, driving: game.isDriving, altitude: game.activeCar?.altitude ?? 0, delta: delta)
     }
 
     func marker(for id: CompanionID, in view: ARView) -> CGPoint? {
-        guard !view.bounds.isEmpty, let figure = companions[id] else { return nil }
+        guard !view.bounds.isEmpty, let figure = companions[id], figure.root.isEnabled else { return nil }
         let head = figure.root.position + SIMD3(0, 1.93 + figure.bobHeight, 0)
         let cameraForward = camera.orientation.act([0, 0, -1])
         guard simd_dot(head - camera.position, cameraForward) > 0.25 else { return nil }
@@ -165,21 +195,19 @@ final class CityScene {
     func show(_ events: [GameEvent]) {
         for event in events {
             guard case let .shot(origin, end, hitEnemy) = event else { continue }
-            let start = world(origin, y: 1.32)
-            let finish = world(end, y: 1.32)
-            let length = simd_length(finish - start)
-            if length > 0.03 {
-                let beam = CityArt.box([0.038, 0.038, length], at: .zero,
-                                       color: hitEnemy ? 0xFFCF81 : 0x76F9D8, glow: true)
-                beam.look(at: finish, from: (start + finish) * 0.5, relativeTo: root)
-                addEffect(beam, for: 0.085)
-            }
-            let muzzle = CityArt.box([0.14, 0.14, 0.14], at: start, color: 0xE1FFF2, glow: true)
-            addEffect(muzzle, for: 0.095)
+            recoil = 1
+            let direction = end - origin
+            let unit = direction / max(0.001, simd_length(direction))
+            let muzzle = world(origin + unit * 0.64, y: 1.32)
+            let flash = CityArt.box([0.13,0.11,0.16], at: muzzle, color: 0xFFD18A, glow: true)
+            addEffect(flash, for: 0.045)
+            let smoke = CityArt.sphere(radius: 0.075, color: 0xA8A4A1)
+            smoke.position = muzzle + SIMD3(0,0.08,0)
+            addEffect(smoke, for: 0.17)
             if hitEnemy {
-                let impact = CityArt.box([0.33, 0.33, 0.33], at: finish, color: 0xFFC47C, glow: true)
-                impact.orientation = orientation(time * 7)
-                addEffect(impact, for: 0.15)
+                let impact = CityArt.sphere(radius: 0.08, color: 0xCBB49A)
+                impact.position = world(end, y: 1.1)
+                addEffect(impact, for: 0.10)
             }
         }
     }
@@ -198,7 +226,7 @@ final class CityScene {
         time = 0
     }
 
-    private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, delta: Float) {
+    private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {
         let smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
@@ -207,8 +235,8 @@ final class CityScene {
         let clear = layout.clearDistance(from: smoothed, direction: back, maximum: horizontalDistance, padding: 0.24)
         let height: Float = driving ? 1.25 : 1.42
         let raised = height + distance * sin(pitch)
-        let eye = world(smoothed + back * clear, y: raised)
-        let target = world(smoothed - back * (driving ? 3 : 6), y: driving ? 0.85 : 0.30)
+        let eye = world(smoothed + back * (altitude > 3 ? horizontalDistance : clear), y: raised + altitude)
+        let target = world(smoothed - back * (driving ? 3 : 6), y: altitude + (driving ? 0.85 : 0.30))
         camera.look(at: target, from: eye, relativeTo: root)
     }
 
@@ -280,6 +308,7 @@ private final class Figure {
         case player
         case companion(CompanionID)
         case robot
+        case pedestrian(Int)
     }
 
     let root = Entity()
@@ -303,6 +332,8 @@ private final class Figure {
             addPhotoHuman(.roma)
         case .robot:
             addRobot()
+        case .pedestrian(let index):
+            addPedestrian(index)
         }
     }
 
@@ -327,12 +358,12 @@ private final class Figure {
         case .danya:
             skin = 0xE4B18F; hair = 0x806044; shirt = 0xF2F1EA; shorts = 0x4F5962; width = 0.36
         case .roma:
-            skin = 0xD8A17D; hair = 0x302824; shirt = 0x222225; shorts = 0x232427; width = 0.48
+            skin = 0xD8A17D; hair = 0x302824; shirt = 0x222225; shorts = 0x232427; width = 0.60
         case .tolik:
             skin = 0xE1AD8A; hair = 0x9A7951; shirt = 0x656467; shorts = 0x292B31; width = 0.41
         }
 
-        let depth: Float = look == .roma ? 0.30 : 0.24
+        let depth: Float = look == .roma ? 0.40 : 0.24
         part(torso, [width, 0.48, depth], [0, 1.15, 0], shirt, 0.095)
         part(torso, [width * 0.92, 0.10, depth], [0, 0.90, 0], shirt, 0.035)
         part(torso, [width * 0.82, 0.19, depth * 0.92], [0, 0.83, 0], shorts, 0.065)
@@ -394,7 +425,7 @@ private final class Figure {
 
             let leg = limb(at: [side * width * 0.26, 0.84, 0])
             legs.append(leg)
-            let thigh: Float = look == .roma ? 0.195 : 0.16
+            let thigh: Float = look == .roma ? 0.235 : 0.16
             part(leg, [thigh, 0.39, 0.20], [0, -0.17, 0], shorts, 0.060)
             part(leg, [thigh * 0.98, 0.035, 0.20], [0, -0.355, 0], look == .danya ? 0x626E77 : 0x383A3D, 0.013)
             part(leg, [0.12, 0.33, 0.125], [0, -0.51, 0.005], skin, 0.052)
@@ -442,7 +473,7 @@ private final class Figure {
     }
 
     private func addCompanionHead(_ look: PhotoLook, skin: UInt32, hair: UInt32) {
-        let w: Float = look == .roma ? 0.177 : 0.151
+        let w: Float = look == .roma ? 0.190 : 0.151
         faceOval([0, 1.62, 0], [w, 0.199, 0.164], skin)
         faceOval([0, 1.525, -0.025], [w * 0.76, 0.085, 0.131], skin)
         faceOval([0, 1.605, -0.162], [0.025, 0.043, 0.035], skin)
@@ -570,6 +601,29 @@ private final class Figure {
         oval([-0.025, 1.808, -0.060], [0.106, 0.031, 0.076], 0xA07B56, tilt: -0.16)
         oval([0.041, 1.782, -0.069], [0.094, 0.047, 0.087], 0x8C6847, tilt: -0.40)
         oval([0.087, 1.758, -0.070], [0.055, 0.051, 0.081], hair, tilt: 0.31)
+    }
+
+    func aim(recoil: Float) {
+        if recoil > 0 {
+            arms[1].orientation = simd_quatf(angle: 1.35 + recoil * 0.28, axis: [1,0,0])
+        }
+    }
+
+    private func addPedestrian(_ i: Int) {
+        let shirts: [UInt32] = [0x486B8D,0x94604A,0x758965,0xDDD6C5,0x584C68]
+        let skin: UInt32 = i % 3 == 0 ? 0xAE7959 : 0xDDB090
+        let shirt = shirts[i % shirts.count]
+        part(torso, [0.39,0.52,0.26], [0,1.14,0], shirt, 0.08)
+        faceOval([0,1.62,0], [0.15,0.19,0.15], skin)
+        faceOval([0,1.74,0.02], [0.16,0.075,0.15], 0x45362B)
+        for side: Float in [-1,1] {
+            let a = limb(at:[side * 0.22,1.32,0]); arms.append(a)
+            part(a,[0.11,0.25,0.12],[0,-0.10,0],shirt,0.03)
+            part(a,[0.09,0.24,0.10],[0,-0.33,0],skin,0.03)
+            let l = limb(at:[side * 0.10,0.86,0]); legs.append(l)
+            part(l,[0.15,0.69,0.17],[0,-0.35,0],0x40464B,0.04)
+            part(l,[0.16,0.10,0.25],[0,-0.79,-0.05],0x303034,0.025)
+        }
     }
 
     private func addRobot() {
