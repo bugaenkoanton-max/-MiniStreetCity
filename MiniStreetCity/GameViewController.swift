@@ -6,6 +6,7 @@ import UIKit
 final class GameViewController: UIViewController {
     private let arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
     private let hud = CityHUD()
+    private let companionMarkers = CompanionMarkersView()
     private var game = GameState()
     private var city: CityScene!
     private var updates: (any Cancellable)?
@@ -22,6 +23,7 @@ final class GameViewController: UIViewController {
     private var statsTime: Double = 0
     private var statsFrames = 0
     private var fps = 0
+    private var purchaseMessageTime: Float = 0
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -29,8 +31,8 @@ final class GameViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.06, green: 0.09, blue: 0.16, alpha: 1)
-        for layer in [arView as UIView, hud] {
+        view.backgroundColor = CityArt.color(0xA1DAF8)
+        for layer in [arView as UIView, companionMarkers, hud] {
             layer.translatesAutoresizingMaskIntoConstraints = false
             view.addSubview(layer)
             NSLayoutConstraint.activate([
@@ -45,6 +47,7 @@ final class GameViewController: UIViewController {
         connectHUD()
         refreshHUD()
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
+        refreshCompanionMarkers()
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             self?.tick(frameDuration: event.deltaTime)
         }
@@ -68,6 +71,11 @@ final class GameViewController: UIViewController {
             if held { self?.firePressed = true }
         }
         hud.onInteract = { [weak self] in self?.interactPressed = true }
+        hud.onBuyLipton = { [weak self] in
+            guard let self, self.active, self.game.buyLipton() else { return }
+            self.purchaseMessageTime = 2.2
+            self.refreshHUD()
+        }
         hud.onLook = { [weak self] delta in
             guard let self else { return }
             self.cameraYaw = (self.cameraYaw + delta.x * 0.008).remainder(dividingBy: 2 * .pi)
@@ -88,8 +96,9 @@ final class GameViewController: UIViewController {
 
         let delta = Float(min(frameDuration, 1.0 / 15.0))
         lookDelay = max(0, lookDelay - delta)
-        if game.isDriving && lookDelay == 0 && abs(game.car.speed) > 1 {
-            let difference = (game.car.yaw - cameraYaw).remainder(dividingBy: 2 * .pi)
+        purchaseMessageTime = max(0, purchaseMessageTime - delta)
+        if let car = game.activeCar, lookDelay == 0, abs(car.speed) > 1 {
+            let difference = (car.yaw - cameraYaw).remainder(dividingBy: 2 * .pi)
             cameraYaw += difference * min(1, delta * 3)
             cameraYaw = cameraYaw.remainder(dividingBy: 2 * .pi)
         }
@@ -105,6 +114,7 @@ final class GameViewController: UIViewController {
         interactPressed = false
 
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: delta)
+        refreshCompanionMarkers()
         city.show(events)
         statsTime += frameDuration
         statsFrames += 1
@@ -121,9 +131,20 @@ final class GameViewController: UIViewController {
             cash: game.money, health: game.player.health, fps: fps,
             hostiles: game.enemies.count, moneyRemaining: game.pickups.count
         )
-        hud.setDriving(game.isDriving, canEnter: game.canEnterCar, canExit: game.canExitCar)
+        hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
+                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle)
+        hud.setVehicleName((game.drivenVehicle ?? game.nearbyVehicle).map(\.displayName))
+        hud.setShop(nearby: game.isNearLiptonShop, canBuy: game.canBuyLipton,
+                    message: purchaseMessageTime > 0 ? "Lipton куплен · \(game.liptonCount) шт." : nil)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
         hud.setOutcome(outcome)
+    }
+
+    private func refreshCompanionMarkers() {
+        companionMarkers.update(
+            tolik: city.marker(for: .tolik, in: arView),
+            roma: city.marker(for: .roma, in: arView)
+        )
     }
 
     private func restart() {
@@ -133,8 +154,10 @@ final class GameViewController: UIViewController {
         cameraYaw = 0
         cameraPitch = 0.28
         lookDelay = 0
+        purchaseMessageTime = 0
         city.reset()
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
+        refreshCompanionMarkers()
         refreshHUD()
     }
 
@@ -143,5 +166,18 @@ final class GameViewController: UIViewController {
         fireHeld = false
         firePressed = false
         interactPressed = false
+    }
+}
+
+private extension VehicleID {
+    var displayName: String {
+        switch self {
+        case .cityCar: "Городская машина"
+        case .ferrari: "Ferrari"
+        case .gelandewagen: "Гелендваген"
+        case .lada: "Lada"
+        case .zhiguli: "Жигули"
+        case .bentley: "Bentley"
+        }
     }
 }

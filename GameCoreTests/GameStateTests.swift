@@ -53,7 +53,8 @@ final class GameStateTests: XCTestCase {
         state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
         XCTAssertFalse(state.isDriving)
 
-        advance(&state, for: 0.6, movement: SIMD2(0, 1))
+        advance(&state, for: 0.6, movement: SIMD2(0.2, 1))
+        XCTAssertEqual(state.nearbyVehicle, .cityCar)
         XCTAssertTrue(state.canEnterCar)
         state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
         XCTAssertTrue(state.isDriving)
@@ -81,7 +82,7 @@ final class GameStateTests: XCTestCase {
         var state = GameState()
         state.car.position = SIMD2(64, 0)
         state.player.position = state.car.position
-        state.isDriving = true
+        state.drivenVehicle = .cityCar
 
         XCTAssertTrue(state.canExitCar)
         state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
@@ -94,7 +95,7 @@ final class GameStateTests: XCTestCase {
     func testReverseAndShootInputWhileDriving() {
         var state = GameState()
         state.player.position = state.car.position
-        state.isDriving = true
+        state.drivenVehicle = .cityCar
 
         let parkedPosition = state.car.position
         let events = advance(&state, for: 1, movement: SIMD2(0, -1), fire: true)
@@ -115,7 +116,7 @@ final class GameStateTests: XCTestCase {
         state.car.yaw = .pi / 2
         state.car.speed = 12
         state.player.position = state.car.position
-        state.isDriving = true
+        state.drivenVehicle = .cityCar
 
         state.update(deltaTime: 0.02, movement: SIMD2(0, 1), cameraYaw: 0)
 

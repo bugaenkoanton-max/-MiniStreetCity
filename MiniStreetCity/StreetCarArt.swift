@@ -1,0 +1,241 @@
+import Foundation
+import RealityKit
+import simd
+
+@MainActor
+enum StreetCarArt {
+    private static let chrome: UInt32 = 0xCFD9D9
+    private static let rubber: UInt32 = 0x20242A
+    private static let windshield: UInt32 = 0x354F66
+    private static let headlamp: UInt32 = 0xE1F7FF
+    private static let tailLamp: UInt32 = 0xE75651
+    private static let wheelOrientation = simd_quatf(angle: .pi / 2, axis: [0, 0, 1])
+    private static let lightOrientation = simd_quatf(angle: .pi / 2, axis: [1, 0, 0])
+
+    static func gelandewagen() -> Entity {
+        let car = Entity()
+        let paint: UInt32 = 0x263B35
+        let trim: UInt32 = 0x202D2E
+
+        car.addChild(CityArt.roundedBox([1.80, 0.58, 3.35], at: [0, 0.72, 0], color: paint, radius: 0.10))
+        car.addChild(CityArt.roundedBox([1.59, 0.10, 1.10], at: [0, 1.02, -1.01], color: 0x354C44, radius: 0.04))
+        car.addChild(CityArt.roundedBox([1.62, 0.65, 1.99], at: [0, 1.30, 0.37], color: paint, radius: 0.055))
+        car.addChild(CityArt.roundedBox([1.66, 0.12, 1.99], at: [0, 1.67, 0.37], color: trim, radius: 0.055))
+        car.addChild(CityArt.box([1.33, 0.41, 0.023], at: [0, 1.33, -0.633], color: windshield))
+        car.addChild(CityArt.box([1.27, 0.36, 0.023], at: [0, 1.36, 1.371], color: windshield))
+
+        car.addChild(CityArt.roundedBox([1.77, 0.19, 0.16], at: [0, 0.51, -1.655], color: trim, radius: 0.05))
+        car.addChild(CityArt.roundedBox([1.77, 0.16, 0.16], at: [0, 0.49, 1.655], color: trim, radius: 0.05))
+        car.addChild(CityArt.box([0.83, 0.32, 0.035], at: [0, 0.80, -1.689], color: trim))
+        for y: Float in [0.72, 0.81, 0.90] {
+            car.addChild(CityArt.box([0.75, 0.023, 0.012], at: [0, y, -1.714], color: 0x879994))
+        }
+
+        for side: Float in [-1, 1] {
+            for z: Float in [-0.31, 0.31, 0.95] {
+                car.addChild(CityArt.box([0.022, 0.38, 0.53], at: [side * 0.816, 1.35, z], color: windshield))
+            }
+            car.addChild(CityArt.box([0.066, 0.080, 1.24], at: [side * 0.902, 0.79, 0], color: trim))
+            car.addChild(CityArt.box([0.17, 0.10, 0.16], at: [side * 0.89, 1.23, -0.53], color: trim))
+            car.addChild(
+                disc(
+                    radius: 0.135, thickness: 0.047, at: [side * 0.61, 0.82, -1.684],
+                    color: chrome, orientation: lightOrientation))
+            car.addChild(
+                disc(
+                    radius: 0.104, thickness: 0.023, at: [side * 0.61, 0.82, -1.713],
+                    color: headlamp, orientation: lightOrientation, glow: true))
+            car.addChild(
+                CityArt.box(
+                    [0.12, 0.085, 0.042], at: [side * 0.72, 0.64, 1.683],
+                    color: tailLamp, glow: true))
+        }
+
+        car.addChild(
+            disc(
+                radius: 0.316, thickness: 0.19, at: [0, 0.99, 1.756],
+                color: rubber, orientation: lightOrientation))
+        car.addChild(
+            disc(
+                radius: 0.258, thickness: 0.037, at: [0, 0.99, 1.856],
+                color: paint, orientation: lightOrientation))
+        addWheels(to: car, radius: 0.37, width: 0.25, offset: 0.83, wheelbase: 1.04, hub: 0x7A8A89)
+        return car
+    }
+
+    static func lada() -> Entity {
+        let car = Entity()
+        let paint: UInt32 = 0x327ECE
+        let trim: UInt32 = 0x244561
+
+        car.addChild(CityArt.roundedBox([1.76, 0.49, 3.47], at: [0, 0.61, 0], color: paint, radius: 0.13))
+        car.addChild(CityArt.roundedBox([1.48, 0.12, 1.11], at: [0, 0.857, -1.04], color: 0x4693DA, radius: 0.05))
+        car.addChild(CityArt.roundedBox([1.59, 0.14, 0.17], at: [0, 0.43, -1.61], color: trim, radius: 0.055))
+        car.addChild(CityArt.roundedBox([1.58, 0.13, 0.15], at: [0, 0.43, 1.61], color: trim, radius: 0.05))
+        addCabin(
+            to: car, baseWidth: 1.53, roofWidth: 1.19,
+            baseRange: [-0.84, 1.20], roofRange: [-0.35, 0.69],
+            yRange: [0.82, 1.35], roofColor: paint)
+        car.addChild(CityArt.box([0.79, 0.19, 0.036], at: [0, 0.63, -1.747], color: trim))
+        car.addChild(CityArt.box([0.68, 0.024, 0.012], at: [0, 0.66, -1.77], color: chrome))
+        car.addChild(CityArt.box([0.35, 0.097, 0.028], at: [0, 0.57, 1.743], color: 0xC4D0D8))
+
+        for side: Float in [-1, 1] {
+            let lamp = CityArt.roundedBox(
+                [0.35, 0.091, 0.048], at: [side * 0.61, 0.73, -1.719], color: headlamp, radius: 0.021)
+            lamp.orientation = simd_quatf(angle: side * 0.12, axis: [0, 0, 1])
+            car.addChild(lamp)
+
+            let grilleEdge = CityArt.box([0.035, 0.175, 0.024], at: [side * 0.41, 0.61, -1.763], color: chrome)
+            grilleEdge.orientation = simd_quatf(angle: -side * 0.63, axis: [0, 0, 1])
+            car.addChild(grilleEdge)
+            car.addChild(
+                CityArt.box(
+                    [0.35, 0.115, 0.043], at: [side * 0.58, 0.68, 1.729],
+                    color: tailLamp, glow: true))
+            car.addChild(CityArt.box([0.026, 0.052, 1.62], at: [side * 0.879, 0.54, 0.06], color: trim))
+            car.addChild(CityArt.box([0.16, 0.08, 0.15], at: [side * 0.81, 0.99, -0.56], color: paint))
+        }
+
+        addWheels(to: car, radius: 0.33, width: 0.21, offset: 0.81, wheelbase: 1.045, hub: 0xA8B8CC)
+        return car
+    }
+
+    static func zhiguli() -> Entity {
+        let car = Entity()
+        let paint: UInt32 = 0xD9B77C
+        let cream: UInt32 = 0xF2D9A4
+
+        car.addChild(CityArt.roundedBox([1.63, 0.44, 3.42], at: [0, 0.62, 0], color: paint, radius: 0.075))
+        car.addChild(CityArt.roundedBox([1.51, 0.08, 1.03], at: [0, 0.831, -1.13], color: cream, radius: 0.033))
+        car.addChild(CityArt.roundedBox([1.45, 0.065, 0.63], at: [0, 0.827, 1.30], color: cream, radius: 0.03))
+        car.addChild(CityArt.roundedBox([1.66, 0.12, 0.13], at: [0, 0.49, -1.70], color: chrome, radius: 0.035))
+        car.addChild(CityArt.roundedBox([1.64, 0.12, 0.13], at: [0, 0.49, 1.70], color: chrome, radius: 0.035))
+        addCabin(
+            to: car, baseWidth: 1.47, roofWidth: 1.30,
+            baseRange: [-0.70, 1.09], roofRange: [-0.44, 0.74],
+            yRange: [0.825, 1.38], roofColor: cream)
+
+        car.addChild(CityArt.box([0.84, 0.25, 0.035], at: [0, 0.68, -1.715], color: 0x252A2B))
+        for y: Float in [0.60, 0.655, 0.71, 0.765] {
+            car.addChild(CityArt.box([0.78, 0.02, 0.018], at: [0, y, -1.743], color: chrome))
+        }
+        car.addChild(CityArt.box([0.36, 0.10, 0.03], at: [0, 0.66, 1.72], color: 0xE6E0C9))
+
+        for side: Float in [-1, 1] {
+            car.addChild(
+                disc(
+                    radius: 0.129, thickness: 0.042, at: [side * 0.57, 0.68, -1.717],
+                    color: chrome, orientation: lightOrientation))
+            car.addChild(
+                disc(
+                    radius: 0.104, thickness: 0.028, at: [side * 0.57, 0.68, -1.742],
+                    color: 0xFFF1BF, orientation: lightOrientation, glow: true))
+            car.addChild(
+                CityArt.box(
+                    [0.12, 0.078, 0.032], at: [side * 0.735, 0.62, -1.706],
+                    color: 0xF2A852, glow: true))
+            car.addChild(CityArt.box([0.18, 0.15, 0.042], at: [side * 0.64, 0.65, 1.708], color: tailLamp))
+            car.addChild(CityArt.box([0.18, 0.047, 0.042], at: [side * 0.64, 0.748, 1.708], color: 0xEDAC53))
+            car.addChild(CityArt.box([0.028, 0.037, 2.31], at: [side * 0.812, 0.70, 0], color: chrome))
+        }
+
+        addWheels(to: car, radius: 0.31, width: 0.19, offset: 0.765, wheelbase: 1.045, hub: chrome)
+        return car
+    }
+
+    private static func addCabin(
+        to car: Entity, baseWidth: Float, roofWidth: Float,
+        baseRange: SIMD2<Float>, roofRange: SIMD2<Float>, yRange: SIMD2<Float>, roofColor: UInt32
+    ) {
+        let low = baseWidth / 2
+        let high = roofWidth / 2
+        let frontBottomLeft = SIMD3<Float>(-low, yRange.x, baseRange.x)
+        let frontBottomRight = SIMD3<Float>(low, yRange.x, baseRange.x)
+        let rearBottomLeft = SIMD3<Float>(-low, yRange.x, baseRange.y)
+        let rearBottomRight = SIMD3<Float>(low, yRange.x, baseRange.y)
+        let frontTopLeft = SIMD3<Float>(-high, yRange.y, roofRange.x)
+        let frontTopRight = SIMD3<Float>(high, yRange.y, roofRange.x)
+        let rearTopLeft = SIMD3<Float>(-high, yRange.y, roofRange.y)
+        let rearTopRight = SIMD3<Float>(high, yRange.y, roofRange.y)
+        let faces = [
+            [frontBottomRight, frontBottomLeft, frontTopLeft, frontTopRight],
+            [rearBottomLeft, rearBottomRight, rearTopRight, rearTopLeft],
+            [frontBottomLeft, rearBottomLeft, rearTopLeft, frontTopLeft],
+            [rearBottomRight, frontBottomRight, frontTopRight, rearTopRight],
+        ]
+
+        var normals: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        for (index, face) in faces.enumerated() {
+            let normal = simd_normalize(simd_cross(face[1] - face[0], face[2] - face[0]))
+            normals.append(contentsOf: repeatElement(normal, count: 4))
+            let start = UInt32(index * 4)
+            indices.append(contentsOf: [start, start + 1, start + 2, start, start + 2, start + 3])
+        }
+        var descriptor = MeshDescriptor()
+        descriptor.positions = MeshBuffers.Positions(faces.flatMap { $0 })
+        descriptor.normals = MeshBuffers.Normals(normals)
+        descriptor.primitives = .triangles(indices)
+        if let resource = try? MeshResource.generate(from: [descriptor]) {
+            let glass = SimpleMaterial(color: CityArt.color(windshield), roughness: 0.32, isMetallic: false)
+            car.addChild(ModelEntity(mesh: resource, materials: [glass]))
+        }
+
+        let roofLength = roofRange.y - roofRange.x
+        let roofMidpoint = (roofRange.x + roofRange.y) / 2
+        car.addChild(
+            CityArt.roundedBox(
+                [roofWidth + 0.08, 0.105, roofLength + 0.10], at: [0, yRange.y + 0.016, roofMidpoint],
+                color: roofColor, radius: 0.047))
+
+        let pillarHeight = yRange.y - yRange.x
+        let pillarSlope = atan2(low - high, pillarHeight)
+        for side: Float in [-1, 1] {
+            let pillar = CityArt.box(
+                [0.046, pillarHeight, 0.078], at: [side * ((low + high) / 2), (yRange.x + yRange.y) / 2, 0.34],
+                color: roofColor)
+            pillar.orientation = simd_quatf(angle: side * pillarSlope, axis: [0, 0, 1])
+            car.addChild(pillar)
+        }
+    }
+
+    private static func addWheels(
+        to car: Entity, radius: Float, width: Float, offset: Float, wheelbase: Float, hub: UInt32
+    ) {
+        let tireMesh = MeshResource.generateCylinder(height: width, radius: radius)
+        let hubMesh = MeshResource.generateCylinder(height: 0.033, radius: radius * 0.59)
+        let tireMaterial = SimpleMaterial(color: CityArt.color(rubber), roughness: 0.91, isMetallic: false)
+        let hubMaterial = SimpleMaterial(color: CityArt.color(hub), roughness: 0.56, isMetallic: false)
+
+        for side: Float in [-1, 1] {
+            for axle in [-wheelbase, wheelbase] {
+                let tire = ModelEntity(mesh: tireMesh, materials: [tireMaterial])
+                tire.position = [side * offset, radius + 0.006, axle]
+                tire.orientation = wheelOrientation
+                car.addChild(tire)
+
+                let rim = ModelEntity(mesh: hubMesh, materials: [hubMaterial])
+                rim.position = [side * (offset + width / 2), tire.position.y, axle]
+                rim.orientation = wheelOrientation
+                car.addChild(rim)
+            }
+        }
+    }
+
+    private static func disc(
+        radius: Float, thickness: Float, at position: SIMD3<Float>, color: UInt32,
+        orientation: simd_quatf, glow: Bool = false
+    ) -> ModelEntity {
+        let material: any Material
+        if glow {
+            material = UnlitMaterial(color: CityArt.color(color))
+        } else {
+            material = SimpleMaterial(color: CityArt.color(color), roughness: 0.63, isMetallic: false)
+        }
+        let entity = ModelEntity(mesh: .generateCylinder(height: thickness, radius: radius), materials: [material])
+        entity.position = position
+        entity.orientation = orientation
+        return entity
+    }
+}

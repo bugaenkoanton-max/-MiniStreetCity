@@ -13,6 +13,15 @@ public struct CarState: Sendable {
     public internal(set) var speed: Float = 0
 }
 
+public enum VehicleID: CaseIterable, Hashable, Sendable {
+    case cityCar
+    case ferrari
+    case gelandewagen
+    case lada
+    case zhiguli
+    case bentley
+}
+
 public struct EnemyState: Identifiable, Sendable {
     public let id: Int
     public internal(set) var position: SIMD2<Float>
@@ -33,33 +42,69 @@ public enum GameEvent: Equatable, Sendable {
 }
 
 public struct GameState: Sendable {
-    private static let playerRadius: Float = 0.42
-    private static let carRadius: Float = 1.85
+    static let playerRadius: Float = 0.42
+    static let carRadius: Float = 1.85
     private static let enemyRadius: Float = 0.54
     private static let shotRange: Float = 28
+    public static let liptonShopPosition = SIMD2<Float>(10.8, 17)
+    public static let liptonPrice = 10
 
     public let layout: CityLayout
     public internal(set) var player = PlayerState(position: SIMD2(0, 20))
-    public internal(set) var car = CarState(position: SIMD2(2.5, 15))
-    public internal(set) var isDriving = false
+    public internal(set) var car: CarState {
+        get { vehicle(.cityCar) }
+        set { fleet[.cityCar] = newValue }
+    }
+    public internal(set) var ferrari: CarState {
+        get { vehicle(.ferrari) }
+        set { fleet[.ferrari] = newValue }
+    }
+    public internal(set) var drivenVehicle: VehicleID?
     public internal(set) var money = 0
+    public private(set) var liptonCount = 0
     public internal(set) var enemies: [EnemyState]
     public internal(set) var pickups: [PickupState]
     public let totalEnemies: Int
 
+    private var fleet = Traffic.initialFleet
+    private var traffic = Traffic()
+    private var friends = CompanionGroup()
     private var fireCooldown: Float = 0
     private var damageCooldown: Float = 0
 
     public var enemiesDefeated: Int { totalEnemies - enemies.count }
     public var isGameOver: Bool { player.health == 0 }
     public var isVictory: Bool { !isGameOver && enemies.isEmpty && pickups.isEmpty }
+    public var isDriving: Bool { drivenVehicle != nil }
+    public var activeCar: CarState? { drivenVehicle.map(vehicle) }
+    public var companions: [CompanionState] { friends.members }
+    public var isNearLiptonShop: Bool {
+        !isDriving && !isGameOver && !isVictory && length(player.position - Self.liptonShopPosition) <= 2.5
+    }
+    public var canBuyLipton: Bool { isNearLiptonShop && money >= Self.liptonPrice }
 
-    public var canEnterCar: Bool {
-        !isDriving && !isGameOver && !isVictory && length(car.position - player.position) <= 3.5
+    public var nearbyVehicle: VehicleID? {
+        guard !isDriving, !isGameOver, !isVictory else { return nil }
+
+        var nearest: VehicleID?
+        var nearestDistance: Float = 3.5
+        for id in VehicleID.allCases {
+            let offset = vehicle(id).position - player.position
+            let distance = length(offset)
+            guard distance <= nearestDistance,
+                  layout.clearDistance(from: player.position, direction: offset, maximum: distance) >= distance else { continue }
+            nearest = id
+            nearestDistance = distance
+        }
+        return nearest
     }
 
+    public var canEnterCar: Bool { nearbyVehicle.map { !isVehicleCruising($0) } ?? false }
+    public var canStopNearbyVehicle: Bool { nearbyVehicle.map(isVehicleCruising) ?? false }
+
     public var canExitCar: Bool {
-        isDriving && !isGameOver && !isVictory && exitPosition() != nil
+        guard let vehicle = activeCar, !isGameOver, !isVictory else { return false }
+        return exitPosition(from: vehicle) != nil
     }
 
     public init() {
@@ -76,6 +121,21 @@ public struct GameState: Sendable {
             SIMD2(42, 32), SIMD2(-42, 18), SIMD2(-15, -42), SIMD2(0, -33),
         ]
         pickups = cashPositions.enumerated().map { PickupState(id: $0.offset, position: $0.element, amount: 25) }
+    }
+
+    public func vehicle(_ id: VehicleID) -> CarState {
+        // Every case has a fixed spawn in Traffic.initialFleet.
+        fleet[id]!
+    }
+
+    public func isVehicleCruising(_ id: VehicleID) -> Bool { traffic.isCruising(id) }
+
+    @discardableResult
+    public mutating func buyLipton() -> Bool {
+        guard canBuyLipton else { return false }
+        money -= Self.liptonPrice
+        liptonCount += 1
+        return true
     }
 
     @discardableResult
@@ -99,11 +159,12 @@ public struct GameState: Sendable {
         var events: [GameEvent] = []
 
         for _ in 0..<stepCount {
+            let previousPosition = player.position
             fireCooldown = max(0, fireCooldown - step)
             damageCooldown = max(0, damageCooldown - step)
 
-            if isDriving {
-                drive(input, deltaTime: step)
+            if let drivenVehicle {
+                drive(drivenVehicle, input: input, deltaTime: step)
             } else {
                 walk(input, cameraYaw: lookYaw, deltaTime: step)
                 if fire && fireCooldown == 0 {
@@ -113,7 +174,11 @@ public struct GameState: Sendable {
                 }
             }
 
+            traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
             moveEnemies(deltaTime: step, events: &events)
+            friends.update(leaderFrom: previousPosition, to: player.position, isDriving: isDriving,
+                           cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),
+                           deltaTime: step)
             collectPickups(events: &events)
             if isGameOver || isVictory { break }
         }
@@ -121,52 +186,68 @@ public struct GameState: Sendable {
     }
 
     private mutating func toggleDriving() {
-        if isDriving {
-            guard let position = exitPosition() else { return }
+        if let id = drivenVehicle {
+            var vehicle = vehicle(id)
+            guard let position = exitPosition(from: vehicle) else { return }
             player.position = position
-            player.yaw = car.yaw
-            car.speed = 0
-            isDriving = false
-        } else if canEnterCar {
-            isDriving = true
-            player.position = car.position
-            player.yaw = car.yaw
+            player.yaw = vehicle.yaw
+            vehicle.speed = 0
+            updateVehicle(id, to: vehicle)
+            drivenVehicle = nil
+        } else if let id = nearbyVehicle {
+            if traffic.isCruising(id) {
+                traffic.requestStop(id, vehicle: vehicle(id), layout: layout)
+                return
+            }
+            let selected = vehicle(id)
+            drivenVehicle = id
+            player.position = selected.position
+            player.yaw = selected.yaw
         }
     }
 
-    private func exitPosition() -> SIMD2<Float>? {
-        guard abs(car.speed) < 1.8 else { return nil }
+    private func exitPosition(from vehicle: CarState) -> SIMD2<Float>? {
+        guard abs(vehicle.speed) < 1.8 else { return nil }
 
-        let facing = forward(car.yaw)
+        let facing = forward(vehicle.yaw)
         let right = SIMD2(-facing.y, facing.x)
         let offset = Self.carRadius + Self.playerRadius + 0.3
         for direction in [right, -right, facing, -facing] {
-            let position = car.position + direction * offset
+            let position = vehicle.position + direction * offset
             if isClearForPlayer(at: position) { return position }
         }
         return nil
     }
 
-    private mutating func drive(_ input: SIMD2<Float>, deltaTime: Float) {
-        let targetSpeed = input.y >= 0 ? input.y * 17 : input.y * 6
-        let slowing = targetSpeed == 0 || car.speed * targetSpeed < 0
-        let acceleration: Float = slowing ? 16 : 11
-        let speedChange = min(acceleration * deltaTime, abs(targetSpeed - car.speed))
-        car.speed += targetSpeed > car.speed ? speedChange : -speedChange
+    private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
+        var current = vehicle(id)
+        let maximumSpeed = id.maximumSpeed
+        let reverseSpeed: Float = id == .ferrari ? 7 : 6
+        let targetSpeed = input.y >= 0 ? input.y * maximumSpeed : input.y * reverseSpeed
+        let slowing = targetSpeed == 0 || current.speed * targetSpeed < 0
+        let acceleration: Float = slowing ? 16 : (id == .ferrari ? 15 : 11)
+        let speedChange = min(acceleration * deltaTime, abs(targetSpeed - current.speed))
+        current.speed += targetSpeed > current.speed ? speedChange : -speedChange
 
-        let steeringEffect = min(abs(car.speed) / 5, 1)
-        let direction: Float = car.speed >= 0 ? 1 : -1
-        car.yaw = (car.yaw + input.x * steeringEffect * direction * 1.65 * deltaTime)
+        let steeringEffect = min(abs(current.speed) / 5, 1)
+        let direction: Float = current.speed >= 0 ? 1 : -1
+        current.yaw = (current.yaw + input.x * steeringEffect * direction * 1.65 * deltaTime)
             .remainder(dividingBy: 2 * .pi)
 
-        let displacement = forward(car.yaw) * (car.speed * deltaTime)
-        if layout.isClear(at: car.position + displacement, radius: Self.carRadius) {
-            car.position += displacement
+        let nextPosition = current.position + forward(current.yaw) * (current.speed * deltaTime)
+        if layout.isClear(at: nextPosition, radius: Self.carRadius),
+           isClearOfCars(at: nextPosition, radius: Self.carRadius, except: id) {
+            current.position = nextPosition
         } else {
-            car.speed = 0
+            current.speed = 0
         }
-        player.position = car.position
-        player.yaw = car.yaw
+        updateVehicle(id, to: current)
+        player.position = current.position
+        player.yaw = current.yaw
+    }
+
+    private mutating func updateVehicle(_ id: VehicleID, to state: CarState) {
+        fleet[id] = state
     }
 
     private mutating func walk(_ input: SIMD2<Float>, cameraYaw: Float, deltaTime: Float) {
@@ -183,8 +264,15 @@ public struct GameState: Sendable {
 
     private func isClearForPlayer(at position: SIMD2<Float>) -> Bool {
         layout.isClear(at: position, radius: Self.playerRadius) &&
-            length(car.position - position) >= Self.carRadius + Self.playerRadius &&
+            isClearOfCars(at: position, radius: Self.playerRadius) &&
             !enemies.contains { length($0.position - position) < Self.enemyRadius + Self.playerRadius }
+    }
+
+    private func isClearOfCars(at position: SIMD2<Float>, radius: Float, except: VehicleID? = nil) -> Bool {
+        let spacing = Self.carRadius + radius
+        return VehicleID.allCases.allSatisfy { id in
+            id == except || length(vehicle(id).position - position) >= spacing
+        }
     }
 
     private mutating func shoot(cameraYaw: Float) -> GameEvent {
@@ -228,11 +316,14 @@ public struct GameState: Sendable {
     }
 
     private func shotClearance(from origin: SIMD2<Float>, direction: SIMD2<Float>, maximum: Float) -> Float {
-        let clearance = layout.clearDistance(from: origin, direction: direction, maximum: maximum)
-        guard let carHit = rayCircleDistance(origin: origin, direction: direction, center: car.position, radius: Self.carRadius) else {
-            return clearance
+        var clearance = layout.clearDistance(from: origin, direction: direction, maximum: maximum)
+        for id in VehicleID.allCases {
+            let center = vehicle(id).position
+            if let carHit = rayCircleDistance(origin: origin, direction: direction, center: center, radius: Self.carRadius) {
+                clearance = min(clearance, carHit)
+            }
         }
-        return min(clearance, carHit)
+        return clearance
     }
 
     private mutating func moveEnemies(deltaTime: Float, events: inout [GameEvent]) {
@@ -262,7 +353,7 @@ public struct GameState: Sendable {
             let displacement = direction * min(enemySpeed * deltaTime, distance - contactDistance)
             enemies[index].position = slide(from: position, by: displacement) { nextPosition in
                 layout.isClear(at: nextPosition, radius: Self.enemyRadius) &&
-                    length(car.position - nextPosition) >= Self.carRadius + Self.enemyRadius &&
+                    isClearOfCars(at: nextPosition, radius: Self.enemyRadius) &&
                     !enemies.indices.contains { other in
                         other != index && length(enemies[other].position - nextPosition) < 2 * Self.enemyRadius
                     }

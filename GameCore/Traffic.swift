@@ -1,0 +1,132 @@
+import Foundation
+
+extension VehicleID {
+    var maximumSpeed: Float {
+        switch self {
+        case .cityCar: return 17
+        case .ferrari: return 23
+        case .gelandewagen: return 17.5
+        case .lada: return 18
+        case .zhiguli: return 15.5
+        case .bentley: return 20
+        }
+    }
+}
+
+struct Traffic: Sendable {
+    private struct Cruise: Sendable {
+        let waypoints: [SIMD2<Float>]
+        let speed: Float
+        var next = 0
+        var pullOver: SIMD2<Float>?
+    }
+
+    private struct Spawn: Sendable {
+        let pose: CarState
+        let cruise: Cruise
+    }
+
+    private static let spawns: [VehicleID: Spawn] = [
+        .ferrari: Spawn(
+            pose: CarState(position: SIMD2(-2.65, 13.2), yaw: .pi, speed: 4.8),
+            cruise: Cruise(waypoints: [SIMD2(-2.65, 39.35), SIMD2(39.35, 39.35),
+                                        SIMD2(39.35, 2.65), SIMD2(-2.65, 2.65)], speed: 5.8)
+        ),
+        .gelandewagen: Spawn(
+            pose: CarState(position: SIMD2(44.65, -19), yaw: 0, speed: 4.6),
+            cruise: Cruise(waypoints: [SIMD2(44.65, -44.65), SIMD2(2.65, -44.65),
+                                        SIMD2(2.65, -2.65), SIMD2(44.65, -2.65)], speed: 4.6)
+        ),
+        .lada: Spawn(
+            pose: CarState(position: SIMD2(-44.65, -23), yaw: 0, speed: 5),
+            cruise: Cruise(waypoints: [SIMD2(-44.65, -44.65), SIMD2(-2.65, -44.65),
+                                        SIMD2(-2.65, -2.65), SIMD2(-44.65, -2.65)], speed: 5)
+        ),
+        .zhiguli: Spawn(
+            pose: CarState(position: SIMD2(-39.35, 10), yaw: .pi, speed: 4.2),
+            cruise: Cruise(waypoints: [SIMD2(-39.35, 44.65), SIMD2(-44.65, 44.65),
+                                        SIMD2(-44.65, 2.65), SIMD2(-39.35, 2.65)], speed: 4.2)
+        ),
+        .bentley: Spawn(
+            pose: CarState(position: SIMD2(39.35, 27), yaw: 0, speed: 5.4),
+            cruise: Cruise(waypoints: [SIMD2(39.35, 2.65), SIMD2(-2.65, 2.65),
+                                        SIMD2(-2.65, 39.35), SIMD2(39.35, 39.35)], speed: 5.4)
+        ),
+    ]
+
+    static let initialFleet: [VehicleID: CarState] = {
+        var fleet = spawns.mapValues(\.pose)
+        fleet[.cityCar] = CarState(position: SIMD2(2.5, 15))
+        return fleet
+    }()
+
+    private var routes = spawns.mapValues(\.cruise)
+
+    func isCruising(_ id: VehicleID) -> Bool { routes[id] != nil }
+
+    mutating func requestStop(_ id: VehicleID, vehicle: CarState, layout: CityLayout) {
+        guard let route = routes[id], route.pullOver == nil else { return }
+        let direction = forward(vehicle.yaw)
+        let crossAxis = abs(direction.x) > abs(direction.y) ? 1 : 0
+        let laneCoordinate = vehicle.position[crossAxis]
+        let road = layout.roadCenters.min { abs($0 - laneCoordinate) < abs($1 - laneCoordinate) } ?? laneCoordinate
+        var curb = SIMD2<Float>.zero
+        curb[crossAxis] = laneCoordinate >= road ? 0.8 : -0.8
+        let goal = vehicle.position + direction * min(0.9, abs(vehicle.speed) * 0.25) + curb
+        routes[id]?.pullOver = layout.isClear(at: goal, radius: GameState.carRadius) ? goal : vehicle.position
+    }
+
+    mutating func update(
+        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>, deltaTime: Float
+    ) {
+        for id in VehicleID.allCases {
+            guard var route = routes[id], var vehicle = fleet[id] else { continue }
+            let target = route.pullOver ?? route.waypoints[route.next]
+            let offset = target - vehicle.position
+            let distance = length(offset)
+            let isPullingOver = route.pullOver != nil
+            let nearby = length(player - vehicle.position) < 6
+            let targetSpeed: Float = isPullingOver ? min(2.8, distance * 5) : (nearby ? min(2.8, route.speed) : route.speed)
+            let acceleration: Float = isPullingOver ? 12 : 6
+            let speedChange = min(acceleration * deltaTime, abs(targetSpeed - vehicle.speed))
+            vehicle.speed += targetSpeed > vehicle.speed ? speedChange : -speedChange
+
+            if distance > 0.035 {
+                let direction = offset / distance
+                let step = min(distance, vehicle.speed * deltaTime)
+                let next = vehicle.position + direction * step
+                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: player) {
+                    vehicle.position = next
+                    if !isPullingOver {
+                        let turn = (heading(direction) - vehicle.yaw).remainder(dividingBy: 2 * .pi)
+                        vehicle.yaw = (vehicle.yaw + max(-deltaTime * 5, min(deltaTime * 5, turn)))
+                            .remainder(dividingBy: 2 * .pi)
+                    }
+                } else {
+                    vehicle.speed = 0
+                }
+            }
+
+            if isPullingOver && (distance <= 0.07 || vehicle.speed == 0) {
+                vehicle.speed = 0
+                routes.removeValue(forKey: id)
+            } else if !isPullingOver && distance <= 0.035 {
+                route.next = (route.next + 1) % route.waypoints.count
+                routes[id] = route
+            }
+            fleet[id] = vehicle
+        }
+    }
+
+    private func canOccupy(
+        _ position: SIMD2<Float>, except id: VehicleID, fleet: [VehicleID: CarState],
+        layout: CityLayout, player: SIMD2<Float>
+    ) -> Bool {
+        let radius = GameState.carRadius
+        return layout.isClear(at: position, radius: radius) &&
+            length(player - position) >= radius + GameState.playerRadius &&
+            fleet.allSatisfy { otherID, vehicle in
+                otherID == id || length(vehicle.position - position) >= 2 * radius
+            }
+    }
+}

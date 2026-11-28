@@ -1,3 +1,4 @@
+import GameCore
 import UIKit
 
 private enum HUDPalette {
@@ -22,6 +23,7 @@ final class CityHUD: UIView {
     var onLook: ((SIMD2<Float>) -> Void)?
     var onFire: ((Bool) -> Void)?
     var onInteract: (() -> Void)?
+    var onBuyLipton: (() -> Void)?
     var onRestart: (() -> Void)?
 
     private let joystick = JoystickView(frame: .zero)
@@ -29,6 +31,7 @@ final class CityHUD: UIView {
     private let reticle = AimReticle(frame: .zero)
     private let movementCaption = CaptionPill(title: "Движение")
     private let lookCaption = CaptionPill(title: "Свайп для обзора", icon: "hand.draw")
+    private let vehicleCaption = CaptionPill(title: "")
 
     private let cashReadout = HUDReadout(title: "Деньги", icon: "banknote.fill", tint: HUDPalette.gold)
     private let healthReadout = HUDReadout(title: "Здоровье", icon: "heart.fill", tint: HUDPalette.mint)
@@ -40,6 +43,8 @@ final class CityHUD: UIView {
 
     private let fireButton = HUDButton(title: "Огонь", icon: "scope", tint: HUDPalette.coral, prominent: true)
     private let carButton = HUDButton(title: "Сесть", icon: "car.side.fill", tint: HUDPalette.mint)
+    private let shopButton = UIButton(type: .system)
+    private let shopMessage = UILabel()
     private let outcomeOverlay = UIView()
     private let outcomeTitle = UILabel()
     private let outcomeDetail = UILabel()
@@ -48,6 +53,7 @@ final class CityHUD: UIView {
     private var isDriving = false
     private var canEnterCar = false
     private var canExitCar = false
+    private var canStopCar = false
     private var isFireHeld = false
     private var displayedOutcome: Outcome = .playing
 
@@ -77,12 +83,29 @@ final class CityHUD: UIView {
         fpsReadout.update(fps > 0 ? String(fps) : "—")
     }
 
-    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool = true) {
-        guard isDriving != driving || canEnterCar != canEnter || canExitCar != canExit else { return }
+    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool) {
+        guard isDriving != driving || canEnterCar != canEnter || canExitCar != canExit || canStopCar != canStop else {
+            return
+        }
         isDriving = driving
         canEnterCar = canEnter
         canExitCar = canExit
+        canStopCar = canStop
         updateControls()
+    }
+
+    func setShop(nearby: Bool, canBuy: Bool, message: String?) {
+        shopButton.isHidden = !nearby
+        shopButton.isEnabled = canBuy
+        if shopMessage.text != message {
+            shopMessage.text = message
+            shopMessage.isHidden = message == nil
+        }
+    }
+
+    func setVehicleName(_ name: String?) {
+        vehicleCaption.isHidden = name == nil
+        if let name { vehicleCaption.setTitle(name) }
     }
 
     func setOutcome(_ outcome: Outcome) {
@@ -126,12 +149,12 @@ final class CityHUD: UIView {
             endFire()
         }
         fireButton.isEnabled = canFire
-        carButton.isEnabled = isPlaying && (isDriving ? canExitCar : canEnterCar)
+        carButton.isEnabled = isPlaying && (isDriving ? canExitCar : canEnterCar || canStopCar)
         carButton.setDisplay(
-            title: isDriving ? "Выйти" : "Сесть",
-            icon: isDriving ? "arrow.right.square" : "car.side.fill"
+            title: isDriving ? "Выйти" : (canStopCar ? "Стоп" : "Сесть"),
+            icon: isDriving ? "arrow.right.square" : (canStopCar ? "hand.raised.fill" : "car.side.fill")
         )
-        carButton.accessibilityHint = isDriving ? "Остановите машину на свободном месте" : "Подойдите к машине"
+        carButton.accessibilityHint = isDriving ? "Остановите машину на свободном месте" : nil
         reticle.isHidden = !canFire
         movementCaption.setTitle(isDriving ? "Руль и газ" : "Движение")
     }
@@ -149,7 +172,7 @@ final class CityHUD: UIView {
 
         let overlays: [UIView] = [
             lookSurface, reticle, leftReadouts, rightReadouts, movementCaption,
-            joystick, lookCaption, actions, outcomeOverlay,
+            joystick, lookCaption, vehicleCaption, actions, shopButton, shopMessage, outcomeOverlay,
         ]
         for overlay in overlays {
             overlay.translatesAutoresizingMaskIntoConstraints = false
@@ -188,13 +211,40 @@ final class CityHUD: UIView {
             carButton.widthAnchor.constraint(equalToConstant: 61),
             carButton.heightAnchor.constraint(equalTo: carButton.widthAnchor),
             lookCaption.trailingAnchor.constraint(equalTo: actions.leadingAnchor, constant: -13),
-            lookCaption.centerYAnchor.constraint(equalTo: actions.centerYAnchor),
+            lookCaption.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -7),
+            vehicleCaption.trailingAnchor.constraint(equalTo: actions.trailingAnchor),
+            vehicleCaption.bottomAnchor.constraint(equalTo: actions.topAnchor, constant: -7),
+
+            shopButton.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
+            shopButton.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -12),
+            shopButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            shopMessage.centerXAnchor.constraint(equalTo: shopButton.centerXAnchor),
+            shopMessage.bottomAnchor.constraint(equalTo: shopButton.topAnchor, constant: -6),
+            shopMessage.widthAnchor.constraint(equalToConstant: 184),
+            shopMessage.heightAnchor.constraint(equalToConstant: 27),
 
             outcomeOverlay.leadingAnchor.constraint(equalTo: leadingAnchor),
             outcomeOverlay.trailingAnchor.constraint(equalTo: trailingAnchor),
             outcomeOverlay.topAnchor.constraint(equalTo: topAnchor),
             outcomeOverlay.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
+
+        var shopStyle = UIButton.Configuration.filled()
+        shopStyle.title = "Купить Lipton · $\(GameState.liptonPrice)"
+        shopStyle.image = UIImage(systemName: "cart.fill")
+        shopStyle.imagePadding = 6
+        shopStyle.baseBackgroundColor = HUDPalette.gold
+        shopStyle.baseForegroundColor = HUDPalette.ink
+        shopButton.configuration = shopStyle
+        shopButton.isHidden = true
+        vehicleCaption.isHidden = true
+        shopMessage.isHidden = true
+        shopMessage.textAlignment = .center
+        shopMessage.font = .systemFont(ofSize: 14, weight: .semibold)
+        shopMessage.textColor = HUDPalette.text
+        shopMessage.backgroundColor = HUDPalette.panel
+        shopMessage.layer.cornerRadius = 8
+        shopMessage.clipsToBounds = true
 
         buildOutcomeCard()
     }
@@ -270,6 +320,7 @@ final class CityHUD: UIView {
             self?.endFire()
         }
         carButton.addTarget(self, action: #selector(interact), for: .touchUpInside)
+        shopButton.addTarget(self, action: #selector(buyLipton), for: .touchUpInside)
         restartButton.addTarget(self, action: #selector(restart), for: .touchUpInside)
     }
 
@@ -287,6 +338,10 @@ final class CityHUD: UIView {
 
     @objc private func interact() {
         onInteract?()
+    }
+
+    @objc private func buyLipton() {
+        onBuyLipton?()
     }
 
     @objc private func restart() {

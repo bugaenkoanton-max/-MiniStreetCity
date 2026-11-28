@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import GameCore
 import RealityKit
@@ -7,8 +8,11 @@ import simd
 final class CityScene {
     private let root = AnchorEntity(world: SIMD3<Float>.zero)
     private let camera = PerspectiveCamera()
-    private let actor = Figure(robot: false)
+    private let actor = Figure(kind: .player)
     private let car = Entity()
+    private let patrol: PolicePatrol
+    private var vehicles: [VehicleID: Entity] = [:]
+    private var companions: [CompanionID: Figure] = [:]
     private let layout: CityLayout
     private var robots: [Int: Figure] = [:]
     private var money: [Int: Entity] = [:]
@@ -25,22 +29,41 @@ final class CityScene {
 
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
-        view.environment.background = .color(CityArt.color(0x192B46))
+        patrol = PolicePatrol(layout: layout)
+        view.environment.background = .color(CityArt.color(0xA1DAF8))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
-        let light = DirectionalLight()
-        light.light.intensity = 2800
-        light.look(at: [0, 0, 0], from: [5, 9, 3], relativeTo: nil)
-        root.addChild(light)
-        let fill = DirectionalLight()
-        fill.light.intensity = 900
-        fill.look(at: [0, 0, 0], from: [-5, 3, -4], relativeTo: nil)
-        root.addChild(fill)
+        addDaylight(from: [-6, 11, 5], intensity: 3600, tint: 0xFFF2D8)
+        addDaylight(from: [5, 5, -6], intensity: 1850, tint: 0xE3F2FF)
+        addDaylight(from: [3, 2, 7], intensity: 900, tint: 0xF0F9FF)
 
         root.addChild(CityArt.city(layout))
+        root.addChild(CityLandmarks.make())
         root.addChild(actor.root)
         buildCar()
-        root.addChild(car)
+        vehicles = [
+            .cityCar: car,
+            .ferrari: FerrariArt.makeCar(),
+            .gelandewagen: StreetCarArt.gelandewagen(),
+            .lada: StreetCarArt.lada(),
+            .zhiguli: StreetCarArt.zhiguli(),
+            .bentley: BentleyArt.makeCar(),
+        ]
+        for (id, entity) in vehicles {
+            if id == .gelandewagen || id == .lada || id == .zhiguli {
+                let shadow = CityArt.groundMarker(radius: 1, color: 0x53636B)
+                shadow.scale = [1.03, 0.017, 1.72]
+                shadow.position.y = 0.028
+                entity.addChild(shadow)
+            }
+            root.addChild(entity)
+        }
+        for id in CompanionID.allCases {
+            let companion = Figure(kind: .companion(id))
+            companions[id] = companion
+            root.addChild(companion.root)
+        }
+        root.addChild(patrol.root)
         root.addChild(camera)
         view.scene.addAnchor(root)
     }
@@ -55,8 +78,22 @@ final class CityScene {
         actor.root.isEnabled = !game.isDriving
         actor.root.position = world(game.player.position)
         actor.root.orientation = orientation(game.player.yaw)
-        car.position = world(game.car.position)
-        car.orientation = orientation(game.car.yaw)
+        for (id, entity) in vehicles {
+            let vehicle = game.vehicle(id)
+            entity.position = world(vehicle.position)
+            entity.orientation = orientation(vehicle.yaw)
+        }
+        patrol.update(
+            delta: delta, heroPosition: game.player.position,
+            parkedCars: VehicleID.allCases.map { game.vehicle($0).position }
+        )
+        for companion in game.companions {
+            guard let figure = companions[companion.id] else { continue }
+            figure.root.position = world(companion.position)
+            figure.root.orientation = orientation(companion.yaw)
+            let phase = time * 11 + (companion.id == .tolik ? 0 : 1.7)
+            figure.pose(phase: phase, stride: companion.isMoving ? 0.61 : 0, lift: 0)
+        }
 
         let surviving = Set(game.enemies.map(\.id))
         for id in robots.keys.filter({ !surviving.contains($0) }) {
@@ -89,8 +126,31 @@ final class CityScene {
             return true
         }
 
-        moveCamera(focus: game.isDriving ? game.car.position : game.player.position,
+        moveCamera(focus: game.player.position,
                    yaw: yaw, pitch: pitch, driving: game.isDriving, delta: delta)
+    }
+
+    func marker(for id: CompanionID, in view: ARView) -> CGPoint? {
+        guard !view.bounds.isEmpty, let figure = companions[id] else { return nil }
+        let head = figure.root.position + SIMD3(0, 1.93 + figure.bobHeight, 0)
+        let cameraForward = camera.orientation.act([0, 0, -1])
+        guard simd_dot(head - camera.position, cameraForward) > 0.25 else { return nil }
+        let offset: SIMD2<Float> = [head.x - camera.position.x, head.z - camera.position.z]
+        let distance = simd_length(offset)
+        let eye: SIMD2<Float> = [camera.position.x, camera.position.z]
+        guard distance <= 48,
+              layout.clearDistance(from: eye, direction: offset, maximum: distance) >= distance - 0.12 else {
+            return nil
+        }
+        return view.project(head)
+    }
+
+    private func addDaylight(from source: SIMD3<Float>, intensity: Float, tint: UInt32) {
+        let light = DirectionalLight()
+        light.light.color = CityArt.color(tint)
+        light.light.intensity = intensity
+        light.look(at: .zero, from: source, relativeTo: nil)
+        root.addChild(light)
     }
 
     func show(_ events: [GameEvent]) {
@@ -116,6 +176,7 @@ final class CityScene {
     }
 
     func reset() {
+        patrol.reset()
         robots.values.forEach { $0.root.removeFromParent() }
         money.values.forEach { $0.removeFromParent() }
         effects.forEach { $0.entity.removeFromParent() }
@@ -132,7 +193,7 @@ final class CityScene {
         let smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
-        let distance: Float = driving ? 8.1 : 5.5
+        let distance: Float = driving ? 8.1 : 6.4
         let horizontalDistance = distance * cos(pitch)
         let clear = layout.clearDistance(from: smoothed, direction: back, maximum: horizontalDistance, padding: 0.24)
         let height: Float = driving ? 1.25 : 1.42
@@ -148,7 +209,7 @@ final class CityScene {
     }
 
     private func addRobot(id: Int) -> Figure {
-        let figure = Figure(robot: true)
+        let figure = Figure(kind: .robot)
         robots[id] = figure
         root.addChild(figure.root)
         return figure
@@ -168,15 +229,15 @@ final class CityScene {
     }
 
     private func buildCar() {
-        let underglow = CityArt.groundMarker(radius: 1, color: 0x25394C)
+        let underglow = CityArt.groundMarker(radius: 1, color: 0x53636B)
         underglow.scale = [1.24, 0.016, 1.90]
         underglow.position.y = 0.022
         car.addChild(underglow)
 
-        car.addChild(CityArt.box([1.83, 0.46, 3.45], at: [0, 0.58, 0], color: 0xDC724F))
+        car.addChild(CityArt.roundedBox([1.83, 0.46, 3.45], at: [0, 0.58, 0], color: 0xDC874F, radius: 0.17))
         car.addChild(CityArt.box([1.72, 0.17, 3.50], at: [0, 0.32, 0], color: 0x263348))
-        car.addChild(CityArt.box([1.39, 0.49, 1.78], at: [0, 1.01, 0.27], color: 0x263D57))
-        car.addChild(CityArt.box([1.46, 0.12, 1.55], at: [0, 1.29, 0.32], color: 0xEB8660))
+        car.addChild(CityArt.roundedBox([1.39, 0.49, 1.78], at: [0, 1.01, 0.27], color: 0x395A72, radius: 0.13))
+        car.addChild(CityArt.roundedBox([1.46, 0.12, 1.55], at: [0, 1.25, 0.32], color: 0xEB9660, radius: 0.055))
         car.addChild(CityArt.box([0.20, 0.013, 0.94], at: [0, 0.819, -1.15], color: 0xF6CC94, glow: true))
         for side: Float in [-1, 1] {
             car.addChild(CityArt.box([0.32, 0.15, 0.06], at: [side * 0.59, 0.64, -1.746], color: 0xFAE7BC, glow: true))
@@ -206,35 +267,33 @@ final class CityScene {
 
 @MainActor
 private final class Figure {
+    enum Kind {
+        case player
+        case companion(CompanionID)
+        case robot
+    }
+
     let root = Entity()
+    var bobHeight: Float { torso.position.y }
     private let torso = Entity()
     private var legs: [Entity] = []
+    private var arms: [Entity] = []
 
-    init(robot: Bool) {
-        let jacket: UInt32 = robot ? 0xB85263 : 0x398B96
-        let detail: UInt32 = robot ? 0xF98969 : 0xA0FFD7
-        let dark: UInt32 = robot ? 0x3A3047 : 0x263851
-        let shadow = CityArt.groundMarker(radius: 0.48, color: 0x0F1C2D)
-        shadow.position.y = 0.022
+    init(kind: Kind) {
+        let shadow = CityArt.groundMarker(radius: 0.39, color: 0x53636B)
+        shadow.position.y = 0.023
         root.addChild(shadow)
         root.addChild(torso)
 
-        torso.addChild(CityArt.box([0.60, 0.61, 0.35], at: [0, 1.11, 0], color: jacket))
-        torso.addChild(CityArt.box([0.33, 0.073, 0.03], at: [0, 1.20, 0.19], color: detail, glow: true))
-        torso.addChild(CityArt.box([0.43, 0.39, 0.40], at: [0, 1.62, 0], color: robot ? 0x81667B : 0x30445D))
-        torso.addChild(CityArt.box([0.36, 0.086, 0.018], at: [0, 1.635, -0.206], color: detail, glow: true))
-        torso.addChild(CityArt.box([0.37, 0.115, 0.24], at: [0, 1.31, 0.23], color: dark))
-
-        for side: Float in [-1, 1] {
-            torso.addChild(CityArt.box([0.19, 0.44, 0.24], at: [side * 0.39, 1.12, -0.02], color: jacket))
-            let hand = CityArt.box([0.17, 0.16, 0.18], at: [side * 0.39, 0.83, -0.06], color: dark)
-            torso.addChild(hand)
-            let leg = Entity()
-            leg.position = [side * 0.16, 0.86, 0]
-            leg.addChild(CityArt.box([0.24, 0.63, 0.26], at: [0, -0.35, 0], color: dark))
-            leg.addChild(CityArt.box([0.25, 0.16, 0.38], at: [0, -0.72, -0.075], color: jacket))
-            torso.addChild(leg)
-            legs.append(leg)
+        switch kind {
+        case .player:
+            addHuman(jacket: 0x198D7D, shirt: 0xDDFFF0, trousers: 0x304A64, skin: 0xDCA179, hair: 0x302D31)
+        case .companion(.tolik):
+            addHuman(jacket: 0xED9635, shirt: 0xFFF4D7, trousers: 0x4E596C, skin: 0xD4916D, hair: 0x4B302A)
+        case .companion(.roma):
+            addHuman(jacket: 0x528ED4, shirt: 0xDDEEFF, trousers: 0x304459, skin: 0xBA805D, hair: 0x2B262B)
+        case .robot:
+            addRobot()
         }
     }
 
@@ -243,5 +302,68 @@ private final class Figure {
         torso.position.y = lift + abs(step) * 0.12
         legs[0].orientation = simd_quatf(angle: step, axis: [1, 0, 0])
         legs[1].orientation = simd_quatf(angle: -step, axis: [1, 0, 0])
+        arms[0].orientation = simd_quatf(angle: -step * 0.75 - 0.08, axis: [1, 0, 0])
+        arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
+    }
+
+    private func addHuman(jacket: UInt32, shirt: UInt32, trousers: UInt32, skin: UInt32, hair: UInt32) {
+        part(torso, [0.44, 0.54, 0.27], [0, 1.12, 0], jacket, 0.13)
+        part(torso, [0.36, 0.19, 0.26], [0, 0.88, 0], trousers, 0.09)
+        part(torso, [0.18, 0.12, 0.06], [0, 1.32, -0.12], shirt, 0.028)
+        part(torso, [0.14, 0.18, 0.14], [0, 1.43, 0], skin, 0.065)
+
+        let head = CityArt.sphere(radius: 0.20, color: skin)
+        head.position = [0, 1.61, 0]
+        head.scale = [0.87, 1.09, 0.92]
+        torso.addChild(head)
+        let cap = CityArt.sphere(radius: 0.20, color: hair)
+        cap.position = [0, 1.73, 0.035]
+        cap.scale = [0.88, 0.48, 0.79]
+        torso.addChild(cap)
+
+        for side: Float in [-1, 1] {
+            part(torso, [0.033, 0.033, 0.023], [side * 0.072, 1.65, -0.164], 0x302D31, 0.01)
+            let arm = limb(at: [side * 0.23, 1.32, 0])
+            arms.append(arm)
+            part(arm, [0.145, 0.29, 0.16], [side * 0.048, -0.09, 0], jacket, 0.07)
+            part(arm, [0.12, 0.22, 0.13], [side * 0.066, -0.285, -0.015], jacket, 0.059)
+            part(arm, [0.11, 0.13, 0.11], [side * 0.068, -0.405, -0.032], skin, 0.05)
+
+            let leg = limb(at: [side * 0.112, 0.88, 0])
+            legs.append(leg)
+            part(leg, [0.193, 0.47, 0.22], [0, -0.235, 0], trousers, 0.089)
+            part(leg, [0.16, 0.38, 0.185], [0, -0.60, 0.012], trousers, 0.078)
+            part(leg, [0.17, 0.12, 0.28], [0, -0.802, -0.048], 0xE7EFEC, 0.05)
+        }
+    }
+
+    private func addRobot() {
+        part(torso, [0.60, 0.58, 0.35], [0, 1.11, 0], 0xB85263, 0.085)
+        part(torso, [0.43, 0.39, 0.40], [0, 1.62, 0], 0x81667B, 0.063)
+        torso.addChild(CityArt.box([0.36, 0.084, 0.022], at: [0, 1.635, -0.205], color: 0xF98969, glow: true))
+        torso.addChild(CityArt.box([0.33, 0.073, 0.03], at: [0, 1.2, 0.18], color: 0xF98969, glow: true))
+        for side: Float in [-1, 1] {
+            let arm = limb(at: [side * 0.39, 1.34, -0.02])
+            arms.append(arm)
+            part(arm, [0.19, 0.43, 0.24], [0, -0.20, 0], 0xB85263, 0.032)
+            part(arm, [0.17, 0.16, 0.18], [0, -0.51, -0.04], 0x3A3047, 0.025)
+            let leg = limb(at: [side * 0.16, 0.86, 0])
+            legs.append(leg)
+            part(leg, [0.24, 0.63, 0.26], [0, -0.35, 0], 0x3A3047, 0.032)
+            part(leg, [0.25, 0.16, 0.38], [0, -0.72, -0.075], 0xB85263, 0.025)
+        }
+    }
+
+    private func part(
+        _ parent: Entity, _ size: SIMD3<Float>, _ position: SIMD3<Float>, _ tint: UInt32, _ radius: Float
+    ) {
+        parent.addChild(CityArt.roundedBox(size, at: position, color: tint, radius: radius))
+    }
+
+    private func limb(at position: SIMD3<Float>) -> Entity {
+        let entity = Entity()
+        entity.position = position
+        torso.addChild(entity)
+        return entity
     }
 }
