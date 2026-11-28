@@ -30,12 +30,14 @@ final class CityScene {
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
-        view.environment.background = .color(CityArt.color(0xA1DAF8))
+        view.environment.background = .color(CityArt.color(0x9EBAD0))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
-        addDaylight(from: [-6, 11, 5], intensity: 3600, tint: 0xFFF2D8)
-        addDaylight(from: [5, 5, -6], intensity: 1850, tint: 0xE3F2FF)
-        addDaylight(from: [3, 2, 7], intensity: 900, tint: 0xF0F9FF)
+        // One shadow-casting sun and weaker fill lights retain contrast without
+        // multiplying the cost of shadow rendering on mobile devices.
+        addDaylight(from: [-9, 13, 7], intensity: 4200, tint: 0xFFF1DB, castsShadows: true)
+        addDaylight(from: [5, 7, -6], intensity: 950, tint: 0xD9E8FF)
+        addDaylight(from: [3, 2, 7], intensity: 400, tint: 0xE9EEF5)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
@@ -145,10 +147,17 @@ final class CityScene {
         return view.project(head)
     }
 
-    private func addDaylight(from source: SIMD3<Float>, intensity: Float, tint: UInt32) {
+    private func addDaylight(
+        from source: SIMD3<Float>, intensity: Float, tint: UInt32, castsShadows: Bool = false
+    ) {
         let light = DirectionalLight()
         light.light.color = CityArt.color(tint)
         light.light.intensity = intensity
+        if castsShadows {
+            light.components.set(DirectionalLightComponent.Shadow(maximumDistance: 40, depthBias: 1))
+        } else {
+            light.components.remove(DirectionalLightComponent.Shadow.self)
+        }
         light.look(at: .zero, from: source, relativeTo: nil)
         root.addChild(light)
     }
