@@ -103,3 +103,35 @@ jobs:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
           printf '### Mini Street City\n\n[Скачать архив с неподписанным IPA](%s)\n' "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Publish standalone IPA
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: ios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MiniStreetCity-unsigned
+
+      - name: Attach IPA to the version release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$(gh api "repos/$GH_REPO" --jq .private)" == true ]]
+          ipa="MiniStreetCity-unsigned.ipa"
+          sha256sum -c "$ipa.sha256"
+          version="$(python3 -c 'import plistlib, sys, zipfile; print(plistlib.loads(zipfile.ZipFile(sys.argv[1]).read("Payload/MiniStreetCity.app/Info.plist"))["CFBundleShortVersionString"])' "$ipa")"
+          [[ "$TAG" == "v$version" ]]
+
+          asset="MiniStreetCity-$version.ipa"
+          mv "$ipa" "$asset"
+          gh release create "$TAG" "$asset" --verify-tag \
+            --title "Mini Street City $version" \
+            --notes "Неподписанный IPA для установки через AltStore Classic или AltServer."
