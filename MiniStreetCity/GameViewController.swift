@@ -43,6 +43,7 @@ final class GameViewController: UIViewController {
             ])
         }
 
+        installVersionLabel()
         city = CityScene(view: arView, layout: game.layout)
         connectHUD()
         refreshHUD()
@@ -51,6 +52,29 @@ final class GameViewController: UIViewController {
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             self?.tick(frameDuration: event.deltaTime)
         }
+    }
+
+    private func installVersionLabel() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.text = "  v\(version) (\(build))  "
+        label.accessibilityLabel = "Версия \(version), сборка \(build)"
+        label.isAccessibilityElement = true
+        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .white
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.65)
+        label.layer.cornerRadius = 5
+        label.clipsToBounds = true
+        label.isUserInteractionEnabled = false
+        view.addSubview(label)
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            label.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
+            label.topAnchor.constraint(equalTo: safe.topAnchor, constant: 47),
+            label.heightAnchor.constraint(equalToConstant: 20)
+        ])
     }
 
     func suspendGame() {
