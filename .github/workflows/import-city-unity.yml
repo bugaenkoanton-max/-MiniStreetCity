@@ -1,0 +1,42 @@
+name: Import City Unity 0.3.0 source
+on:
+  workflow_dispatch:
+    inputs:
+      budget_checked:
+        description: 'I checked included usage and the zero-spend stop'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: write
+concurrency:
+  group: city-unity-source-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: ${{ inputs.budget_checked }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: unity-ios
+      - name: Verify and extract archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="MiniStreetCityUnity-v0.3.0.zip"
+          if [[ ! -f "$archive" ]]; then archive="MiniStreetCityUnity-v0.3.0(1).zip"; fi
+          test -f "$archive"
+          printf '%s  %s\n' 'dd7b89d14c83e3f17f3ac44fbbc1b1f62208b14b898c1d0ce7d715bb78b73a12' "$archive" | sha256sum -c -
+          test ! -e MiniStreetCityUnity
+          unzip -t "$archive"
+          unzip -q "$archive"
+          test "$(find MiniStreetCityUnity -type f | wc -l)" -eq 75
+          grep -F 'bundleVersion: 0.3.0' MiniStreetCityUnity/ProjectSettings/ProjectSettings.asset
+          grep -F '6000.3.29f1' MiniStreetCityUnity/ProjectSettings/ProjectVersion.txt
+          git add -f MiniStreetCityUnity/
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Import verified Unity project version 0.3.0 (75 files)'
+          git push origin HEAD:unity-ios
