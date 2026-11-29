@@ -17,12 +17,17 @@ jobs:
     if: ${{ inputs.budget_checked }}
     runs-on: macos-15
     timeout-minutes: 60
+    outputs:
+      source_sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: unity-ios
           fetch-depth: 0
           persist-credentials: false
+      - name: Record source revision
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Check project and license
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -56,3 +61,22 @@ jobs:
           path: MiniStreetCityUnity/Builds/CityUnity.ipa
           if-no-files-found: error
           retention-days: 3
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CityUnity-IPA
+          path: dist
+      - name: Publish direct IPA download in the private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ needs.build.outputs.source_sha }}
+        run: |
+          tag="city-unity-ios-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" dist/CityUnity.ipa --target "$SOURCE_SHA" --title "City Unity iOS build ${GITHUB_RUN_NUMBER}" --notes "Unsigned IPA for AltStore Classic. Source: $SOURCE_SHA" --prerelease --latest=false
