@@ -1,0 +1,58 @@
+name: City Unity - iOS IPA
+on:
+  workflow_dispatch:
+    inputs:
+      budget_checked:
+        description: 'I checked remaining included usage and enabled a zero-spend stop'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: city-unity-ios
+  cancel-in-progress: false
+jobs:
+  build:
+    if: ${{ inputs.budget_checked }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: unity-ios
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check project and license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          test -f MiniStreetCityUnity/ProjectSettings/ProjectVersion.txt || { echo 'Upload the latest Unity project to unity-ios/MiniStreetCityUnity first'; exit 1; }
+          test -n "$UNITY_LICENSE" && test -n "$UNITY_EMAIL" && test -n "$UNITY_PASSWORD" || { echo 'Configure Unity secrets before building'; exit 1; }
+      - name: Export iOS Xcode project
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: MiniStreetCityUnity
+          unityVersion: auto
+          targetPlatform: iOS
+          versioning: None
+          buildMethod: MiniStreetCity.Editor.CityBuild.ExportIos
+          customParameters: -exportPath ${{ github.workspace }}/MiniStreetCityUnity/Builds/iOS
+      - name: Package unsigned IPA
+        working-directory: MiniStreetCityUnity
+        run: |
+          bash Tools/package-ios-unsigned.sh Builds/iOS Builds/CityUnity.ipa
+          unzip -t Builds/CityUnity.ipa
+      - name: Store IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: CityUnity-IPA
+          path: MiniStreetCityUnity/Builds/CityUnity.ipa
+          if-no-files-found: error
+          retention-days: 3
