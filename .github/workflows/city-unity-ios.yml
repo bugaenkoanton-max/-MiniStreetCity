@@ -28,6 +28,16 @@ jobs:
       - name: Record source revision
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Restore Unity source from uploaded archive if needed
+        run: |
+          if [[ ! -f MiniStreetCityUnity/ProjectSettings/ProjectVersion.txt ]]; then
+            archive="MiniStreetCityUnity-v0.3.0.zip"
+            test -f "$archive" || archive="MiniStreetCityUnity-v0.3.0(1).zip"
+            test -f "$archive" || { echo 'Upload the verified Unity archive to unity-ios'; exit 1; }
+            printf '%s  %s\n' 'dd7b89d14c83e3f17f3ac44fbbc1b1f62208b14b898c1d0ce7d715bb78b73a12' "$archive" | shasum -a 256 -c -
+            unzip -q "$archive"
+          fi
+          grep -F 'bundleVersion: 0.3.0' MiniStreetCityUnity/ProjectSettings/ProjectSettings.asset
       - name: Check project and license
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
