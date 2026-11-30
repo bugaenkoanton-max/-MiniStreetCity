@@ -59,7 +59,7 @@ final class GameViewController: UIViewController {
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.text = "  v\(version) (\(build))  "
+        label.text = "  v\(version) (\(build))  · Powered by Poly Haven  "
         label.accessibilityLabel = "Версия \(version), сборка \(build)"
         label.isAccessibilityElement = true
         label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
