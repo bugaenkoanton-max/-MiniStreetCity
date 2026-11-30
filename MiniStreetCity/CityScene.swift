@@ -266,6 +266,12 @@ final class CityScene {
     }
 
     private func buildCar() {
+        // Use the actual mesh with wheels, glazing, body panels and PBR textures.
+        // The vehicle root and original simulation remain unchanged.
+        if let sedan = CityArt.imported("street-sedan", height: 1.4, length: 4.2) {
+            car.addChild(sedan)
+            return
+        }
         let underglow = CityArt.groundMarker(radius: 1, color: 0x53636B)
         underglow.scale = [1.24, 0.016, 1.90]
         underglow.position.y = 0.022
