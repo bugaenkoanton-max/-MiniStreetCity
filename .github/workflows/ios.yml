@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - realitykit-realism-from-0.3.0
+      - realitykit-visual-0.5.0
     paths:
       - '.github/workflows/ios.yml'
 
@@ -31,6 +32,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ministreetcity"
           printf 'BUILD_ROOT=%s\n' "$RUNNER_TEMP/ministreetcity" >> "$GITHUB_ENV"
 
+      - name: Fetch licensed realism assets
+        run: |
+          set -euo pipefail
+          cd MiniStreetCity
+          curl --fail --location --retry 3 --max-time 120 'https://www.innerscene.com/api/library/red-four-door-sedan-usdz-76decb20/download' -o street-sedan.usdz
+          unzip -tq street-sedan.usdz
+          for spec in asphalt:asphalt_02 concrete:concrete_floor_01 brick:brick_wall_001; do
+            name="${spec%%:*}"
+            asset="${spec#*:}"
+            curl --fail --location --retry 3 --max-time 120 "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/$asset/${asset}_diff_1k.jpg" -o "$name.jpg"
+            sips -g pixelWidth -g pixelHeight "$name.jpg"
+          done
+
       - name: Run gameplay tests
         run: swift test --scratch-path "$BUILD_ROOT/core"
 
@@ -56,6 +70,9 @@ jobs:
           test -f "$app/Info.plist"
           test -x "$executable"
           test -f "$app/Assets.car"
+          for resource in street-sedan.usdz asphalt.jpg concrete.jpg brick.jpg; do
+            test -s "$app/$resource"
+          done
           test ! -e "$app/embedded.mobileprovision"
           test ! -e "$app/_CodeSignature"
 
