@@ -1,6 +1,7 @@
 import GameCore
 import RealityKit
 import UIKit
+import simd
 
 @MainActor
 enum CityArt {
@@ -57,9 +58,54 @@ enum CityArt {
         return SimpleMaterial(color: color(tint), roughness: 0.88, isMetallic: false)
     }
 
+    // Imported USDZ assets, kept separate from collision and game state.
+    static func imported(_ name: String, height: Float, length: Float? = nil) -> Entity? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+              let model = try? Entity.load(contentsOf: url) else { return nil }
+        let bounds = model.visualBounds(relativeTo: model)
+        let size = bounds.extents
+        guard size.y > 0.001, size.z > 0.001 else { return nil }
+        let wrapper = Entity()
+        wrapper.addChild(model)
+        let factor = length.map { $0 / max(size.x, size.z) } ?? height / size.y
+        if length != nil && size.x > size.z {
+            model.orientation = simd_quatf(angle: .pi / 2, axis: [0,1,0])
+        }
+        let b = model.visualBounds(relativeTo: wrapper)
+        model.position -= SIMD3<Float>(b.center.x, b.min.y, b.center.z)
+        wrapper.scale = SIMD3<Float>(repeating: factor)
+        return wrapper
+    }
+
+    private static var surfaceCache: [String: TextureResource] = [:]
+    private static func surfaceTexture(_ name: String) -> TextureResource? {
+        if let cached = surfaceCache[name] { return cached }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"),
+              let texture = try? TextureResource.load(contentsOf: url) else { return nil }
+        surfaceCache[name] = texture
+        return texture
+    }
+
+    private static func citySurface(_ tint: UInt32, glow: Bool) -> any Material {
+        let name: String
+        switch tint {
+        case 0x353A3E, 0x30363A, 0x3B3F42, 0x404345, 0x333638, 0x383B3D: name = "asphalt"
+        case 0xAAA9A4, 0xC3C0B8, 0xA7A49B: name = "concrete"
+        case 0xB6AAA0, 0xC4B9A2, 0xA98F84: name = "brick"
+        case 0x8E999E, 0x9A9C92: name = "concrete"
+        default: return material(tint, glow: glow)
+        }
+        guard !glow, let texture = surfaceTexture(name) else { return material(tint, glow: glow) }
+        var pbr = PhysicallyBasedMaterial()
+        pbr.baseColor = .init(tint: .white, texture: .init(texture))
+        pbr.roughness = .init(floatLiteral: 0.85)
+        return pbr
+    }
+
     static func city(_ layout: CityLayout) -> Entity {
         let root = Entity()
         let mesh = CityMesh()
+        let treeTemplate = imported("street-tree", height: 4.2)
         let edge = layout.halfExtent
         let width = layout.roadWidth
         let roadEnd = edge * 2
@@ -87,7 +133,16 @@ enum CityArt {
                         mesh.add([1.25, 0.018, 0.46], [center + side * stripeOffset, 0.012, crossing + offset], 0xD6D6D0)
                     }
                     addLamp(mesh, x: center + side * (width / 2 + 0.62), z: crossing + width / 2 + 1.5)
-                    addTree(mesh, x: center + side * (width / 2 + 2.5), z: crossing - width / 2 - 3.3)
+                    let tx = center + side * (width / 2 + 2.5)
+                    let tz = crossing - width / 2 - 3.3
+                    if let treeTemplate {
+                        let tree = treeTemplate.clone(recursive: true)
+                        tree.position = [tx, 0, tz]
+                        tree.orientation = simd_quatf(angle: tx * 0.13 + tz * 0.07, axis: [0,1,0])
+                        root.addChild(tree)
+                    } else {
+                        addTree(mesh, x: tx, z: tz)
+                    }
                 }
             }
         }
@@ -275,12 +330,18 @@ enum CityArt {
         private struct Geometry {
             var positions: [SIMD3<Float>] = []
             var normals: [SIMD3<Float>] = []
+            var uvs: [SIMD2<Float>] = []
             var indices: [UInt32] = []
 
             mutating func face(center: SIMD3<Float>, u: SIMD3<Float>, v: SIMD3<Float>, normal: SIMD3<Float>) {
                 let start = UInt32(positions.count)
                 positions += [center - u - v, center + u - v, center + u + v, center - u + v]
                 normals += [normal, normal, normal, normal]
+                for p in positions.suffix(4) {
+                    if abs(normal.y) > 0.5 { uvs.append([p.x / 2, p.z / 2]) }
+                    else if abs(normal.x) > 0.5 { uvs.append([p.z / 2, p.y / 2]) }
+                    else { uvs.append([p.x / 2, p.y / 2]) }
+                }
                 indices += [start, start + 1, start + 2, start, start + 2, start + 3]
             }
 
@@ -309,9 +370,10 @@ enum CityArt {
                 var descriptor = MeshDescriptor()
                 descriptor.positions = MeshBuffers.Positions(geometry.positions)
                 descriptor.normals = MeshBuffers.Normals(geometry.normals)
+                descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(geometry.uvs)
                 descriptor.primitives = .triangles(geometry.indices)
                 guard let resource = try? MeshResource.generate(from: [descriptor]) else { return nil }
-                return ModelEntity(mesh: resource, materials: [CityArt.material(surface.tint, glow: surface.glow)])
+                return ModelEntity(mesh: resource, materials: [CityArt.citySurface(surface.tint, glow: surface.glow)])
             }
         }
     }
