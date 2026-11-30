@@ -1,7 +1,6 @@
 name: iOS tests and unsigned IPA
 
 on:
-  push:
   workflow_dispatch:
 
 permissions:

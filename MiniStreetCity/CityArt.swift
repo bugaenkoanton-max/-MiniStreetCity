@@ -50,7 +50,11 @@ enum CityArt {
 
     private static func material(_ tint: UInt32, glow: Bool = false) -> any Material {
         if glow { return UnlitMaterial(color: color(tint)) }
-        return SimpleMaterial(color: color(tint), roughness: 0.84, isMetallic: false)
+        // Keep glass distinct from matte masonry and asphalt.
+        if tint == 0x8FA7B0 || tint == 0x657D89 || tint == 0x465C68 {
+            return SimpleMaterial(color: color(tint), roughness: 0.24, isMetallic: true)
+        }
+        return SimpleMaterial(color: color(tint), roughness: 0.88, isMetallic: false)
     }
 
     static func city(_ layout: CityLayout) -> Entity {
@@ -66,6 +70,7 @@ enum CityArt {
             mesh.add([roadEnd, 0.06, width], [0, -0.039, center], 0x353A3E)
             addSidewalks(mesh, along: center, layout: layout)
             addRoadDetails(mesh, along: center, layout: layout)
+            addRoadWear(mesh, along: center, layout: layout)
             for offset: Float in stride(from: -edge + 2, through: edge - 2, by: 3.0) {
                 guard layout.roadCenters.allSatisfy({ abs($0 - offset) > width / 2 + 2 }) else {
                     continue
@@ -95,8 +100,8 @@ enum CityArt {
                         facade: facades[variant], trim: trim[variant], variant: variant)
         }
         for side: Float in [-1, 1] {
-            mesh.add([roadEnd, 0.23, 0.31], [0, 0.11, side * edge], 0x729057)
-            mesh.add([0.31, 0.23, roadEnd], [side * edge, 0.11, 0], 0x729057)
+            mesh.add([roadEnd, 0.23, 0.31], [0, 0.11, side * edge], 0x50544A)
+            mesh.add([0.31, 0.23, roadEnd], [side * edge, 0.11, 0], 0x50544A)
         }
         for entity in mesh.entities() {
             root.addChild(entity)
@@ -152,6 +157,32 @@ enum CityArt {
         }
     }
 
+    // Subtle surface repairs and drains, batched with existing static geometry.
+    private static func addRoadWear(_ mesh: CityMesh, along center: Float, layout: CityLayout) {
+        let edge = layout.halfExtent
+        let half = layout.roadWidth / 2
+        let wear: [UInt32] = [0x3B3F42, 0x404345, 0x333638, 0x383B3D]
+        for i in 0..<240 {
+            let along = -edge + 1 + Float((i * 73 + 19) % 1000) / 1000 * (edge * 2 - 2)
+            let across = (Float((i * 137 + 43) % 997) / 997 - 0.5) * (layout.roadWidth - 1.2)
+            guard layout.roadCenters.allSatisfy({ abs($0 - along) > half + 2 }),
+                  abs(across) > 0.4,
+                  abs(abs(across) - half * 0.55) > 0.5 else { continue }
+            let a = 0.12 + Float(i % 9) * 0.10
+            let b = 0.09 + Float(i % 6) * 0.11
+            mesh.add([a, 0.003, b], [center + across, 0.000, along], wear[i % wear.count])
+            mesh.add([b, 0.003, a], [along, 0.000, center + across], wear[(i + 1) % wear.count])
+        }
+        for along: Float in stride(from: -edge + 8, through: edge - 8, by: 13) {
+            guard layout.roadCenters.allSatisfy({ abs($0 - along) > half + 2 }) else { continue }
+            let gutter = center + half - 0.55
+            mesh.add([0.28, 0.006, 0.55], [gutter, 0.003, along], 0x25292B)
+            for bar in -2...2 {
+                mesh.add([0.25, 0.007, 0.025], [gutter, 0.007, along + Float(bar) * 0.085], 0x646565)
+            }
+        }
+    }
+
     private static func addLamp(_ mesh: CityMesh, x: Float, z: Float) {
         mesh.add([0.24, 0.16, 0.24], [x, 0.13, z], 0x657F84)
         mesh.add([0.08, 3.1, 0.08], [x, 1.59, z], 0x52727C)
@@ -160,11 +191,11 @@ enum CityArt {
     }
 
     private static func addTree(_ mesh: CityMesh, x: Float, z: Float) {
-        mesh.add([1.55, 0.09, 1.55], [x, 0.02, z], 0x92B46F)
-        mesh.add([0.20, 2.45, 0.20], [x, 1.20, z], 0x93724F)
-        mesh.add([1.35, 1.09, 1.15], [x, 2.45, z], 0x67AB63)
-        mesh.add([1.78, 0.79, 1.45], [x, 2.99, z], 0x83BB66)
-        mesh.add([1.04, 0.42, 0.98], [x + 0.12, 3.52, z], 0xA1CD79)
+        mesh.add([1.55, 0.09, 1.55], [x, 0.02, z], 0x555D40)
+        mesh.add([0.20, 2.45, 0.20], [x, 1.20, z], 0x64523D)
+        mesh.add([1.35, 1.09, 1.15], [x, 2.45, z], 0x405735)
+        mesh.add([1.78, 0.79, 1.45], [x, 2.99, z], 0x4C6038)
+        mesh.add([1.04, 0.42, 0.98], [x + 0.12, 3.52, z], 0x5A6940)
     }
 
     private static func addClouds(_ mesh: CityMesh) {
@@ -188,6 +219,11 @@ enum CityArt {
         mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
         mesh.add([size.x * 0.39, 0.45, size.y * 0.4], [x, height + 0.30, z], 0x777D80)
         mesh.add([size.x + 0.07, 0.36, size.y + 0.07], [x, 0.20, z], trim)
+        // Roof parapets add silhouette without changing collision footprints.
+        for side: Float in [-1, 1] {
+            mesh.add([size.x + 0.14, 0.36, 0.16], [x, height + 0.18, z + side * size.y / 2], trim)
+            mesh.add([0.16, 0.36, size.y], [x + side * size.x / 2, height + 0.18, z], trim)
+        }
         // Recessed-looking entrance, above the existing collision footprint.
         mesh.add([1.35, 2.15, 0.065], [x, 1.12, z - size.y / 2 - 0.05], 0x353D40)
         mesh.add([1.57, 0.13, 0.14], [x, 2.26, z - size.y / 2 - 0.08], trim)

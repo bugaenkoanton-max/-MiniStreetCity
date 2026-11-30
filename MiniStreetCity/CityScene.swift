@@ -33,14 +33,14 @@ final class CityScene {
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
-        view.environment.background = .color(CityArt.color(0x9EBAD0))
+        view.environment.background = .color(CityArt.color(0xA6B5C0))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
         // One shadow-casting sun and weaker fill lights retain contrast without
         // multiplying the cost of shadow rendering on mobile devices.
-        addDaylight(from: [-9, 13, 7], intensity: 4200, tint: 0xFFF1DB, castsShadows: true)
-        addDaylight(from: [5, 7, -6], intensity: 950, tint: 0xD9E8FF)
-        addDaylight(from: [3, 2, 7], intensity: 400, tint: 0xE9EEF5)
+        addDaylight(from: [-9, 13, 7], intensity: 3500, tint: 0xFFF1DB, castsShadows: true)
+        addDaylight(from: [5, 7, -6], intensity: 700, tint: 0xD9E8FF)
+        addDaylight(from: [3, 2, 7], intensity: 280, tint: 0xE9EEF5)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
