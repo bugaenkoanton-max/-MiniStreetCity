@@ -89,6 +89,53 @@ public struct CityLayout: Sendable {
     }
 }
 
+struct CityCarFootprint {
+    private static let halfWidth: Float = 0.96
+    static let halfLength: Float = 2.39
+
+    let center: SIMD2<Float>
+    private let front: SIMD2<Float>
+    private let right: SIMD2<Float>
+    private let bounds: SIMD2<Float>
+
+    init(center: SIMD2<Float>, yaw: Float) {
+        self.center = center
+        front = forward(yaw)
+        right = SIMD2(-front.y, front.x)
+        bounds = SIMD2(
+            abs(front.x) * Self.halfLength + abs(right.x) * Self.halfWidth,
+            abs(front.y) * Self.halfLength + abs(right.y) * Self.halfWidth
+        )
+    }
+
+    func isClear(in layout: CityLayout) -> Bool {
+        guard abs(center.x) + bounds.x <= layout.halfExtent,
+              abs(center.y) + bounds.y <= layout.halfExtent else { return false }
+
+        return !layout.buildings.contains { building in
+            let offset = building.position - center
+            let halfSize = building.size / 2
+            guard abs(offset.x) < bounds.x + halfSize.x,
+                  abs(offset.y) < bounds.y + halfSize.y else { return false }
+
+            // Project the building onto the two car axes for the full overlap test.
+            let alongLength = abs(front.x) * halfSize.x + abs(front.y) * halfSize.y
+            let acrossWidth = abs(right.x) * halfSize.x + abs(right.y) * halfSize.y
+            return abs(dot(offset, front)) < Self.halfLength + alongLength &&
+                abs(dot(offset, right)) < Self.halfWidth + acrossWidth
+        }
+    }
+
+    func overlaps(circleAt position: SIMD2<Float>, radius: Float) -> Bool {
+        let offset = position - center
+        let gap = SIMD2(
+            max(0, abs(dot(offset, front)) - Self.halfLength),
+            max(0, abs(dot(offset, right)) - Self.halfWidth)
+        )
+        return dot(gap, gap) < radius * radius
+    }
+}
+
 func dot(_ lhs: SIMD2<Float>, _ rhs: SIMD2<Float>) -> Float {
     lhs.x * rhs.x + lhs.y * rhs.y
 }

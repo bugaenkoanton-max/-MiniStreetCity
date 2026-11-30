@@ -132,7 +132,12 @@ struct Traffic: Sendable {
         return layout.isClear(at: position, radius: radius) &&
             length(player - position) >= radius + GameState.playerRadius &&
             fleet.allSatisfy { otherID, vehicle in
-                otherID == id || length(vehicle.position - position) >= 2 * radius
+                guard otherID != id else { return true }
+                if otherID == .cityCar {
+                    return !CityCarFootprint(center: vehicle.position, yaw: vehicle.yaw)
+                        .overlaps(circleAt: position, radius: radius)
+                }
+                return length(vehicle.position - position) >= 2 * radius
             }
     }
 }

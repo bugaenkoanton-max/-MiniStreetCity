@@ -80,7 +80,7 @@ final class GameStateTests: XCTestCase {
 
     func testExitFallsBackToOpenSide() {
         var state = GameState()
-        state.car.position = SIMD2(state.layout.halfExtent - 2, 0)
+        state.car.position = SIMD2(-state.layout.halfExtent + 2, 0)
         state.player.position = state.car.position
         state.drivenVehicle = .cityCar
 
@@ -88,7 +88,7 @@ final class GameStateTests: XCTestCase {
         state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
 
         XCTAssertFalse(state.isDriving)
-        XCTAssertLessThan(state.player.position.x, state.car.position.x)
+        XCTAssertGreaterThan(state.player.position.x, state.car.position.x)
         XCTAssertTrue(state.layout.isClear(at: state.player.position, radius: 0.42))
     }
 
@@ -108,11 +108,35 @@ final class GameStateTests: XCTestCase {
         })
     }
 
+    func testSteeringBuildsGraduallyAndTurnsOppositeWaysInForwardAndReverse() {
+        var forwardDrive = GameState()
+        forwardDrive.player.position = forwardDrive.car.position
+        forwardDrive.drivenVehicle = .cityCar
+
+        forwardDrive.update(deltaTime: 1.0 / 60, movement: SIMD2(1, 0), cameraYaw: 0)
+        XCTAssertGreaterThan(forwardDrive.car.steeringAngle, 0)
+        XCTAssertLessThan(forwardDrive.car.steeringAngle, 0.06)
+        XCTAssertEqual(forwardDrive.car.yaw, 0)
+
+        var reverseDrive = forwardDrive
+        advance(&forwardDrive, for: 0.5, movement: SIMD2(0.5, 1))
+        advance(&reverseDrive, for: 0.5, movement: SIMD2(0.5, -1))
+
+        XCTAssertGreaterThan(forwardDrive.car.yaw, 0)
+        XCTAssertLessThan(reverseDrive.car.yaw, 0)
+        XCTAssertLessThan(forwardDrive.car.position.y, 15)
+        XCTAssertGreaterThan(reverseDrive.car.position.y, 15)
+
+        advance(&forwardDrive, for: 0.4, movement: .zero)
+        XCTAssertEqual(forwardDrive.car.steeringAngle, 0)
+        XCTAssertEqual(forwardDrive.car.speed, 0)
+    }
+
     func testCarStopsBeforeCollidingWithBuilding() {
         var state = GameState()
         let building = state.layout.buildings[10]
         let facade = building.position.x - building.size.x / 2
-        state.car.position = SIMD2(facade - 2, building.position.y)
+        state.car.position = SIMD2(facade - 2.57, building.position.y)
         state.car.yaw = .pi / 2
         state.car.speed = 12
         state.player.position = state.car.position
@@ -121,7 +145,22 @@ final class GameStateTests: XCTestCase {
         state.update(deltaTime: 0.02, movement: SIMD2(0, 1), cameraYaw: 0)
 
         XCTAssertEqual(state.car.speed, 0)
-        XCTAssertLessThanOrEqual(state.car.position.x, facade - 1.85)
+        XCTAssertLessThanOrEqual(state.car.position.x, facade - 2.39)
+        XCTAssertEqual(state.car.yaw, .pi / 2)
+    }
+
+    func testPrimaryCarCollisionUsesItsLengthAlongTheHeading() {
+        let layout = CityLayout.downtown
+        let building = layout.buildings[10]
+        let facade = building.position.x - building.size.x / 2
+        let center = SIMD2(facade - 1.25, building.position.y)
+        let parallel = CityCarFootprint(center: center, yaw: 0)
+        let perpendicular = CityCarFootprint(center: center, yaw: .pi / 2)
+
+        XCTAssertTrue(parallel.isClear(in: layout))
+        XCTAssertFalse(perpendicular.isClear(in: layout))
+        XCTAssertTrue(parallel.overlaps(circleAt: center + SIMD2(0, -2.65), radius: 0.3))
+        XCTAssertFalse(perpendicular.overlaps(circleAt: center + SIMD2(0, -2.65), radius: 0.3))
     }
 
     func testShotCooldownAndDefeatedEnemyDropsCashOnce() throws {

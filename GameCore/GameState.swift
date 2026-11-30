@@ -12,6 +12,8 @@ public struct CarState: Sendable {
     public internal(set) var yaw: Float = 0
     public internal(set) var speed: Float = 0
     public internal(set) var altitude: Float = 0
+    /// Front-wheel angle in radians, positive to the driver's right.
+    public internal(set) var steeringAngle: Float = 0
 }
 
 public enum VehicleID: CaseIterable, Hashable, Sendable {
@@ -90,6 +92,9 @@ public struct GameState: Sendable {
     public var isDriving: Bool { drivenVehicle != nil }
     public var activeCar: CarState? { drivenVehicle.map(vehicle) }
     public var companions: [CompanionState] { friends.members }
+    public var occupiedSeats: [VehicleSeat: VehicleOccupant] {
+        drivenVehicle == .cityCar ? VehicleSeat.cityCarOccupants : [:]
+    }
     public var isNearLiptonShop: Bool {
         !isDriving && !isGameOver && !isVictory && length(player.position - Self.liptonShopPosition) <= 2.5
     }
@@ -115,8 +120,8 @@ public struct GameState: Sendable {
     public var canStopNearbyVehicle: Bool { nearbyVehicle.map(isVehicleCruising) ?? false }
 
     public var canExitCar: Bool {
-        guard let vehicle = activeCar, !isGameOver, !isVictory else { return false }
-        return exitPosition(from: vehicle) != nil
+        guard let id = drivenVehicle, !isGameOver, !isVictory else { return false }
+        return exitPosition(from: vehicle(id), driverOnLeft: id == .cityCar) != nil
     }
 
     public init() {
@@ -189,7 +194,8 @@ public struct GameState: Sendable {
 
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
             moveEnemies(deltaTime: step, events: &events)
-            friends.update(leaderFrom: previousPosition, to: player.position, isDriving: isDriving,
+            let ride = drivenVehicle.map { ($0, vehicle($0)) }
+            friends.update(leaderFrom: previousPosition, to: player.position, ride: ride,
                            cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),
                            deltaTime: step)
             collectPickups(events: &events)
@@ -201,10 +207,11 @@ public struct GameState: Sendable {
     private mutating func toggleDriving() {
         if let id = drivenVehicle {
             var vehicle = vehicle(id)
-            guard let position = exitPosition(from: vehicle) else { return }
+            guard let position = exitPosition(from: vehicle, driverOnLeft: id == .cityCar) else { return }
             player.position = position
             player.yaw = vehicle.yaw
             vehicle.speed = 0
+            vehicle.steeringAngle = 0
             updateVehicle(id, to: vehicle)
             drivenVehicle = nil
         } else if let id = nearbyVehicle {
@@ -219,15 +226,21 @@ public struct GameState: Sendable {
         }
     }
 
-    private func exitPosition(from vehicle: CarState) -> SIMD2<Float>? {
+    private func exitPosition(from vehicle: CarState, driverOnLeft: Bool) -> SIMD2<Float>? {
         guard abs(vehicle.speed) < 1.8, vehicle.altitude < 0.1 else { return nil }
 
         let facing = forward(vehicle.yaw)
         let right = SIMD2(-facing.y, facing.x)
-        let offset = Self.carRadius + Self.playerRadius + 0.3
-        for direction in [right, -right, facing, -facing] {
+        let doorSide = driverOnLeft ? -right : right
+        let sideOffset = Self.carRadius + Self.playerRadius + 0.3
+        let endOffset = driverOnLeft ? CityCarFootprint.halfLength + Self.playerRadius + 0.3 : sideOffset
+        for (direction, offset) in [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)] {
             let position = vehicle.position + direction * offset
-            if isClearForPlayer(at: position) { return position }
+            if isClearForPlayer(at: position),
+               layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
+                                    padding: Self.playerRadius) >= offset - 0.001 {
+                return position
+            }
         }
         return nil
     }
@@ -251,29 +264,54 @@ public struct GameState: Sendable {
             updateVehicle(id, to: current); player.position = current.position; player.yaw = current.yaw
             return
         }
-        let maximumSpeed = id.maximumSpeed
+        let previousSpeed = current.speed
         let reverseSpeed: Float = id == .ferrari ? 7 : 6
-        let targetSpeed = input.y >= 0 ? input.y * maximumSpeed : input.y * reverseSpeed
-        let slowing = targetSpeed == 0 || current.speed * targetSpeed < 0
+        let targetSpeed = input.y >= 0 ? input.y * id.maximumSpeed : input.y * reverseSpeed
+        let slowing = abs(targetSpeed) < abs(current.speed) || current.speed * targetSpeed < 0
         let acceleration: Float = slowing ? 16 : (id == .ferrari ? 15 : 11)
-        let speedChange = min(acceleration * deltaTime, abs(targetSpeed - current.speed))
-        current.speed += targetSpeed > current.speed ? speedChange : -speedChange
+        current.speed = approach(current.speed, target: targetSpeed, step: acceleration * deltaTime)
 
-        let steeringEffect = min(abs(current.speed) / 5, 1)
-        let direction: Float = current.speed >= 0 ? 1 : -1
-        current.yaw = (current.yaw + input.x * steeringEffect * direction * 1.65 * deltaTime)
-            .remainder(dividingBy: 2 * .pi)
+        let yawChange: Float
+        let slipAngle: Float
+        let travelSpeed = (previousSpeed + current.speed) / 2
+        if id == .tank {
+            yawChange = input.x * max(-1, min(travelSpeed / 5, 1)) * 1.65 * deltaTime
+            slipAngle = 0
+        } else {
+            let relativeSpeed = travelSpeed / 12
+            let steeringLimit = 0.53 / (1 + relativeSpeed * relativeSpeed)
+            current.steeringAngle = approach(current.steeringAngle, target: input.x * steeringLimit, step: 3.2 * deltaTime)
+            let wheelbase: Float = id == .monsterJeep ? 3.15 : 2.72
+            let curvature = tan(current.steeringAngle)
+            // The state tracks the center between the axles, not the rear axle.
+            slipAngle = atan(0.5 * curvature)
+            yawChange = travelSpeed * cos(slipAngle) * curvature / wheelbase * deltaTime
+        }
 
-        let nextPosition = current.position + forward(current.yaw) * (current.speed * deltaTime)
-        if layout.isClear(at: nextPosition, radius: Self.carRadius),
-           isClearOfCars(at: nextPosition, radius: Self.carRadius, except: id) {
+        let nextYaw = (current.yaw + yawChange).remainder(dividingBy: 2 * .pi)
+        let course = current.yaw + yawChange / 2 + slipAngle
+        let nextPosition = current.position + forward(course) * (travelSpeed * deltaTime)
+
+        if canDrive(id, to: nextPosition, yaw: nextYaw) {
             current.position = nextPosition
+            current.yaw = nextYaw
         } else {
             current.speed = 0
         }
         updateVehicle(id, to: current)
         player.position = current.position
         player.yaw = current.yaw
+    }
+
+    private func canDrive(_ id: VehicleID, to position: SIMD2<Float>, yaw: Float) -> Bool {
+        if id == .cityCar {
+            let body = CityCarFootprint(center: position, yaw: yaw)
+            return body.isClear(in: layout) && VehicleID.allCases.allSatisfy { otherID in
+                otherID == id || !body.overlaps(circleAt: vehicle(otherID).position, radius: Self.carRadius)
+            }
+        }
+        return layout.isClear(at: position, radius: Self.carRadius) &&
+            isClearOfCars(at: position, radius: Self.carRadius, except: id)
     }
 
     private mutating func updateVehicle(_ id: VehicleID, to state: CarState) {
@@ -301,7 +339,12 @@ public struct GameState: Sendable {
     private func isClearOfCars(at position: SIMD2<Float>, radius: Float, except: VehicleID? = nil) -> Bool {
         let spacing = Self.carRadius + radius
         return VehicleID.allCases.allSatisfy { id in
-            id == except || length(vehicle(id).position - position) >= spacing
+            guard id != except else { return true }
+            let other = vehicle(id)
+            if id == .cityCar {
+                return !CityCarFootprint(center: other.position, yaw: other.yaw).overlaps(circleAt: position, radius: radius)
+            }
+            return length(other.position - position) >= spacing
         }
     }
 
@@ -419,6 +462,10 @@ private func slide(
     let zStep = result + SIMD2(0, displacement.y)
     if canOccupy(zStep) { result = zStep }
     return result
+}
+
+private func approach(_ value: Float, target: Float, step: Float) -> Float {
+    value + max(-step, min(step, target - value))
 }
 
 private func rayCircleDistance(

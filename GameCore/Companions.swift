@@ -5,11 +5,30 @@ public enum CompanionID: String, CaseIterable, Sendable {
     case roma = "Рома"
 }
 
+public enum VehicleSeat: String, CaseIterable, Sendable {
+    case driver = "seat_driver"
+    case frontPassenger = "seat_front_passenger"
+    case rearPassenger = "seat_rear_passenger"
+
+    static let cityCarOccupants: [Self: VehicleOccupant] = [
+        .driver: .danya,
+        .frontPassenger: .companion(.tolik),
+        .rearPassenger: .companion(.roma),
+    ]
+}
+
+public enum VehicleOccupant: Hashable, Sendable {
+    case danya
+    case companion(CompanionID)
+}
+
 public struct CompanionState: Identifiable, Sendable {
     public let id: CompanionID
     public internal(set) var position: SIMD2<Float>
     public internal(set) var yaw: Float = 0
-    public internal(set) var isMoving = false
+    public internal(set) var movementSpeed: Float = 0
+    public internal(set) var seat: VehicleSeat?
+    public var isMoving: Bool { movementSpeed > 0 }
 }
 
 struct CompanionGroup: Sendable {
@@ -23,31 +42,33 @@ struct CompanionGroup: Sendable {
         CompanionState(id: .roma, position: SIMD2(1.5, 22.9)),
     ]
     private var guidance = [Guidance(), Guidance()]
-    private var wasDriving = false
+    private var previousRide: (id: VehicleID, car: CarState)?
     private var headingToFollow = SIMD2<Float>(0, -1)
 
     mutating func update(
-        leaderFrom previous: SIMD2<Float>, to leader: SIMD2<Float>, isDriving: Bool,
+        leaderFrom previous: SIMD2<Float>, to leader: SIMD2<Float>, ride: (VehicleID, CarState)?,
         cars: [SIMD2<Float>], enemies: [SIMD2<Float>], deltaTime: Float
     ) {
-        if isDriving {
+        if let (id, car) = ride {
             for index in members.indices {
-                members[index].position = leader
-                members[index].isMoving = false
+                members[index].position = car.position
+                members[index].yaw = car.yaw
+                members[index].movementSpeed = 0
+                if previousRide?.id != id {
+                    let occupant = VehicleOccupant.companion(members[index].id)
+                    members[index].seat = id == .cityCar
+                        ? VehicleSeat.cityCarOccupants.first { $0.value == occupant }?.key
+                        : nil
+                }
             }
-            guidance = [Guidance(), Guidance()]
-            wasDriving = true
+            if previousRide == nil { guidance = [Guidance(), Guidance()] }
+            previousRide = (id, car)
             return
         }
-        if wasDriving {
-            wasDriving = false
-            let candidates = (0..<16).map { leader + forward(Float($0) * .pi / 8) * 2.0 }
-            for index in members.indices {
-                if let spot = candidates.first(where: { candidate in
-                    CompanionRoute.downtown.canTravel(from: candidate, to: candidate, blockedBy: cars) &&
-                    (index == 0 || length(candidate - members[0].position) > 1)
-                }) { members[index].position = spot }
-            }
+        if let ride = previousRide {
+            previousRide = nil
+            disembark(from: ride, cars: cars, people: enemies + [leader])
+            return
         }
         let leaderTravel = leader - previous
         let leaderDistance = length(leaderTravel)
@@ -56,15 +77,16 @@ struct CompanionGroup: Sendable {
         for index in members.indices {
             let position = members[index].position
             let side: Float = index == 0 ? -1 : 1
-            let target = formationTarget(leader: leader, side: side, driving: isDriving, blockedBy: cars)
+            let target = formationTarget(leader: leader, side: side, blockedBy: cars)
             let waypoint = pathWaypoint(from: position, to: target, index: index, cars: cars, deltaTime: deltaTime)
             let teammate = members[1 - index].position
-            let speed = catchUpSpeed(distance: length(target - position), driving: isDriving)
+            let speed = min(12, 4.8 + length(target - position) * 2.4)
             let next = step(from: position, toward: waypoint, budget: speed * deltaTime,
                             blockedBy: cars, people: enemies + [leader, teammate])
             let movement = next - position
+            let distance = length(movement)
             members[index].position = next
-            members[index].isMoving = length(movement) > 0.005
+            members[index].movementSpeed = distance > 0.005 ? distance / deltaTime : 0
             if members[index].isMoving {
                 let yaw = members[index].yaw
                 let turn = (heading(movement) - yaw).remainder(dividingBy: 2 * .pi)
@@ -73,11 +95,48 @@ struct CompanionGroup: Sendable {
         }
     }
 
+    private mutating func disembark(
+        from ride: (id: VehicleID, car: CarState), cars: [SIMD2<Float>], people: [SIMD2<Float>]
+    ) {
+        let car = ride.car
+        let footprint = ride.id == .cityCar ? CityCarFootprint(center: car.position, yaw: car.yaw) : nil
+        headingToFollow = forward(car.yaw)
+        var occupied = people
+        for index in members.indices {
+            members[index].seat = nil
+            members[index].movementSpeed = 0
+            // Tolik starts at the passenger door. Roma looks behind that door first.
+            let preferredYaw = car.yaw + (members[index].id == .tolik ? .pi / 2 : 3 * .pi / 4)
+            var exit: SIMD2<Float>?
+            for clearance: Float in [0.23, 0.85, 1.9, 3.3] {
+                let radius = CompanionRoute.carGap + clearance
+                for turn: Float in [0, 1, -1, 2, -2, 3, -3, 4] {
+                    let direction = forward(preferredYaw + turn * .pi / 4)
+                    let candidate = car.position + direction * radius
+                    guard CityLayout.downtown.clearDistance(
+                        from: car.position, direction: direction, maximum: radius, padding: CompanionRoute.radius
+                    ) >= radius - 0.001,
+                    CompanionRoute.downtown.canTravel(from: candidate, to: candidate, blockedBy: cars),
+                    footprint?.overlaps(circleAt: candidate, radius: CompanionRoute.radius) != true,
+                    occupied.allSatisfy({ length(candidate - $0) >= 1 }) else { continue }
+                    exit = candidate
+                    break
+                }
+                if exit != nil { break }
+            }
+            if let exit {
+                members[index].position = exit
+                members[index].yaw = heading(exit - car.position)
+                occupied.append(exit)
+            }
+        }
+    }
+
     private func formationTarget(
-        leader: SIMD2<Float>, side: Float, driving: Bool, blockedBy cars: [SIMD2<Float>]
+        leader: SIMD2<Float>, side: Float, blockedBy cars: [SIMD2<Float>]
     ) -> SIMD2<Float> {
         let right = SIMD2(-headingToFollow.y, headingToFollow.x) * side
-        let spacing: Float = driving ? 4.6 : 2.9
+        let spacing: Float = 2.9
         let back = -headingToFollow * spacing
         let offsets = [back + right * 1.5, back + right * 0.8, back, back - right, right * spacing, -right * spacing]
 
@@ -104,12 +163,6 @@ struct CompanionGroup: Sendable {
             guidance[index].rerouteDelay = 0.3
         }
         return guidance[index].waypoint ?? target
-    }
-
-    private func catchUpSpeed(distance: Float, driving: Bool) -> Float {
-        let base: Float = driving ? 9.5 : 4.8
-        let limit: Float = driving ? 28 : 12
-        return min(limit, base + distance * 2.4)
     }
 
     private func step(
