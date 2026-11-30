@@ -10,8 +10,13 @@ final class CityScene {
     private let camera = PerspectiveCamera()
     private let actor = Figure(kind: .player)
     private let car = Entity()
-    private let convertibleOccupants = Entity()
-    private var hasConvertible = false
+    private(set) var primaryVehicleName = "Городская машина"
+    private var primaryVehicleAsset = "procedural"
+    private var usesHDRLighting = false
+    private var seatAnchors: [VehicleSeat: Entity] = [:]
+    private var carWheels: [(entity: Entity, front: Bool)] = []
+    private var wheelRoll: Float = 0
+    private var lastCarPosition: SIMD2<Float>?
     private let patrol: PolicePatrol
     private var vehicles: [VehicleID: Entity] = [:]
     private var companions: [CompanionID: Figure] = [:]
@@ -38,11 +43,15 @@ final class CityScene {
         view.environment.background = .color(CityArt.color(0xA6B5C0))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
-        // One shadow-casting sun and weaker fill lights retain contrast without
-        // multiplying the cost of shadow rendering on mobile devices.
-        addDaylight(from: [-9, 13, 7], intensity: 3500, tint: 0xFFF1DB, castsShadows: true)
-        addDaylight(from: [5, 7, -6], intensity: 700, tint: 0xD9E8FF)
-        addDaylight(from: [3, 2, 7], intensity: 280, tint: 0xE9EEF5)
+        if let daylight = try? EnvironmentResource.load(named: "DowntownDaylight") {
+            view.environment.background = .skybox(daylight)
+            view.environment.lighting.resource = daylight
+            usesHDRLighting = true
+            view.environment.lighting.intensityExponent = -1.5
+        } else {
+            addDaylight(from: [5, 7, -6], intensity: 570, tint: 0xD9E8FF)
+        }
+        addDaylight(from: [-9, 13, 7], intensity: 2800, tint: 0xFFF1DB, castsShadows: true)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
@@ -101,33 +110,41 @@ final class CityScene {
             figure.root.orientation = orientation(direction > 0 ? .pi : 0)
             figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
         }
-        let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
-        walkPhase += traveled * 8
-        lastPlayerPosition = game.player.position
-        let walking = traveled > 0.001
-        actor.pose(phase: walkPhase, stride: walking ? 0.52 : 0, lift: 0)
-        actor.aim(recoil: recoil)
-        actor.root.isEnabled = !game.isDriving
-        convertibleOccupants.isEnabled = hasConvertible && game.drivenVehicle == .cityCar
-        actor.root.position = world(game.player.position)
-        actor.root.orientation = orientation(game.player.yaw)
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
             entity.position = world(vehicle.position, y: vehicle.altitude)
-            if id == .helicopter, let rotor = entity.findEntity(named: "rotor") { rotor.orientation = simd_quatf(angle: time * 22, axis: [0,1,0]) }
+            if id == .helicopter, let rotor = entity.findEntity(named: "rotor") {
+                rotor.orientation = simd_quatf(angle: time * 22, axis: [0, 1, 0])
+            }
             entity.orientation = orientation(vehicle.yaw)
         }
+        updateCarWheels(game.vehicle(.cityCar))
+
+        let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
+        lastPlayerPosition = game.player.position
+        let playerSpeed = !game.isDriving && delta > 0 ? traveled / delta : 0
+        walkPhase += min(traveled, delta * 5.3) * 8
+        let occupiedSeats = game.occupiedSeats
+        actor.updateHuman(
+            at: world(game.player.position), orientation: orientation(game.player.yaw),
+            walkingSpeed: playerSpeed, hiddenInOtherVehicle: game.isDriving,
+            seat: occupiedSeats[.driver] == .danya ? seatAnchors[.driver] : nil,
+            relativeTo: root, delta: delta, phase: walkPhase
+        )
+        actor.aim(recoil: recoil)
         patrol.update(
             delta: delta, heroPosition: game.player.position,
             parkedCars: VehicleID.allCases.map { game.vehicle($0).position }
         )
         for companion in game.companions {
             guard let figure = companions[companion.id] else { continue }
-            figure.root.isEnabled = !game.isDriving
-            figure.root.position = world(companion.position)
-            figure.root.orientation = orientation(companion.yaw)
-            let phase = time * 11 + (companion.id == .tolik ? 0 : 1.7)
-            figure.pose(phase: phase, stride: companion.isMoving ? 0.61 : 0, lift: 0)
+            let anchor = companion.seat.flatMap { seatAnchors[$0] }
+            figure.updateHuman(
+                at: world(companion.position), orientation: orientation(companion.yaw),
+                walkingSpeed: companion.movementSpeed, hiddenInOtherVehicle: game.isDriving,
+                seat: anchor, relativeTo: root, delta: delta,
+                phase: time * 11 + (companion.id == .tolik ? 0 : 1.7)
+            )
         }
 
         let surviving = Set(game.enemies.map(\.id))
@@ -167,7 +184,7 @@ final class CityScene {
 
     func marker(for id: CompanionID, in view: ARView) -> CGPoint? {
         guard !view.bounds.isEmpty, let figure = companions[id], figure.root.isEnabled else { return nil }
-        let head = figure.root.position + SIMD3(0, 1.93 + figure.bobHeight, 0)
+        let head = figure.root.position + SIMD3(0, figure.markerHeight, 0)
         let cameraForward = camera.orientation.act([0, 0, -1])
         guard simd_dot(head - camera.position, cameraForward) > 0.25 else { return nil }
         let offset: SIMD2<Float> = [head.x - camera.position.x, head.z - camera.position.z]
@@ -179,6 +196,21 @@ final class CityScene {
         }
         return view.project(head)
     }
+
+#if DEBUG && targetEnvironment(simulator)
+    var captureAssetReport: String {
+        let models = [actor] + Array(companions.values)
+        let riggedCount = models.filter(\.isRigged).count
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting)"
+    }
+
+    func inspectPrimaryCar(yaw: Float, pitch: Float) {
+        let target = car.position + [0, 0.77, 0]
+        let distance: Float = 5.8
+        let eye = target + SIMD3(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
+        camera.look(at: target, from: eye, relativeTo: root)
+    }
+#endif
 
     private func addDaylight(
         from source: SIMD3<Float>, intensity: Float, tint: UInt32, castsShadows: Bool = false
@@ -224,6 +256,10 @@ final class CityScene {
         money.removeAll()
         effects.removeAll()
         lastPlayerPosition = nil
+        lastCarPosition = nil
+        wheelRoll = 0
+        actor.resetPlacement()
+        companions.values.forEach { $0.resetPlacement() }
         cameraFocus = nil
         walkPhase = 0
         time = 0
@@ -269,33 +305,11 @@ final class CityScene {
     }
 
     private func buildCar() {
-        // Use the actual mesh with wheels, glazing, body panels and PBR textures.
-        // The vehicle root and original simulation remain unchanged.
-        // The new convertible is enabled only with all three matching seated meshes.
-        if let mustang = CityArt.imported("mustang-gt-convertible", height: 1.38, length: 4.78),
-           isUprightCar(mustang),
-           let danya = CityArt.imported("danya-seated", height: 1.18),
-           let tolik = CityArt.imported("tolik-seated", height: 1.19),
-           let roma = CityArt.imported("roma-seated", height: 1.22) {
-            car.addChild(mustang)
-            // Provisional seat positions; calibrate against the final cabin mesh.
-            danya.position = [-0.43, 0.35, -0.35]
-            tolik.position = [0.43, 0.35, -0.35]
-            roma.position = [0.28, 0.40, 0.67]
-            convertibleOccupants.addChild(danya)
-            convertibleOccupants.addChild(tolik)
-            convertibleOccupants.addChild(roma)
-            convertibleOccupants.isEnabled = false
-            car.addChild(convertibleOccupants)
-            hasConvertible = true
+        if loadPrimaryVehicle("mustang-gt-convertible") {
+            primaryVehicleName = "Ford Mustang GT Convertible"
             return
         }
-        // Reject a sideways sedan instead of displaying the faulty import.
-        if let sedan = CityArt.imported("street-sedan", height: 1.4, length: 4.2),
-           isUprightCar(sedan) {
-            car.addChild(sedan)
-            return
-        }
+        if loadPrimaryVehicle("street-sedan") { return }
         let underglow = CityArt.groundMarker(radius: 1, color: 0x53636B)
         underglow.scale = [1.24, 0.016, 1.90]
         underglow.position.y = 0.022
@@ -323,10 +337,46 @@ final class CityScene {
         }
     }
 
-    private func isUprightCar(_ entity: Entity) -> Bool {
-        let size = entity.visualBounds(relativeTo: entity).extents
-        // Detect sideways dimensions. Wheel contact and front direction still require visual checks.
-        return size.z > size.x && size.x > size.y && size.y > 0.1
+    private func loadPrimaryVehicle(_ name: String) -> Bool {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+              let model = try? Entity.load(contentsOf: url) else { return false }
+
+        // Vehicle assets are authored in meters, Y up, nose -Z and ground at Y=0.
+        let bounds = model.visualBounds(relativeTo: model)
+        guard bounds.extents.z > bounds.extents.x,
+              bounds.extents.x > bounds.extents.y,
+              abs(bounds.min.y) < 0.04 else { return false }
+        var anchors: [VehicleSeat: Entity] = [:]
+        for seat in VehicleSeat.allCases {
+            guard let anchor = model.findEntity(named: seat.rawValue) else { return false }
+            anchors[seat] = anchor
+        }
+        let wheels: [(entity: Entity, front: Bool)] = ["front", "rear"].flatMap { axle in
+            ["left", "right"].compactMap { side in
+                guard let entity = model.findEntity(named: "wheel_\(axle)_\(side)") else { return nil }
+                return (entity, axle == "front")
+            }
+        }
+        guard wheels.count == 4 else { return false }
+        car.addChild(model)
+        primaryVehicleAsset = name
+        seatAnchors = anchors
+        carWheels = wheels
+        return true
+    }
+
+    private func updateCarWheels(_ state: CarState) {
+        if let lastCarPosition {
+            let facing = SIMD2<Float>(sin(state.yaw), -cos(state.yaw))
+            let distance = simd_dot(state.position - lastCarPosition, facing)
+            wheelRoll = (wheelRoll - distance / 0.331).remainder(dividingBy: 2 * .pi)
+        }
+        lastCarPosition = state.position
+        let rolling = simd_quatf(angle: wheelRoll, axis: [1, 0, 0])
+        for wheel in carWheels {
+            let steering = simd_quatf(angle: wheel.front ? -state.steeringAngle : 0, axis: [0, 1, 0])
+            wheel.entity.orientation = steering * rolling
+        }
     }
 
     private func orientation(_ yaw: Float) -> simd_quatf {
@@ -348,29 +398,40 @@ private final class Figure {
     }
 
     let root = Entity()
-    var bobHeight: Float { torso.position.y }
+    var isRigged: Bool { human != nil }
+    var markerHeight: Float {
+        if isSeated { return seatedHeight + 0.07 }
+        return human == nil ? 1.93 + torso.position.y : humanHeight + 0.12
+    }
     private let torso = Entity()
-    private var realisticIdle: Entity?
-    private var realisticWalk: Entity?
+    private let shadow = CityArt.groundMarker(radius: 0.39, color: 0x53636B)
+    private var human: HumanAnimation?
+    private var humanHeight: Float = 1.647
+    private var seatHipHeight: Float = 0.528
+    private var seatedHeight: Float = 1.294
+    private var isSeated = false
+    private var placementBlend: Float = 0
+    private var fromPosition: SIMD3<Float> = .zero
+    private var fromOrientation = simd_quatf(angle: 0, axis: [0, 1, 0])
     private var legs: [Entity] = []
     private var arms: [Entity] = []
 
     init(kind: Kind) {
-        let shadow = CityArt.groundMarker(radius: 0.39, color: 0x53636B)
         shadow.position.y = 0.023
         root.addChild(shadow)
         root.addChild(torso)
 
         switch kind {
         case .player:
-            addPhotoHuman(.danya)
-            loadRealisticHuman("danya", height: 1.67)
+            loadHuman("danya", fallback: .danya, height: 1.647)
         case .companion(.tolik):
-            addPhotoHuman(.tolik)
-            loadRealisticHuman("tolik", height: 1.73)
+            loadHuman("tolik", fallback: .tolik, height: 1.758)
+            seatHipHeight = 0.517
+            seatedHeight = 1.325
         case .companion(.roma):
-            addPhotoHuman(.roma)
-            loadRealisticHuman("roma", height: 1.78)
+            loadHuman("roma", fallback: .roma, height: 1.895)
+            seatHipHeight = 0.569
+            seatedHeight = 1.426
         case .robot:
             addRobot()
         case .pedestrian(let index):
@@ -379,10 +440,6 @@ private final class Figure {
     }
 
     func pose(phase: Float, stride: Float, lift: Float) {
-        if let idle = realisticIdle, let walk = realisticWalk {
-            idle.isEnabled = abs(stride) < 0.01
-            walk.isEnabled = !idle.isEnabled
-        }
         let step = sin(phase) * stride
         torso.position.y = lift + abs(step) * 0.12
         legs[0].orientation = simd_quatf(angle: step, axis: [1, 0, 0])
@@ -391,24 +448,65 @@ private final class Figure {
         arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
     }
 
-    private func loadRealisticHuman(_ name: String, height: Float) {
-        guard let idle = CityArt.imported(name + "-idle", height: height),
-              let walk = CityArt.imported(name + "-walk", height: height) else { return }
-        root.addChild(idle)
-        root.addChild(walk)
-        realisticIdle = idle
-        realisticWalk = walk
-        torso.isEnabled = false
-        walk.isEnabled = false
-        startAssetAnimations(idle)
-        startAssetAnimations(walk)
+    private func loadHuman(_ name: String, fallback: PhotoLook, height: Float) {
+        guard let model = HumanAnimation(name) else {
+            addPhotoHuman(fallback)
+            return
+        }
+        human = model
+        humanHeight = height
+        root.addChild(model.entity)
     }
 
-    private func startAssetAnimations(_ entity: Entity) {
-        if let animation = entity.availableAnimations.first {
-            entity.playAnimation(animation.repeat())
+    func updateHuman(
+        at position: SIMD3<Float>, orientation: simd_quatf, walkingSpeed: Float,
+        hiddenInOtherVehicle: Bool, seat: Entity?, relativeTo scene: Entity, delta: Float, phase: Float
+    ) {
+        let seated = human != nil && seat != nil
+        root.isEnabled = !hiddenInOtherVehicle || seated
+        guard root.isEnabled else {
+            resetPlacement()
+            return
         }
-        for child in entity.children { startAssetAnimations(child) }
+
+        var target = position
+        var rotation = orientation
+        if seated, let seat {
+            rotation = seat.orientation(relativeTo: scene)
+            target = seat.position(relativeTo: scene) - rotation.act([0, seatHipHeight, 0])
+        }
+        if seated != isSeated {
+            fromPosition = root.position
+            fromOrientation = root.orientation
+            // Companions out of frame can board without traversing the city.
+            placementBlend = simd_distance(fromPosition, target) <= 3.5 ? 1 : 0
+            isSeated = seated
+        }
+        if placementBlend > 0 {
+            placementBlend = max(0, placementBlend - delta / 0.42)
+            let progress = 1 - placementBlend
+            let weight = progress * progress * (3 - 2 * progress)
+            root.position = fromPosition + (target - fromPosition) * weight
+            root.orientation = simd_slerp(fromOrientation, rotation, weight)
+        } else {
+            root.position = target
+            if human != nil, !seated, delta > 0 {
+                root.orientation = simd_slerp(root.orientation, rotation, min(1, delta * 12))
+            } else {
+                root.orientation = rotation
+            }
+        }
+        shadow.isEnabled = !seated && human == nil
+        if let human {
+            human.update(walkingSpeed: walkingSpeed, seated: seated)
+        } else {
+            pose(phase: phase, stride: walkingSpeed > 0.1 ? 0.52 : 0, lift: 0)
+        }
+    }
+
+    func resetPlacement() {
+        isSeated = false
+        placementBlend = 0
     }
 
     private enum PhotoLook { case danya, roma, tolik }
@@ -669,7 +767,7 @@ private final class Figure {
     }
 
     func aim(recoil: Float) {
-        if recoil > 0 {
+        if recoil > 0, arms.count > 1 {
             arms[1].orientation = simd_quatf(angle: 1.35 + recoil * 0.28, axis: [1,0,0])
         }
     }

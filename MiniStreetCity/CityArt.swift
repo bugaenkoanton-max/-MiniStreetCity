@@ -1,4 +1,5 @@
 import GameCore
+import Metal
 import RealityKit
 import UIKit
 import simd
@@ -51,9 +52,12 @@ enum CityArt {
 
     private static func material(_ tint: UInt32, glow: Bool = false) -> any Material {
         if glow { return UnlitMaterial(color: color(tint)) }
-        // Keep glass distinct from matte masonry and asphalt.
-        if tint == 0x8FA7B0 || tint == 0x657D89 || tint == 0x465C68 {
-            return SimpleMaterial(color: color(tint), roughness: 0.24, isMetallic: true)
+        if [0x8FA7B0, 0x657D89, 0x465C68, 0x437C95, 0x6D9CB1].contains(tint) {
+            var glass = PhysicallyBasedMaterial()
+            glass.baseColor = .init(tint: color(tint))
+            glass.roughness = .init(floatLiteral: 0.23)
+            glass.specular = .init(floatLiteral: 0.55)
+            return glass
         }
         return SimpleMaterial(color: color(tint), roughness: 0.88, isMetallic: false)
     }
@@ -77,35 +81,88 @@ enum CityArt {
         return wrapper
     }
 
-    private static var surfaceCache: [String: TextureResource] = [:]
-    private static func surfaceTexture(_ name: String) -> TextureResource? {
+    private enum SurfaceTexture: String {
+        case asphalt, concrete, brick
+
+        var metersPerTile: Float { self == .concrete ? 2.71 : 3 }
+
+        var roughness: Float {
+            switch self {
+            case .asphalt: return 0.92
+            case .concrete: return 0.81
+            case .brick: return 0.88
+            }
+        }
+
+        init?(tint: UInt32) {
+            switch tint {
+            case 0x353A3E, 0x30363A, 0x3B3F42, 0x404345, 0x333638, 0x383B3D:
+                self = .asphalt
+            case 0xAAA9A4, 0xC3C0B8, 0xA7A49B, 0x8E999E, 0x9A9C92:
+                self = .concrete
+            case 0xB6AAA0, 0xC4B9A2, 0xA98F84:
+                self = .brick
+            default: return nil
+            }
+        }
+    }
+
+    private static let tiledSampler: MaterialParameters.Texture.Sampler = {
+        let descriptor = MTLSamplerDescriptor()
+        descriptor.sAddressMode = .repeat
+        descriptor.tAddressMode = .repeat
+        descriptor.minFilter = .linear
+        descriptor.magFilter = .linear
+        descriptor.mipFilter = .linear
+        descriptor.maxAnisotropy = 4
+        return .init(descriptor)
+    }()
+
+    private static var surfaceCache: [String: MaterialParameters.Texture] = [:]
+    private static func surfaceTexture(
+        _ name: String, semantic: TextureResource.Semantic
+    ) -> MaterialParameters.Texture? {
         if let cached = surfaceCache[name] { return cached }
         guard let url = Bundle.main.url(forResource: name, withExtension: "jpg"),
-              let texture = try? TextureResource.load(contentsOf: url) else { return nil }
+              let resource = try? TextureResource.load(
+                  contentsOf: url, withName: name, options: .init(semantic: semantic)
+              ) else { return nil }
+        let texture = MaterialParameters.Texture(resource, sampler: tiledSampler)
         surfaceCache[name] = texture
         return texture
     }
 
     private static func citySurface(_ tint: UInt32, glow: Bool) -> any Material {
-        let name: String
-        switch tint {
-        case 0x353A3E, 0x30363A, 0x3B3F42, 0x404345, 0x333638, 0x383B3D: name = "asphalt"
-        case 0xAAA9A4, 0xC3C0B8, 0xA7A49B: name = "concrete"
-        case 0xB6AAA0, 0xC4B9A2, 0xA98F84: name = "brick"
-        case 0x8E999E, 0x9A9C92: name = "concrete"
-        default: return material(tint, glow: glow)
+        guard !glow, let surface = SurfaceTexture(tint: tint),
+              let texture = surfaceTexture(surface.rawValue, semantic: .color) else {
+            return material(tint, glow: glow)
         }
-        guard !glow, let texture = surfaceTexture(name) else { return material(tint, glow: glow) }
+
+        // The repaired lanes and darker wheel tracks keep the same continuous grain.
+        let modulation: UIColor
+        switch tint {
+        case 0x30363A: modulation = color(0xECECEC)
+        case 0x333638, 0x383B3D: modulation = color(0xE8E8E8)
+        case 0x3B3F42, 0x404345: modulation = color(0xF6F6F6)
+        case 0x8E999E: modulation = color(0xD9E5ED)
+        case 0x9A9C92: modulation = color(0xEBECD8)
+        case 0xB6AAA0: modulation = color(0xE8DDD1)
+        case 0xA98F84: modulation = color(0xD3C6BE)
+        default: modulation = .white
+        }
         var pbr = PhysicallyBasedMaterial()
-        pbr.baseColor = .init(tint: .white, texture: .init(texture))
-        pbr.roughness = .init(floatLiteral: 0.85)
+        pbr.baseColor = .init(tint: modulation, texture: texture)
+        pbr.roughness = .init(floatLiteral: surface.roughness)
+        if let normal = surfaceTexture(surface.rawValue + "-normal", semantic: .normal) {
+            pbr.normal = .init(texture: normal)
+        }
         return pbr
     }
 
     static func city(_ layout: CityLayout) -> Entity {
         let root = Entity()
         let mesh = CityMesh()
-        let treeTemplate = imported("street-tree", height: 4.2)
+        let treeTemplate = imported("street-tree", height: 5.1)
         let edge = layout.halfExtent
         let width = layout.roadWidth
         let roadEnd = edge * 2
@@ -121,24 +178,27 @@ enum CityArt {
                 guard layout.roadCenters.allSatisfy({ abs($0 - offset) > width / 2 + 2 }) else {
                     continue
                 }
-                mesh.add([0.09, 0.018, 1.36], [center, 0.008, offset], 0xD4C69D)
-                mesh.add([1.36, 0.018, 0.09], [offset, 0.008, center], 0xD4C69D)
+                mesh.addPavement([0.09, 1.36], [center, 0.017, offset], 0xD4C69D)
+                mesh.addPavement([1.36, 0.09], [offset, 0.017, center], 0xD4C69D)
             }
             for crossing in layout.roadCenters {
                 let stripeOffset = width / 2 + 0.65
                 for side: Float in [-1, 1] {
                     for index in -3...3 {
                         let offset = Float(index) * width / 9
-                        mesh.add([0.46, 0.018, 1.25], [center + offset, 0.012, crossing + side * stripeOffset], 0xD6D6D0)
-                        mesh.add([1.25, 0.018, 0.46], [center + side * stripeOffset, 0.012, crossing + offset], 0xD6D6D0)
+                        mesh.addPavement([0.46, 1.25], [center + offset, 0.021, crossing + side * stripeOffset], 0xD6D6D0)
+                        mesh.addPavement([1.25, 0.46], [center + side * stripeOffset, 0.021, crossing + offset], 0xD6D6D0)
                     }
                     addLamp(mesh, x: center + side * (width / 2 + 0.62), z: crossing + width / 2 + 1.5)
                     let tx = center + side * (width / 2 + 2.5)
                     let tz = crossing - width / 2 - 3.3
                     if let treeTemplate {
+                        mesh.add([1.45, 0.07, 1.45], [tx, -0.035, tz], 0x555D40)
                         let tree = treeTemplate.clone(recursive: true)
                         tree.position = [tx, 0, tz]
-                        tree.orientation = simd_quatf(angle: tx * 0.13 + tz * 0.07, axis: [0,1,0])
+                        let variation = tx * 0.13 + tz * 0.07
+                        tree.orientation = simd_quatf(angle: variation, axis: [0, 1, 0])
+                        tree.scale *= 1 + 0.13 * sin(variation)
                         root.addChild(tree)
                     } else {
                         addTree(mesh, x: tx, z: tz)
@@ -195,19 +255,19 @@ enum CityArt {
             let mid = (start + end) / 2
             for side: Float in [-1, 1] {
                 let shoulder = center + side * (half - 0.38)
-                mesh.add([0.09, 0.012, span], [shoulder, 0.008, mid], 0xA6AAA7)
-                mesh.add([span, 0.012, 0.09], [mid, 0.008, shoulder], 0xA6AAA7)
+                mesh.addPavement([0.09, span], [shoulder, 0.014, mid], 0xA6AAA7)
+                mesh.addPavement([span, 0.09], [mid, 0.014, shoulder], 0xA6AAA7)
                 let gutter = center + side * (half - 0.12)
-                mesh.add([0.12, 0.009, span], [gutter, 0.005, mid], 0x252B2E)
-                mesh.add([span, 0.009, 0.12], [mid, 0.005, gutter], 0x252B2E)
+                mesh.addPavement([0.12, span], [gutter, 0.010, mid], 0x252B2E)
+                mesh.addPavement([span, 0.12], [mid, 0.010, gutter], 0x252B2E)
                 let sidewalk = center + side * (half + 0.95)
                 for offset: Float in stride(from: start + 0.5, to: end, by: 1.6) {
-                    mesh.add([1.66, 0.008, 0.026], [sidewalk, 0.060, offset], 0x858582)
-                    mesh.add([0.026, 0.008, 1.66], [offset, 0.060, sidewalk], 0x858582)
+                    mesh.addPavement([1.66, 0.026], [sidewalk, 0.061, offset], 0x858582)
+                    mesh.addPavement([0.026, 1.66], [offset, 0.061, sidewalk], 0x858582)
                 }
                 let track = center + side * half * 0.55
-                mesh.add([0.58, 0.004, span], [track, 0.001, mid], 0x30363A)
-                mesh.add([span, 0.004, 0.58], [mid, 0.001, track], 0x30363A)
+                mesh.addPavement([0.58, span], [track, 0.003, mid], 0x30363A)
+                mesh.addPavement([span, 0.58], [mid, 0.003, track], 0x30363A)
             }
         }
     }
@@ -225,8 +285,8 @@ enum CityArt {
                   abs(abs(across) - half * 0.55) > 0.5 else { continue }
             let a = 0.12 + Float(i % 9) * 0.10
             let b = 0.09 + Float(i % 6) * 0.11
-            mesh.add([a, 0.003, b], [center + across, 0.000, along], wear[i % wear.count])
-            mesh.add([b, 0.003, a], [along, 0.000, center + across], wear[(i + 1) % wear.count])
+            mesh.addPavement([a, b], [center + across, 0.002, along], wear[i % wear.count])
+            mesh.addPavement([b, a], [along, 0.001, center + across], wear[(i + 1) % wear.count])
         }
         for along: Float in stride(from: -edge + 8, through: edge - 8, by: 13) {
             guard layout.roadCenters.allSatisfy({ abs($0 - along) > half + 2 }) else { continue }
@@ -253,16 +313,6 @@ enum CityArt {
         mesh.add([1.04, 0.42, 0.98], [x + 0.12, 3.52, z], 0x5A6940)
     }
 
-    private static func addClouds(_ mesh: CityMesh) {
-        let cloudPositions: [SIMD3<Float>] = [[-29, 21, -58], [12, 17, -66], [50, 23, -51],
-                                             [-63, 21, 3], [59, 23, 42], [-20, 24, 74]]
-        for position in cloudPositions {
-            mesh.add([9.2, 0.72, 2.9], position, 0xE4F4FD, glow: true)
-            mesh.add([5.7, 0.81, 3.1], position + [0.65, 0.56, 0.2], 0xFAFDFF, glow: true)
-            mesh.add([2.4, 0.63, 2.2], position + [-1.9, 1.0, -0.3], 0xFAFDFF, glow: true)
-        }
-    }
-
     private static func addBuilding(
         _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
         facade: UInt32, trim: UInt32, variant: Int
@@ -272,34 +322,43 @@ enum CityArt {
         mesh.add([size.x + 1.0, 0.11, size.y + 1.0], [x, 0.01, z], 0xA7A49B)
         mesh.add([size.x, height, size.y], [x, height * 0.5, z], facade)
         mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
-        mesh.add([size.x * 0.39, 0.45, size.y * 0.4], [x, height + 0.30, z], 0x777D80)
+        let roofOffset = Float(variant - 2) * size.x * 0.07
+        mesh.add([size.x * 0.37, 0.89, size.y * 0.31], [x + roofOffset, height + 0.44, z], 0x777D80)
+        mesh.add([size.x * 0.38, 0.10, size.y * 0.32], [x + roofOffset, height + 0.90, z], trim)
         mesh.add([size.x + 0.07, 0.36, size.y + 0.07], [x, 0.20, z], trim)
         // Roof parapets add silhouette without changing collision footprints.
         for side: Float in [-1, 1] {
             mesh.add([size.x + 0.14, 0.36, 0.16], [x, height + 0.18, z + side * size.y / 2], trim)
             mesh.add([0.16, 0.36, size.y], [x + side * size.x / 2, height + 0.18, z], trim)
         }
-        // Recessed-looking entrance, above the existing collision footprint.
-        mesh.add([1.35, 2.15, 0.065], [x, 1.12, z - size.y / 2 - 0.05], 0x353D40)
-        mesh.add([1.57, 0.13, 0.14], [x, 2.26, z - size.y / 2 - 0.08], trim)
+        let entrance = z - size.y / 2
+        mesh.add([1.72, 2.33, 0.075], [x, 1.26, entrance - 0.049], trim)
+        mesh.add([1.37, 2.14, 0.065], [x, 1.21, entrance - 0.07], 0x465C68)
+        mesh.add([0.055, 2.14, 0.04], [x, 1.21, entrance - 0.112], trim)
+        mesh.add([1.92, 0.13, 0.42], [x, 2.51, entrance - 0.14], trim)
 
-        for level in 0..<max(1, Int((height - 0.7) / 1.7)) {
-            let y = 1.25 + Float(level) * 1.70
-            if level > 0 && (variant == 0 || variant == 2 || variant == 4) {
-                mesh.add([size.x + 0.07, 0.075, size.y + 0.07], [x, y - 0.72, z], trim)
+        let modern = variant == 1 || variant == 3
+        let floorHeight: Float = modern ? 3.05 : 2.75
+        let firstWindowY: Float = 1.65
+        let floorCount = max(1, Int((height - firstWindowY - 1) / floorHeight) + 1)
+        let windowWidth: Float = modern ? 1.48 : 1.04
+        let windowHeight: Float = modern ? 1.53 : 1.32
+        let windowSpacing: Float = modern ? 2.75 : 2.33
+        let columns = max(2, Int(size.x / windowSpacing))
+        let rows = max(2, Int(size.y / windowSpacing))
+        for level in 0..<floorCount {
+            let y = firstWindowY + Float(level) * floorHeight
+            if level > 0 && !modern {
+                mesh.add([size.x + 0.07, 0.11, size.y + 0.07], [x, y - 1.13, z], trim)
             }
-            let columns = max(2, Int(size.x / 1.7))
-            let rows = max(2, Int(size.y / 1.7))
             for column in 0..<columns {
                 let offset = ((Float(column) + 0.5) / Float(columns) - 0.5) * (size.x - 0.45)
                 for side: Float in [-1, 1] {
+                    if level == 0 && side < 0 && abs(offset) < 0.9 + windowWidth / 2 { continue }
                     let lit = (level + column * 3 + variant + (side < 0 ? 2 : 0)) % 5
                     let glass: UInt32 = lit == 0 ? 0x8FA7B0 : (lit == 1 ? 0x657D89 : 0x465C68)
-                    let wall = z + side * size.y / 2
-                    mesh.add([1.02, 0.90, 0.045], [x + offset, y, wall + side * 0.024], trim)
-                    mesh.add([0.86, 0.75, 0.025], [x + offset, y, wall + side * 0.052], glass)
-                    mesh.add([0.045, 0.75, 0.035], [x + offset, y, wall + side * 0.065], trim)
-                    mesh.add([1.08, 0.07, 0.13], [x + offset, y - 0.46, wall + side * 0.055], trim)
+                    addWindow(mesh, at: [x + offset, y, z + side * size.y / 2], facing: [0, 0, side],
+                              size: [windowWidth, windowHeight], trim: trim, glass: glass)
                 }
             }
             for row in 0..<rows {
@@ -307,17 +366,26 @@ enum CityArt {
                 for side: Float in [-1, 1] {
                     let lit = (level * 2 + row + variant + (side < 0 ? 1 : 0)) % 7
                     let glass: UInt32 = lit == 0 ? 0x8FA7B0 : (lit == 1 ? 0x657D89 : 0x465C68)
-                    let wall = x + side * size.x / 2
-                    mesh.add([0.045, 0.90, 1.02], [wall + side * 0.024, y, z + offset], trim)
-                    mesh.add([0.025, 0.75, 0.86], [wall + side * 0.052, y, z + offset], glass)
-                    mesh.add([0.035, 0.75, 0.045], [wall + side * 0.065, y, z + offset], trim)
-                    mesh.add([0.13, 0.07, 1.08], [wall + side * 0.055, y - 0.46, z + offset], trim)
+                    addWindow(mesh, at: [x + side * size.x / 2, y, z + offset], facing: [side, 0, 0],
+                              size: [windowWidth, windowHeight], trim: trim, glass: glass)
                 }
             }
         }
-        if variant == 1 || variant == 3 {
-            mesh.add([size.x * 0.67, 0.12, 0.04], [x, 2.08, z - size.y / 2 - 0.04], 0xEDE1B2, glow: true)
+        if modern {
+            mesh.add([size.x * 0.88, 0.16, 0.19], [x, 2.91, entrance - 0.06], trim)
         }
+    }
+
+    private static func addWindow(
+        _ mesh: CityMesh, at wall: SIMD3<Float>, facing normal: SIMD3<Float>,
+        size: SIMD2<Float>, trim: UInt32, glass: UInt32
+    ) {
+        mesh.addPanel(size + [0.16, 0.16], wall + normal * 0.032, facing: normal, color: trim)
+        mesh.addPanel(size, wall + normal * 0.041, facing: normal, color: glass)
+        mesh.addPanel([0.045, size.y], wall + normal * 0.048, facing: normal, color: trim)
+        let sillWidth = size.x + 0.20
+        let sillSize: SIMD3<Float> = normal.x == 0 ? [sillWidth, 0.075, 0.17] : [0.17, 0.075, sillWidth]
+        mesh.add(sillSize, wall + normal * 0.075 - [0, size.y / 2 + 0.078, 0], trim)
     }
 
     // Batch the static geometry by material so windows and road markings share draw calls.
@@ -338,9 +406,11 @@ enum CityArt {
                 positions += [center - u - v, center + u - v, center + u + v, center - u + v]
                 normals += [normal, normal, normal, normal]
                 for p in positions.suffix(4) {
-                    if abs(normal.y) > 0.5 { uvs.append([p.x / 2, p.z / 2]) }
-                    else if abs(normal.x) > 0.5 { uvs.append([p.z / 2, p.y / 2]) }
-                    else { uvs.append([p.x / 2, p.y / 2]) }
+                    let plane: SIMD2<Float>
+                    if abs(normal.y) > 0.5 { plane = [p.x, p.z] }
+                    else if abs(normal.x) > 0.5 { plane = [p.z, p.y] }
+                    else { plane = [p.x, p.y] }
+                    uvs.append(plane)
                 }
                 indices += [start, start + 1, start + 2, start, start + 2, start + 3]
             }
@@ -364,13 +434,27 @@ enum CityArt {
             batches[Surface(tint: tint, glow: glow), default: Geometry()].box(size: size, center: center)
         }
 
+        func addPavement(_ size: SIMD2<Float>, _ center: SIMD3<Float>, _ tint: UInt32) {
+            batches[Surface(tint: tint, glow: false), default: Geometry()].face(
+                center: center, u: [0, 0, size.y / 2], v: [size.x / 2, 0, 0], normal: [0, 1, 0]
+            )
+        }
+
+        func addPanel(_ size: SIMD2<Float>, _ center: SIMD3<Float>, facing: SIMD3<Float>, color: UInt32) {
+            let right = SIMD3<Float>(facing.z, 0, -facing.x)
+            batches[Surface(tint: color, glow: false), default: Geometry()].face(
+                center: center, u: right * (size.x / 2), v: [0, size.y / 2, 0], normal: facing
+            )
+        }
+
         @MainActor
         func entities() -> [ModelEntity] {
             batches.compactMap { surface, geometry in
                 var descriptor = MeshDescriptor()
                 descriptor.positions = MeshBuffers.Positions(geometry.positions)
                 descriptor.normals = MeshBuffers.Normals(geometry.normals)
-                descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(geometry.uvs)
+                let tileWidth = SurfaceTexture(tint: surface.tint)?.metersPerTile ?? 1
+                descriptor.textureCoordinates = MeshBuffers.TextureCoordinates(geometry.uvs.map { $0 / tileWidth })
                 descriptor.primitives = .triangles(geometry.indices)
                 guard let resource = try? MeshResource.generate(from: [descriptor]) else { return nil }
                 return ModelEntity(mesh: resource, materials: [CityArt.citySurface(surface.tint, glow: surface.glow)])
