@@ -38,14 +38,11 @@ jobs:
           cd MiniStreetCity
           curl --fail --location --retry 3 --max-time 120 'https://www.innerscene.com/api/library/red-four-door-sedan-usdz-76decb20/download' -o street-sedan.usdz
           unzip -tq street-sedan.usdz
-          for spec in asphalt:asphalt_02 concrete:concrete_floor_01 brick:brick_wall_001; do
+          # CC0 Poly Haven textures, mirrored as ready-to-use JPEGs.
+          for spec in asphalt:asphalt_02 concrete:concrete_wall_008 brick:brick_wall_001; do
             name="${spec%%:*}"
             asset="${spec#*:}"
-            # Resolve the current download URL instead of guessing the CDN path.
-            metadata="$(curl --fail --location --retry 3 --max-time 60 -A 'MiniStreetCity/0.5.0 personal game' "https://api.polyhaven.com/files/$asset")"
-            url="$(printf '%s' "$metadata" | jq -er '.diff["1k"].jpg.url // .diff["2k"].jpg.url')"
-            echo "Fetching $name from $url"
-            curl --fail --location --retry 3 --max-time 120 "$url" -o "$name.jpg"
+            curl --fail --location --retry 3 --max-time 120 "https://raw.githubusercontent.com/roszhan2684/california-drive/main/public/media/tex/${asset}_diff.jpg" -o "$name.jpg"
             sips -g pixelWidth -g pixelHeight "$name.jpg"
           done
 
