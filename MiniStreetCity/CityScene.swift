@@ -10,6 +10,8 @@ final class CityScene {
     private let camera = PerspectiveCamera()
     private let actor = Figure(kind: .player)
     private let car = Entity()
+    private let convertibleOccupants = Entity()
+    private var hasConvertible = false
     private let patrol: PolicePatrol
     private var vehicles: [VehicleID: Entity] = [:]
     private var companions: [CompanionID: Figure] = [:]
@@ -106,6 +108,7 @@ final class CityScene {
         actor.pose(phase: walkPhase, stride: walking ? 0.52 : 0, lift: 0)
         actor.aim(recoil: recoil)
         actor.root.isEnabled = !game.isDriving
+        convertibleOccupants.isEnabled = hasConvertible && game.drivenVehicle == .cityCar
         actor.root.position = world(game.player.position)
         actor.root.orientation = orientation(game.player.yaw)
         for (id, entity) in vehicles {
@@ -268,7 +271,28 @@ final class CityScene {
     private func buildCar() {
         // Use the actual mesh with wheels, glazing, body panels and PBR textures.
         // The vehicle root and original simulation remain unchanged.
-        if let sedan = CityArt.imported("street-sedan", height: 1.4, length: 4.2) {
+        // The new convertible is enabled only with all three matching seated meshes.
+        if let mustang = CityArt.imported("mustang-gt-convertible", height: 1.38, length: 4.78),
+           isUprightCar(mustang),
+           let danya = CityArt.imported("danya-seated", height: 1.18),
+           let tolik = CityArt.imported("tolik-seated", height: 1.19),
+           let roma = CityArt.imported("roma-seated", height: 1.22) {
+            car.addChild(mustang)
+            // Provisional seat positions; calibrate against the final cabin mesh.
+            danya.position = [-0.43, 0.35, -0.35]
+            tolik.position = [0.43, 0.35, -0.35]
+            roma.position = [0.28, 0.40, 0.67]
+            convertibleOccupants.addChild(danya)
+            convertibleOccupants.addChild(tolik)
+            convertibleOccupants.addChild(roma)
+            convertibleOccupants.isEnabled = false
+            car.addChild(convertibleOccupants)
+            hasConvertible = true
+            return
+        }
+        // Reject a sideways sedan instead of displaying the faulty import.
+        if let sedan = CityArt.imported("street-sedan", height: 1.4, length: 4.2),
+           isUprightCar(sedan) {
             car.addChild(sedan)
             return
         }
@@ -299,6 +323,12 @@ final class CityScene {
         }
     }
 
+    private func isUprightCar(_ entity: Entity) -> Bool {
+        let size = entity.visualBounds(relativeTo: entity).extents
+        // Detect sideways dimensions. Wheel contact and front direction still require visual checks.
+        return size.z > size.x && size.x > size.y && size.y > 0.1
+    }
+
     private func orientation(_ yaw: Float) -> simd_quatf {
         simd_quatf(angle: -yaw, axis: [0, 1, 0])
     }
@@ -320,6 +350,8 @@ private final class Figure {
     let root = Entity()
     var bobHeight: Float { torso.position.y }
     private let torso = Entity()
+    private var realisticIdle: Entity?
+    private var realisticWalk: Entity?
     private var legs: [Entity] = []
     private var arms: [Entity] = []
 
@@ -332,10 +364,13 @@ private final class Figure {
         switch kind {
         case .player:
             addPhotoHuman(.danya)
+            loadRealisticHuman("danya", height: 1.67)
         case .companion(.tolik):
             addPhotoHuman(.tolik)
+            loadRealisticHuman("tolik", height: 1.73)
         case .companion(.roma):
             addPhotoHuman(.roma)
+            loadRealisticHuman("roma", height: 1.78)
         case .robot:
             addRobot()
         case .pedestrian(let index):
@@ -344,12 +379,36 @@ private final class Figure {
     }
 
     func pose(phase: Float, stride: Float, lift: Float) {
+        if let idle = realisticIdle, let walk = realisticWalk {
+            idle.isEnabled = abs(stride) < 0.01
+            walk.isEnabled = !idle.isEnabled
+        }
         let step = sin(phase) * stride
         torso.position.y = lift + abs(step) * 0.12
         legs[0].orientation = simd_quatf(angle: step, axis: [1, 0, 0])
         legs[1].orientation = simd_quatf(angle: -step, axis: [1, 0, 0])
         arms[0].orientation = simd_quatf(angle: -step * 0.75 - 0.08, axis: [1, 0, 0])
         arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
+    }
+
+    private func loadRealisticHuman(_ name: String, height: Float) {
+        guard let idle = CityArt.imported(name + "-idle", height: height),
+              let walk = CityArt.imported(name + "-walk", height: height) else { return }
+        root.addChild(idle)
+        root.addChild(walk)
+        realisticIdle = idle
+        realisticWalk = walk
+        torso.isEnabled = false
+        walk.isEnabled = false
+        startAssetAnimations(idle)
+        startAssetAnimations(walk)
+    }
+
+    private func startAssetAnimations(_ entity: Entity) {
+        if let animation = entity.availableAnimations.first {
+            entity.playAnimation(animation.repeat())
+        }
+        for child in entity.children { startAssetAnimations(child) }
     }
 
     private enum PhotoLook { case danya, roma, tolik }
