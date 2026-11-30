@@ -2,6 +2,11 @@ name: iOS tests and unsigned IPA
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - realitykit-realism-from-0.3.0
+    paths:
+      - '.github/workflows/ios.yml'
 
 permissions:
   contents: read
