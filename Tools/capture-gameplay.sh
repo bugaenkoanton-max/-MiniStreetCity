@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+app=${1:?Pass the Debug iOS Simulator .app path}
+output=${2:?Pass the screenshot output directory}
+bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+mkdir -p "$output"
+
+scratch=$(mktemp -d)
+device=""
+cleanup() {
+    if [[ -n "$device" ]]; then
+        xcrun simctl shutdown "$device" || true
+        xcrun simctl delete "$device" || true
+    fi
+    rm -rf "$scratch"
+}
+trap cleanup EXIT
+
+xcrun simctl list --json > "$scratch/simulators.json"
+selection=$(python3 - "$scratch/simulators.json" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as source:
+    inventory = json.load(source)
+runtimes = [runtime for runtime in inventory["runtimes"]
+            if runtime["isAvailable"] and runtime["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+if not runtimes:
+    sys.exit("No available iOS simulator runtime")
+runtime = max(runtimes, key=lambda item: tuple(map(int, item["version"].split("."))))
+iphone_types = [item["identifier"] for item in inventory["devicetypes"]
+                if item["name"].startswith("iPhone")]
+preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
+device_type = next((item for item in preferred if item in iphone_types), None)
+if device_type is None:
+    sys.exit("No supported iPhone device type for gameplay capture")
+print(device_type, runtime["identifier"])
+PY
+)
+read -r device_type runtime <<< "$selection"
+device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+xcrun simctl boot "$device"
+xcrun simctl bootstatus "$device" -b
+xcrun simctl install "$device" "$app"
+container=$(xcrun simctl get_app_container "$device" "$bundle" data)
+receipt="$container/Documents/ministreet-capture-ready.txt"
+
+for stage in walking parked driving; do
+    rm -f "$receipt"
+    launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
+    pid=${launch##*: }
+    [[ "$pid" =~ ^[0-9]+$ ]]
+
+    for ((second = 0; second < 60; second++)); do
+        if [[ -s "$receipt" ]]; then break; fi
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "Simulator app exited during the $stage capture" >&2
+            exit 1
+        fi
+        sleep 1
+    done
+
+    if [[ ! -s "$receipt" ]]; then
+        echo "Simulator app did not report a $stage gameplay frame" >&2
+        exit 1
+    fi
+    receipt_text=$(cat "$receipt")
+    printf '%s\n' "$receipt_text"
+    if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
+        exit 1
+    fi
+    sleep 1
+    xcrun simctl io "$device" screenshot "$output/$stage.png"
+    test -s "$output/$stage.png"
+    cp "$receipt" "$output/$stage.txt"
+    xcrun simctl terminate "$device" "$bundle"
+done

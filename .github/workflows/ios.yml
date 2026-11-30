@@ -32,19 +32,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ministreetcity"
           printf 'BUILD_ROOT=%s\n' "$RUNNER_TEMP/ministreetcity" >> "$GITHUB_ENV"
 
-      - name: Fetch licensed realism assets
+      - name: Verify bundled realism assets
         run: |
           set -euo pipefail
           cd MiniStreetCity
-          curl --fail --location --retry 3 --max-time 120 'https://www.innerscene.com/api/library/red-four-door-sedan-usdz-76decb20/download' -o street-sedan.usdz
-          unzip -tq street-sedan.usdz
-          # CC0 Poly Haven textures, mirrored as ready-to-use JPEGs.
-          for spec in asphalt:asphalt_02 concrete:concrete_wall_008 brick:brick_wall_001; do
-            name="${spec%%:*}"
-            asset="${spec#*:}"
-            curl --fail --location --retry 3 --max-time 120 "https://raw.githubusercontent.com/roszhan2684/california-drive/main/public/media/tex/${asset}_diff.jpg" -o "$name.jpg"
-            sips -g pixelWidth -g pixelHeight "$name.jpg"
+          for asset in street-sedan street-tree danya tolik roma; do
+            unzip -tq "$asset.usdz"
           done
+          for asset in asphalt concrete brick; do
+            for image in "$asset.jpg" "$asset-normal.jpg"; do
+              sips -g pixelWidth -g pixelHeight "$image"
+            done
+          done
+          test -s DowntownDaylight.skybox/DowntownDaylight.hdr
 
       - name: Run gameplay tests
         run: swift test --scratch-path "$BUILD_ROOT/core"
@@ -71,9 +71,17 @@ jobs:
           test -f "$app/Info.plist"
           test -x "$executable"
           test -f "$app/Assets.car"
-          for resource in street-sedan.usdz asphalt.jpg concrete.jpg brick.jpg; do
+          resources=(street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
+                     asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
+          for resource in "${resources[@]}"; do
             test -s "$app/$resource"
           done
+          find "$app" -iname '*DowntownDaylight*' -print | grep -q .
+          project=MiniStreetCity.xcodeproj/project.pbxproj
+          expected_version="$(awk '/MARKETING_VERSION = / { print $3 }' "$project" | tr -d ';' | sort -u)"
+          expected_build="$(awk '/CURRENT_PROJECT_VERSION = / { print $3 }' "$project" | tr -d ';' | sort -u)"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")" = "$expected_version"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$expected_build"
           test ! -e "$app/embedded.mobileprovision"
           test ! -e "$app/_CodeSignature"
 
@@ -104,6 +112,9 @@ jobs:
           unzip -tq "$ipa"
           unzip -p "$ipa" Payload/MiniStreetCity.app/Info.plist | cmp "$app/Info.plist" -
           unzip -p "$ipa" Payload/MiniStreetCity.app/MiniStreetCity | cmp "$executable" -
+          for resource in "${resources[@]}"; do
+            unzip -p "$ipa" "Payload/MiniStreetCity.app/$resource" | cmp "$app/$resource" -
+          done
           (
             cd "$BUILD_ROOT/download"
             shasum -a 256 MiniStreetCity-unsigned.ipa > MiniStreetCity-unsigned.ipa.sha256
@@ -118,6 +129,22 @@ jobs:
             ${{ env.BUILD_ROOT }}/download/MiniStreetCity-unsigned.ipa
             ${{ env.BUILD_ROOT }}/download/MiniStreetCity-unsigned.ipa.sha256
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Capture simulator gameplay
+        continue-on-error: true
+        run: |
+          Tools/capture-gameplay.sh \
+            "$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" \
+            "$BUILD_ROOT/gameplay"
+
+      - name: Upload simulator gameplay
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiniStreetCity-gameplay
+          path: ${{ env.BUILD_ROOT }}/gameplay
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Write download link

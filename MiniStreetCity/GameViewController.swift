@@ -25,6 +25,17 @@ final class GameViewController: UIViewController {
     private var fps = 0
     private var purchaseMessageTime: Float = 0
 
+#if DEBUG && targetEnvironment(simulator)
+    private enum CaptureStage: String {
+        case walking, parked, driving
+    }
+
+    private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
+    private var captureElapsed: Float = 0
+    private var captureDrivingElapsed: Float = 0
+    private var captureFinished = false
+#endif
+
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
@@ -112,6 +123,9 @@ final class GameViewController: UIViewController {
 
     private func tick(frameDuration: Double) {
         guard active, frameDuration.isFinite, frameDuration > 0 else { return }
+#if DEBUG && targetEnvironment(simulator)
+        guard !captureFinished else { return }
+#endif
         if resetClock {
             resetClock = false
             statsTime = 0
@@ -128,6 +142,20 @@ final class GameViewController: UIViewController {
             cameraYaw = cameraYaw.remainder(dividingBy: 2 * .pi)
         }
 
+        var renderYaw = cameraYaw
+        var renderPitch = cameraPitch
+#if DEBUG && targetEnvironment(simulator)
+        if let captureStage {
+            advanceCapture(captureStage, delta: delta)
+            switch captureStage {
+            case .walking: (renderYaw, renderPitch) = (2.58, 0.25)
+            case .parked: (renderYaw, renderPitch) = (2.30, 0.39)
+            case .driving:
+                (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 2.12, 0.53)
+            }
+        }
+#endif
+
         let events = game.update(
             deltaTime: delta,
             movement: movement,
@@ -138,7 +166,12 @@ final class GameViewController: UIViewController {
         firePressed = false
         interactPressed = false
 
-        city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: delta)
+        city.draw(game, yaw: renderYaw, pitch: renderPitch, delta: delta)
+#if DEBUG && targetEnvironment(simulator)
+        if let captureStage, captureStage != .walking {
+            city.inspectPrimaryCar(yaw: renderYaw, pitch: renderPitch)
+        }
+#endif
         refreshCompanionMarkers()
         city.show(events)
         statsTime += frameDuration
@@ -149,7 +182,61 @@ final class GameViewController: UIViewController {
             statsFrames = 0
         }
         refreshHUD()
+#if DEBUG && targetEnvironment(simulator)
+        if let captureStage { reportCaptureFrame(captureStage) }
+#endif
     }
+
+#if DEBUG && targetEnvironment(simulator)
+    private func advanceCapture(_ stage: CaptureStage, delta: Float) {
+        captureElapsed += delta
+        // Use the normal joystick and interaction path with a fixed input camera.
+        cameraYaw = 0
+        switch stage {
+        case .walking:
+            movement = [0, 0.40]
+        case .parked:
+            movement = captureElapsed < 0.6 ? [0.2, 1] : .zero
+        case .driving:
+            if game.drivenVehicle == .cityCar {
+                captureDrivingElapsed += delta
+                movement = [0.05, 0.50]
+            } else if captureElapsed >= 0.6, game.nearbyVehicle == .cityCar, game.canEnterCar {
+                interactPressed = true
+                movement = .zero
+            } else {
+                movement = [0.2, 1]
+            }
+        }
+    }
+
+    private func reportCaptureFrame(_ stage: CaptureStage) {
+        let message: String
+        switch stage {
+        case .walking where captureElapsed >= 0.72 && game.player.position.y <= 19
+            && game.companions.allSatisfy(\.isMoving):
+            message = "ready walking companions=\(game.companions.count)"
+        case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
+            message = "ready parked"
+        case .driving where captureDrivingElapsed >= 0.9 && (game.activeCar?.speed ?? 0) > 2
+            && game.occupiedSeats.count == 3:
+            message = "ready driving speed=\(game.activeCar?.speed ?? 0) occupiedSeats=\(game.occupiedSeats.count)"
+        default:
+            guard captureElapsed >= 5 else { return }
+            message = "failed \(stage.rawValue): gameplay state was never reached"
+        }
+
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        do {
+            try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
+            let receipt = documents.appendingPathComponent("ministreet-capture-ready.txt")
+            try (message + " " + city.captureAssetReport).write(to: receipt, atomically: true, encoding: .utf8)
+            captureFinished = true
+        } catch {
+            NSLog("Gameplay capture receipt could not be written: %@", String(describing: error))
+        }
+    }
+#endif
 
     private func refreshHUD() {
         hud.setStats(
