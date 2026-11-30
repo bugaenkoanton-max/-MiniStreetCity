@@ -17,6 +17,7 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		C15580010000000000000004 /* MiniStreetCity */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFolders = (DowntownDaylight.skybox);
 			path = MiniStreetCity;
 			sourceTree = "<group>";
 		};
