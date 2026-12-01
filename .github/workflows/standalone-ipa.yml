@@ -1,0 +1,40 @@
+name: Attach build 14 IPA to private draft
+
+on:
+  push:
+    branches: [realitykit-realism-0.6.0-ipa-14]
+    paths: [.github/workflows/standalone-ipa.yml]
+
+permissions: {}
+
+jobs:
+  attach:
+    if: github.event.created == false && github.repository == 'bugaenkoanton-max/-MiniStreetCity'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and attach the IPA
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ipa=MiniStreetCity-0.6.0-14.ipa
+          expected=df28c45670217c7c0ff1359f7339dfba916c3163ac3f5861eb87599a4760a98b
+          printf '%s  %s\n' "$expected" "$ipa" | sha256sum -c -
+          test "$(gh api "repos/$GH_REPO" --jq '.private')" = true
+          release="repos/$GH_REPO/releases/465189701"
+          gh api "$release" | jq -e '
+            .draft and
+            .tag_name == "ministreetcity-0.6.0-build-14" and
+            .target_commitish == "d39fd31368dfeaa764c21176272e1cc1658c60d8" and
+            (.assets | length == 0)' >/dev/null
+          gh release upload ministreetcity-0.6.0-build-14 "$ipa"
+          gh api "$release/assets" | jq -e --arg digest "sha256:$expected" '
+            any(.[]; .name == "MiniStreetCity-0.6.0-14.ipa" and
+                .state == "uploaded" and .digest == $digest)'
