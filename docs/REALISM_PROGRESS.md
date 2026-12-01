@@ -8,7 +8,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
-| 4 | In progress — 0.6.6 CI verified; flight inertia and original offline sound implemented, 0.6.7 validation pending |
+| 4 | In progress — flight tests passed, fictional blaster inventory/shop added; 0.6.8 CI pending |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
@@ -96,3 +96,8 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - Added testable arcade helicopter inertia (gradual forward/reverse speed and vertical acceleration), clearance around building volumes including rooftop allowance, safe blocked landing and horizontal world boundary. Existing joystick behavior preserved. Visual nose pitch now responds to speed. Three flight tests added; not yet run. No changes to Mustang geometry or driving behavior.
 - Added original synthesized offline engine, tank, rotor, pulse and impact effects, with vehicle-speed/altitude-dependent playback and suspend/restart cleanup. Ambient category respects silent switch. Sound quality, runtime output and interruption behavior still need device review; this is not recorded vehicle audio. External model sources remain unavailable; do not claim final realism.
 - Source 0.6.7 (25), preview 0.6.7 (26), requested CI. Estimated stages 90/70/70/40/0/0/0, equal-weight overall 39%. Codex 0. Next: verify CI, improve licensed visual assets and weapon choices, review sounds and flight on device.
+
+## 2026-12-01 — Stage 4 fictional blaster shop
+- Run 46740979316 passed the gameplay tests including new flight tests; simulator compilation was underway at check. Audio/device behavior not verified.
+- Added three fictional boss-mode blasters with provisional distinct game damage/cooldowns, purchase/ownership/reselection at existing shop, a paused selection dialog with balance and affordability, equipped name on HUD, and two regression tests for purchase/selection and boss damage. Legacy mode remains supported. No real-world weapons or new external models. No Mustang changes.
+- Source 0.6.8 (27), preview 0.6.8 (28), CI requested. Estimates 90/70/70/50/0/0/0, equal-weight overall 40%. Codex used 0. Next: verify CI and refine vehicle assets; device visual/audio and balance review pending. Source archive access and licensing checks remain blockers for realistic vehicle replacements.

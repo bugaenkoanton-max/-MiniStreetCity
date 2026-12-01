@@ -25,6 +25,7 @@ final class GameViewController: UIViewController {
     private var statsFrames = 0
     private var fps = 0
     private var purchaseMessageTime: Float = 0
+    private var blasterMenuOpen = false
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
@@ -112,6 +113,10 @@ final class GameViewController: UIViewController {
         hud.onInteract = { [weak self] in self?.interactPressed = true }
         hud.onBuyLipton = { [weak self] in
             guard let self, self.active else { return }
+            if self.game.isNearWeaponShop && self.game.bossMission != nil {
+                self.openBlasterShop()
+                return
+            }
             guard self.game.isNearWeaponShop ? self.game.buyWeapon() : self.game.buyLipton() else { return }
             self.purchaseMessageTime = 2.2
             self.refreshHUD()
@@ -125,8 +130,36 @@ final class GameViewController: UIViewController {
         hud.onRestart = { [weak self] in self?.restart() }
     }
 
+    private func openBlasterShop() {
+        guard !blasterMenuOpen, presentedViewController == nil, game.isNearWeaponShop else { return }
+        blasterMenuOpen = true
+        hud.resetInput()
+        clearInput()
+        gameAudio.stop()
+        let alert = UIAlertController(title: "Бластеры", message: "Выберите экипировку против Годзиллы. Баланс: $\(game.money)", preferredStyle: .alert)
+        for blaster in BossBlaster.allCases {
+            let owned = game.ownedBlasters.contains(blaster)
+            let title = game.selectedBlaster == blaster ? "\(blaster.displayName) · выбран" :
+                "\(blaster.displayName) · \(owned ? "в наличии" : "$\(blaster.price)")"
+            let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
+                guard let self else { return }
+                if self.game.selectBlaster(blaster) { self.purchaseMessageTime = 2.2 }
+                self.blasterMenuOpen = false
+                self.resetClock = true
+                self.refreshHUD()
+            }
+            action.isEnabled = game.canSelectBlaster(blaster)
+            alert.addAction(action)
+        }
+        alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel) { [weak self] _ in
+            self?.blasterMenuOpen = false
+            self?.resetClock = true
+        })
+        present(alert, animated: true)
+    }
+
     private func tick(frameDuration: Double) {
-        guard active, frameDuration.isFinite, frameDuration > 0 else { return }
+        guard active, !blasterMenuOpen, frameDuration.isFinite, frameDuration > 0 else { return }
 #if DEBUG && targetEnvironment(simulator)
         guard !captureFinished else { return }
 #endif
@@ -278,8 +311,11 @@ final class GameViewController: UIViewController {
                        canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
         let selectedVehicle = game.drivenVehicle ?? game.nearbyVehicle
         hud.setVehicleName(selectedVehicle.map { $0 == .cityCar ? city.primaryVehicleName : $0.displayName })
-        hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop, canBuy: game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton,
-                    message: purchaseMessageTime > 0 ? "Покупка выполнена" : nil, weapon: game.isNearWeaponShop)
+        let blasterMenu = game.isNearWeaponShop && game.bossMission != nil
+        hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop,
+                    canBuy: blasterMenu || (game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton),
+                    message: purchaseMessageTime > 0 ? "Готово" : nil, weapon: game.isNearWeaponShop, blasterMenu: blasterMenu)
+        hud.setBlasterName(game.isDriving ? nil : game.bossMission != nil ? game.selectedBlaster.displayName : nil)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
         let detail: String
         switch game.bossMission?.outcome {

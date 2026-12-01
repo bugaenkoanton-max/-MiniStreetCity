@@ -48,6 +48,43 @@ public enum GameEvent: Equatable, Sendable {
     case damaged(amount: Int)
 }
 
+/// Fictional anti-monster equipment; values are game balance only.
+public enum BossBlaster: String, CaseIterable, Hashable, Sendable {
+    case pulse, rapid, charged
+
+    public var displayName: String {
+        switch self {
+        case .pulse: "Импульс"
+        case .rapid: "Скоростной"
+        case .charged: "Мощный"
+        }
+    }
+
+    public var price: Int {
+        switch self {
+        case .pulse: 0
+        case .rapid: 100
+        case .charged: 75
+        }
+    }
+
+    var damage: Int {
+        switch self {
+        case .pulse: 1
+        case .rapid: 3
+        case .charged: 6
+        }
+    }
+
+    var cooldown: Float {
+        switch self {
+        case .pulse: 0.23
+        case .rapid: 0.15
+        case .charged: 0.65
+        }
+    }
+}
+
 public struct GameState: Sendable {
     static let playerRadius: Float = 0.42
     static let carRadius: Float = 1.85
@@ -72,9 +109,30 @@ public struct GameState: Sendable {
     public internal(set) var money = 0
     public private(set) var liptonCount = 0
     public private(set) var upgradedWeapon = false
+    public private(set) var selectedBlaster: BossBlaster = .pulse
+    public private(set) var ownedBlasters: Set<BossBlaster> = [.pulse]
+
+    public func canSelectBlaster(_ blaster: BossBlaster) -> Bool {
+        bossMission != nil && isNearWeaponShop &&
+            (ownedBlasters.contains(blaster) || money >= blaster.price)
+    }
+
+    @discardableResult
+    public mutating func selectBlaster(_ blaster: BossBlaster) -> Bool {
+        guard canSelectBlaster(blaster) else { return false }
+        if !ownedBlasters.contains(blaster) {
+            money -= blaster.price
+            ownedBlasters.insert(blaster)
+        }
+        selectedBlaster = blaster
+        if blaster == .rapid { upgradedWeapon = true }
+        return true
+    }
+
     public var isNearWeaponShop: Bool { !isDriving && !isGameOver && !isVictory && length(player.position - Self.weaponShopPosition) <= 3 }
     public var canBuyWeapon: Bool { isNearWeaponShop && !upgradedWeapon && money >= Self.weaponPrice }
     @discardableResult public mutating func buyWeapon() -> Bool {
+        if bossMission != nil { return selectBlaster(.rapid) }
         guard canBuyWeapon else { return false }; money -= Self.weaponPrice; upgradedWeapon = true; return true
     }
     public internal(set) var enemies: [EnemyState]
@@ -424,7 +482,7 @@ public struct GameState: Sendable {
 
     private mutating func shootBoss(cameraYaw: Float) -> GameEvent {
         let armedVehicle = drivenVehicle == .tank || drivenVehicle == .helicopter
-        fireCooldown = armedVehicle ? 0.9 : (upgradedWeapon ? 0.15 : 0.23)
+        fireCooldown = armedVehicle ? 0.9 : selectedBlaster.cooldown
         let origin = player.position
         let range: Float = armedVehicle ? 70 : 42
         let radius: Float = 5
@@ -445,7 +503,7 @@ public struct GameState: Sendable {
         if let intersection = rayCircleDistance(origin: origin, direction: direction, center: mission.position, radius: radius),
            intersection < distance, mission.outcome == .playing {
             distance = intersection
-            hit = mission.damageBoss(armedVehicle ? 8 : (upgradedWeapon ? 3 : 1))
+            hit = mission.damageBoss(armedVehicle ? 8 : selectedBlaster.damage)
             if mission.outcome == .won { money += mission.reward }
             bossMission = mission
         }

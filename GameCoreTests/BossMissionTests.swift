@@ -123,6 +123,34 @@ final class BossMissionIntegrationTests: XCTestCase {
         }
     }
 
+    func testBlasterPurchaseAndReselection() {
+        var game = GameState(bossMissionEnabled: true)
+        game.money = 100
+        XCTAssertFalse(game.selectBlaster(.rapid))
+        game.player.position = GameState.weaponShopPosition
+        XCTAssertTrue(game.selectBlaster(.rapid))
+        XCTAssertEqual(game.money, 0)
+        XCTAssertEqual(game.selectedBlaster, .rapid)
+        XCTAssertFalse(game.selectBlaster(.charged))
+        XCTAssertTrue(game.selectBlaster(.pulse))
+        XCTAssertTrue(game.selectBlaster(.rapid))
+        XCTAssertEqual(game.money, 0)
+        XCTAssertEqual(GameState(bossMissionEnabled: true).ownedBlasters, [.pulse])
+    }
+
+    func testChargedBlasterUsesBossDamagePipeline() {
+        var game = GameState(bossMissionEnabled: true)
+        game.money = 75
+        game.player.position = GameState.weaponShopPosition
+        XCTAssertTrue(game.selectBlaster(.charged))
+        game.player.position = SIMD2(0, -25)
+        let events = game.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, fire: true)
+        XCTAssertEqual(game.bossMission?.health, 94)
+        guard case .shot(_, _, true) = events.first else { return XCTFail("Expected boss hit") }
+        _ = game.update(deltaTime: 0.1, movement: .zero, cameraYaw: 0, fire: true)
+        XCTAssertEqual(game.bossMission?.health, 94)
+    }
+
     func testExistingFireInputDamagesBoss() {
         var game = GameState(bossMissionEnabled: true)
         game.player.position = SIMD2(0, -25)

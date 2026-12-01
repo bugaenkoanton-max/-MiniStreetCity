@@ -99,14 +99,18 @@ final class CityHUD: UIView {
         updateControls()
     }
 
-    func setShop(nearby: Bool, canBuy: Bool, message: String?, weapon: Bool = false) {
-        shopButton.configuration?.title = weapon ? "Купить оружие · $\(GameState.weaponPrice)" : "Купить Lipton · $\(GameState.liptonPrice)"
+    func setShop(nearby: Bool, canBuy: Bool, message: String?, weapon: Bool = false, blasterMenu: Bool = false) {
+        shopButton.configuration?.title = blasterMenu ? "Бластеры" : (weapon ? "Купить оружие · $\(GameState.weaponPrice)" : "Купить Lipton · $\(GameState.liptonPrice)")
         shopButton.isHidden = !nearby
         shopButton.isEnabled = canBuy
         if shopMessage.text != message {
             shopMessage.text = message
             shopMessage.isHidden = message == nil
         }
+    }
+
+    func setBlasterName(_ name: String?) {
+        fireButton.setDisplay(title: name ?? "Огонь", icon: "scope")
     }
 
     func setVehicleName(_ name: String?) {
