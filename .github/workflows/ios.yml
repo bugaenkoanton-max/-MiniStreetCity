@@ -209,6 +209,7 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator gameplay
+        # Require the Mustang damage material hierarchy check in candidate builds.
         continue-on-error: ${{ needs.prepare-characters.result != 'success' }}
         run: |
           bash Tools/capture-gameplay.sh \

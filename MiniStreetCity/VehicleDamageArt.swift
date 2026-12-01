@@ -17,30 +17,48 @@ final class VehicleDamageArt {
         let originalEnabled: Bool
     }
     private var parts: [Part] = []
+    private var modelPaths: [String] = []
+    var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
     private(set) var level: VehicleDamage.Appearance = .pristine
     var partCount: Int { parts.count }
     var hasPaint: Bool { parts.contains { $0.kind == .paint } }
     var hasGlass: Bool { parts.contains { $0.kind == .glass } }
     var hasLight: Bool { parts.contains { $0.kind == .light } }
 
-    init(root: Entity) { collect(root) }
+    init(root: Entity) { collect(root, inherited: nil, path: "") }
 
-    private func collect(_ entity: Entity) {
+    private func collect(_ entity: Entity, inherited: Kind?, path: String) {
         let name = entity.name.lowercased()
+        // Never assign imported damage to wheel assemblies or seat anchors.
+        guard !name.hasPrefix("wheel_"), !name.hasPrefix("seat_") else { return }
+        let currentPath = path + "/" + (name.isEmpty ? "_" : name.replacingOccurrences(of:" ",with:"_"))
         let model = entity.components[ModelComponent.self]
-        let kind: Kind?
-        if name.hasPrefix("damage-scuffs") { kind = .scuff }
-        else if name.hasPrefix("damage-cracks") { kind = .crack }
-        else if model != nil && (name.hasPrefix("damage-paint") || name.hasSuffix("_carroserie")) { kind = .paint }
-        else if model != nil && (name.hasPrefix("damage-glass") || name.hasSuffix("_glass")) && !name.hasSuffix("_phare_glass") { kind = .glass }
-        else if model != nil && (name.hasPrefix("damage-lamp") || name.hasSuffix("_white_light") || name.hasSuffix("_red_light") || name.hasSuffix("_phare_glass")) { kind = .light }
-        else if model != nil && name.hasPrefix("damage-bumper") { kind = .bumper }
-        else { kind = nil }
-        if let kind {
-            parts.append(Part(entity: entity, kind: kind, originalModel: model, originalTransform: entity.transform,
-                              originalEnabled: entity.isEnabled))
+        if model != nil { modelPaths.append(currentPath) }
+        let declared: Kind?
+        if name.hasPrefix("damage-scuffs") { declared = .scuff }
+        else if name.hasPrefix("damage-cracks") { declared = .crack }
+        else if name.hasPrefix("damage-paint") { declared = .paint }
+        else if name.hasPrefix("damage-glass") { declared = .glass }
+        else if name.hasPrefix("damage-lamp") { declared = .light }
+        else if name.hasPrefix("damage-bumper") { declared = .bumper }
+        else {
+            switch VehicleDamage.importedPart(named:name) {
+            case .paint: declared = .paint
+            case .glass: declared = .glass
+            case .light: declared = .light
+            case nil: declared = nil
+            }
         }
-        for child in entity.children { collect(child) }
+        let resolved = declared ?? inherited
+        if let kind = resolved {
+            let overlay = kind == .scuff || kind == .crack
+            if (overlay && declared != nil) || (!overlay && model != nil) {
+                parts.append(Part(entity:entity,kind:kind,originalModel:model,
+                                  originalTransform:entity.transform,originalEnabled:entity.isEnabled))
+            }
+            if overlay { return }
+        }
+        for child in entity.children { collect(child,inherited:resolved,path:currentPath) }
     }
 
     func apply(condition: Int) {
@@ -49,7 +67,7 @@ final class VehicleDamageArt {
         level = target
         let rank = target.rawValue
         for part in parts {
-            part.entity.transform = part.originalTransform
+            if part.kind == .bumper { part.entity.transform = part.originalTransform }
             part.entity.isEnabled = part.originalEnabled
             if let model = part.originalModel { part.entity.components.set(model) }
             guard rank > 0 else { continue }

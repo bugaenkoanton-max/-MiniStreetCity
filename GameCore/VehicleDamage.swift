@@ -25,6 +25,19 @@ public enum VehicleDamage {
         return health >= 50 ? 1 : 0.60 + 0.40 * health / 50
     }
 
+    public enum ImportedPart: Equatable, Sendable { case paint, glass, light }
+
+    /// Blender material-batch names can occur on a USD parent transform rather than
+    /// on the RealityKit entity owning the ModelComponent. Match complete tokens.
+    public static func importedPart(named name: String) -> ImportedPart? {
+        let tokens = name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        let joined = "_" + tokens.joined(separator: "_") + "_"
+        if joined.contains("_phare_glass_") || joined.contains("_white_light_") || joined.contains("_red_light_") { return .light }
+        if tokens.contains("carroserie") { return .paint }
+        if tokens.contains("glass") { return .glass }
+        return nil
+    }
+
     public enum Appearance: Int, Sendable { case pristine, scuffed, damaged, severe }
 
     public static func appearance(condition: Int) -> Appearance {

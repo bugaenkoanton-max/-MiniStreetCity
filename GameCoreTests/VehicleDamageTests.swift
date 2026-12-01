@@ -22,6 +22,15 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertEqual(VehicleDamage.smokeInterval(condition: 10), 0.25)
     }
 
+    func testImportedBatchNamesWithSuffixes() {
+        XCTAssertEqual(VehicleDamage.importedPart(named:"Body_carroserie_001"), .paint)
+        XCTAssertEqual(VehicleDamage.importedPart(named:"door_left_glass.Mesh"), .glass)
+        XCTAssertEqual(VehicleDamage.importedPart(named:"Body_phare_glass_0"), .light)
+        XCTAssertEqual(VehicleDamage.importedPart(named:"Body_white_light"), .light)
+        XCTAssertNil(VehicleDamage.importedPart(named:"wheel_front_left"))
+        XCTAssertNil(VehicleDamage.importedPart(named:"glasslike"))
+    }
+
     func testAppearanceThresholdsAndRestoration() {
         XCTAssertEqual(VehicleDamage.appearance(condition: 100), .pristine)
         XCTAssertEqual(VehicleDamage.appearance(condition: 86), .pristine)
