@@ -44,6 +44,8 @@ final class CityScene {
     private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
     private var bossAttackPulse: Float = 0
+    private var bossVisualAttack: BossMission.Attack?
+    private var bossDefeatProgress: Float = 0
     private var lastBossPlayerStrike = 0
     private let bossWarning = CityArt.groundMarker(radius: 3, color: 0xF28B38)
     private var robots: [Int: Figure] = [:]
@@ -373,6 +375,8 @@ final class CityScene {
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
+        let bossRigOK = ["boss-torso","boss-head","boss-jaw","boss-left-arm","boss-right-arm","boss-left-leg","boss-right-leg","boss-breath-origin"].allSatisfy { boss.findEntity(named:$0) != nil } &&
+            (0..<7).allSatisfy { boss.findEntity(named:"boss-tail-joint-\($0)") != nil }
         let damageParts = vehicleDamageArt[.cityCar]?.partCount ?? 0
         let damageGroups = vehicleDamageArt.values.filter { $0.hasPaint && $0.hasGlass && $0.hasLight }.count
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
@@ -382,7 +386,7 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) damageGroups=\(damageGroups)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) damageGroups=\(damageGroups) bossRig=\(bossRigOK)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
@@ -495,6 +499,8 @@ final class CityScene {
         lastDetailFocus = nil
         previousBuildingHealth.removeAll()
         bossAttackPulse = 0
+        bossVisualAttack = nil
+        bossDefeatProgress = 0
         lastBossPlayerStrike = 0
         bossWarning.isEnabled = false
         buildingEntities.values.forEach { $0.isEnabled = true }
@@ -528,12 +534,17 @@ final class CityScene {
         time = 0
     }
 
-    // The original low-detail boss is an explicitly temporary gameplay proxy.
+    // Articulated original intermediate boss; mission remains authoritative.
     private func drawBoss(_ mission: BossMission, delta: Float) {
-        boss.isEnabled = mission.health > 0
-        boss.position = world(mission.position)
+        if mission.outcome == .won {
+            bossDefeatProgress = min(1,bossDefeatProgress + delta * 0.65)
+        } else {
+            bossDefeatProgress = 0
+        }
+        boss.isEnabled = mission.health > 0 || mission.outcome == .won
+        boss.position = world(mission.position, y: -bossDefeatProgress * 1.1)
         boss.orientation = orientation(mission.yaw)
-        bossAttackPulse = max(0, bossAttackPulse - delta * 3)
+        bossAttackPulse = max(0, bossAttackPulse - delta * 1.8)
         bossWarning.isEnabled = mission.outcome == .playing && mission.warningPosition != nil
         if let warning = mission.warningPosition {
             bossWarning.position = world(warning, y: 0.09)
@@ -541,6 +552,7 @@ final class CityScene {
         if mission.playerAttackSerial != lastBossPlayerStrike {
             lastBossPlayerStrike = mission.playerAttackSerial
             bossAttackPulse = 1
+            bossVisualAttack = .shove
             if let target = mission.playerAttackPosition {
                 let impact = CityArt.groundMarker(radius: 3, color: 0xDDB17A)
                 impact.position = world(target, y: 0.12)
@@ -551,13 +563,14 @@ final class CityScene {
             buildingEntities[index]?.isEnabled = building.health > 0
             if index < previousBuildingHealth.count, previousBuildingHealth[index] > building.health {
                 bossAttackPulse = 1
+                bossVisualAttack = mission.lastAttack
                 let lot = CityLayout.downtown.buildings[index]
                 let flash = CityArt.sphere(radius: building.health == 0 ? 2.6 : 1.2,
                                            color: mission.lastAttack == .fire ? 0xFF9843 : 0x8E8274)
                 flash.position = world(lot.position, y: building.health == 0 ? 1.5 : lot.height * 0.65)
                 addEffect(flash, for: 0.45)
                 if mission.lastAttack == .fire {
-                    let start = world(mission.position, y: 12)
+                    let start = boss.findEntity(named: "boss-breath-origin")?.position(relativeTo: root) ?? world(mission.position, y: 12)
                     let end = world(lot.position, y: min(lot.height, 8))
                     for i in 1...6 {
                         let flame = CityArt.sphere(radius: 0.65 + Float(i) * 0.1, color: 0xFFAD47)
@@ -568,15 +581,21 @@ final class CityScene {
             }
         }
         previousBuildingHealth = mission.buildings.map(\.health)
-        let stride: Float = mission.isMoving && bossAttackPulse == 0 ? sin(time * 4) * 0.16 : 0
-        let lean: Float = mission.warningPosition != nil ? -0.10 :
-            (mission.lastAttack == .shove ? -bossAttackPulse * 0.16 : 0)
-        boss.orientation = orientation(mission.yaw) * simd_quatf(angle: lean, axis: [1,0,0])
-        boss.findEntity(named: "boss-left-leg")?.orientation = simd_quatf(angle: stride, axis: [1,0,0])
-        boss.findEntity(named: "boss-right-leg")?.orientation = simd_quatf(angle: -stride, axis: [1,0,0])
-        boss.findEntity(named: "boss-tail")?.orientation = simd_quatf(
-            angle: sin(time * 2) * 0.14 + (mission.lastAttack == .tail ? bossAttackPulse * 0.8 : 0),
-            axis: [0,1,0])
+        let pose = BossVisualMotion.pose(time: time, moving: mission.isMoving,
+            warning: mission.warningPosition != nil, attack: bossVisualAttack, pulse: bossAttackPulse,
+            healthPercent: mission.healthPercent, defeated: bossDefeatProgress)
+        boss.orientation = orientation(mission.yaw) * simd_quatf(angle: pose.lean, axis:[1,0,0])
+        boss.findEntity(named:"boss-left-leg")?.orientation=simd_quatf(angle:pose.stride,axis:[1,0,0])
+        boss.findEntity(named:"boss-right-leg")?.orientation=simd_quatf(angle:-pose.stride,axis:[1,0,0])
+        boss.findEntity(named:"boss-left-arm")?.orientation=simd_quatf(angle:pose.armSwing,axis:[1,0,0])
+        boss.findEntity(named:"boss-right-arm")?.orientation=simd_quatf(angle:pose.armSwing-pose.stride*0.4,axis:[1,0,0])
+        boss.findEntity(named:"boss-head")?.orientation=simd_quatf(angle:pose.head,axis:[1,0,0])
+        boss.findEntity(named:"boss-jaw")?.orientation=simd_quatf(angle:pose.jaw,axis:[1,0,0])
+        boss.findEntity(named:"boss-tail")?.orientation=simd_quatf(angle:pose.tail,axis:[0,1,0])
+        for i in 0..<7 {
+            let angle=BossVisualMotion.tailJoint(time:time,index:i,attack:bossVisualAttack == .tail ? bossAttackPulse : 0)
+            boss.findEntity(named:"boss-tail-joint-\(i)")?.orientation=simd_quatf(angle:angle,axis:[0,1,0])
+        }
     }
 
     private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {

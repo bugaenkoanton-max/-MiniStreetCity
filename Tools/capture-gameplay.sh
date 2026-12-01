@@ -101,6 +101,10 @@ for stage in walking parked driving boarding alighting damage; do
         echo "Stateful pedestrian crowd missing" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"bossRig=true"* ]]; then
+        echo "Articulated boss nodes missing" >&2
+        failed=1
+    fi
     if [[ "$stage" == damage && "$receipt_text" != *"cosmeticPreview=true"* ]]; then
         echo "Damage preview could not resolve Mustang material groups" >&2
         failed=1
