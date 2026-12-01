@@ -27,13 +27,15 @@ final class GameViewController: UIViewController {
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
-        case walking, parked, driving
+        case walking, parked, driving, boarding, alighting
     }
 
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
     private var captureElapsed: Float = 0
     private var captureDrivingElapsed: Float = 0
     private var captureFinished = false
+    private var captureEntered = false
+    private var captureExited = false
 #endif
 
     override var prefersStatusBarHidden: Bool { true }
@@ -152,6 +154,8 @@ final class GameViewController: UIViewController {
             case .parked: (renderYaw, renderPitch) = (2.30, 0.39)
             case .driving:
                 (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 2.12, 0.53)
+            case .boarding, .alighting:
+                (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 1.75, 0.36)
             }
         }
 #endif
@@ -207,6 +211,19 @@ final class GameViewController: UIViewController {
             } else {
                 movement = [0.2, 1]
             }
+        case .boarding, .alighting:
+            movement = captureElapsed < 1.02 && !captureEntered ? [0.19, 1] : .zero
+            if captureElapsed >= 1.02, !captureEntered, game.nearbyVehicle == .cityCar, game.canEnterCar {
+                interactPressed = true
+                captureEntered = true
+            }
+            if game.drivenVehicle == .cityCar {
+                captureDrivingElapsed += delta
+                if stage == .alighting, captureDrivingElapsed > 2.05, !captureExited, game.canExitCar {
+                    interactPressed = true
+                    captureExited = true
+                }
+            }
         }
     }
 
@@ -221,6 +238,12 @@ final class GameViewController: UIViewController {
         case .driving where captureDrivingElapsed >= 0.9 && (game.activeCar?.speed ?? 0) > 2
             && game.occupiedSeats.count == 3:
             message = "ready driving speed=\(game.activeCar?.speed ?? 0) occupiedSeats=\(game.occupiedSeats.count)"
+        case .boarding where game.drivenVehicle == .cityCar
+            && city.captureDriverDoorOpenness >= 0.90 && city.captureDriverBoardingProgress > 0.42:
+            message = "ready boarding door=\(city.captureDriverDoorOpenness)"
+        case .alighting where captureExited && !game.isDriving
+            && city.captureDriverDoorOpenness >= 0.90 && city.captureDriverBoardingProgress > 0.58:
+            message = "ready alighting door=\(city.captureDriverDoorOpenness)"
         default:
             guard captureElapsed >= 5 else { return }
             message = "failed \(stage.rawValue): gameplay state was never reached"

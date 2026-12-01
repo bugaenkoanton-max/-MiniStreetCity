@@ -40,9 +40,30 @@ def apply_modifier(obj, modifier):
     bpy.ops.object.modifier_apply(modifier=modifier.name)
 
 
+def weld_painted_surface(obj):
+    # glTF UV and split-normal seams duplicate vertices. Collapse modifiers
+    # can open those disconnected edges on curved hood and fender panels.
+    bpy.context.view_layer.objects.active = obj
+    if obj.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=0.00006)
+    for face in mesh.faces:
+        face.smooth = True
+    for edge in mesh.edges:
+        edge.smooth = len(edge.link_faces) == 2 and edge.calc_face_angle(1.0) < 0.62
+    mesh.to_mesh(obj.data)
+    mesh.free()
+    obj.data.update()
+
+
 def reduce(obj, ratio):
     if len(obj.data.polygons) < 500:
         return
+    if obj.data.materials[0].name == "carroserie":
+        weld_painted_surface(obj)
+        ratio = max(0.34, ratio)
     modifier = obj.modifiers.new(name="Mobile mesh budget", type="DECIMATE")
     modifier.ratio = ratio
     modifier.use_collapse_triangulate = True

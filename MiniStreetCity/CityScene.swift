@@ -208,6 +208,9 @@ final class CityScene {
     }
 
 #if DEBUG && targetEnvironment(simulator)
+    var captureDriverDoorOpenness: Float { actor.doorOpenness }
+    var captureDriverBoardingProgress: Float { actor.boardingProgress }
+
     var captureAssetReport: String {
         let models = [actor] + Array(companions.values)
         let riggedCount = models.filter(\.isRigged).count
@@ -418,6 +421,7 @@ private final class Figure {
     var isRigged: Bool { human != nil }
     var isRenderedSeated: Bool { root.isEnabled && isSeated && placementBlend == 0 && boarding == nil }
     private(set) var doorOpenness: Float = 0
+    var boardingProgress: Float { (boarding?.elapsed ?? 0) / Boarding.duration }
     var markerHeight: Float {
         if isSeated { return seatedHeight + 0.07 }
         return human == nil ? 1.93 + torso.position.y : humanHeight + 0.12

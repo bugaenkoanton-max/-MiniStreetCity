@@ -46,7 +46,7 @@ xcrun simctl install "$device" "$app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 
-for stage in walking parked driving; do
+for stage in walking parked driving boarding alighting; do
     rm -f "$receipt"
     launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
     pid=${launch##*: }
