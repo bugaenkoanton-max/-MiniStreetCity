@@ -71,6 +71,52 @@ final class BossMissionTests: XCTestCase {
         XCTAssertNotNil(m.targetIndex)
     }
 
+    func testFullDowntownMissionPreservesDamageAndTimeInvariants() {
+        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(position: $0.position) }
+        var mission = BossMission(buildings: buildings)
+        var observedHits = 0
+        var destroyed = Set<Int>()
+        for _ in 0..<610 {
+            guard mission.outcome == .playing else { break }
+            let before = mission.remainingTime
+            let impacts = mission.advance(deltaTime: 1)
+            observedHits += impacts.count
+            for impact in impacts where impact.destroyed {
+                XCTAssertTrue(destroyed.insert(impact.buildingIndex).inserted)
+            }
+            XCTAssertLessThanOrEqual(mission.remainingTime, before)
+            XCTAssertGreaterThanOrEqual(mission.remainingTime, 0)
+            XCTAssertEqual(mission.attackSerial, observedHits)
+            XCTAssertEqual(mission.standingCount, buildings.count - destroyed.count)
+            XCTAssertEqual(mission.buildings.reduce(0) { $0 + (100 - $1.health) }, observedHits * 10)
+            XCTAssertTrue(mission.position.x.isFinite && mission.position.y.isFinite)
+        }
+        XCTAssertTrue(mission.outcome == .lostCity || mission.outcome == .lostTime)
+        XCTAssertFalse(destroyed.isEmpty)
+        let remaining = mission.remainingTime
+        let hits = mission.attackSerial
+        XCTAssertTrue(mission.advance(deltaTime: 60).isEmpty)
+        XCTAssertEqual(mission.remainingTime, remaining)
+        XCTAssertEqual(mission.attackSerial, hits)
+        XCTAssertEqual(mission.reward, 0)
+    }
+
+    func testFullDowntownVictoryFreezesAndRewardsSurvivingCity() {
+        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(position: $0.position) }
+        var mission = BossMission(buildings: buildings)
+        for _ in 0..<60 { _ = mission.advance(deltaTime: 1) }
+        XCTAssertGreaterThan(mission.standingCount, 0)
+        XCTAssertTrue(mission.damageBoss(mission.health))
+        XCTAssertEqual(mission.outcome, .won)
+        let reward = mission.reward
+        XCTAssertEqual(reward, 500 + mission.standingCount * 25)
+        let hits = mission.attackSerial
+        XCTAssertTrue(mission.advance(deltaTime: 600).isEmpty)
+        XCTAssertFalse(mission.damageBoss(1))
+        XCTAssertEqual(mission.attackSerial, hits)
+        XCTAssertEqual(mission.reward, reward)
+    }
+
     func testFreshMissionRestartsAndRejectsInvalidInput() {
         var m = BossMission(buildings: [.init(position: .zero)])
         XCTAssertEqual(m.advance(deltaTime: .nan), [])

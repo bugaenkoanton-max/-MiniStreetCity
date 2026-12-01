@@ -9,3 +9,6 @@ Aim for realistic GTA V-inspired quality, not a promise of AAA parity; target me
 
 ## Required end-of-task report
 After every task, update REALISM_PROGRESS.md and report all seven stages with approximate percentage and remaining work, overall equal-weight progress percentage, latest build/test status, blockers, next stage, and Codex credits used (0 when not invoked). Percentages are planning estimates, not measured quality or verified completion. Keep this report even on partial progress.
+
+## Handoff decision
+Ordinary ChatGPT should continue targeted code/test work until the gate in docs/CODEX_HANDOFF.md is met, then explicitly recommend Codex for the smallest remaining specialist task. Do not transfer just because a percentage is reached. No automatic Codex invocation.

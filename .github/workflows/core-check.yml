@@ -1,0 +1,22 @@
+name: Targeted mission regression
+on:
+  workflow_dispatch:
+  push:
+    branches: [realitykit-realism-0.6.0]
+    paths:
+      - '.github/workflows/core-check.yml'
+      - 'GameCoreTests/BossMissionTests.swift'
+permissions:
+  contents: read
+concurrency:
+  group: core-mission-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mission:
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift --version
+      - run: swift test --filter BossMissionTests

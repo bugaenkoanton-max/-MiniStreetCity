@@ -1,0 +1,21 @@
+# Codex handoff — readiness gate and bounded tasks
+
+Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite the engine or start a new project. See AGENTS.md and REALISM_PROGRESS.md.
+
+## When to transfer
+
+Continue inexpensive ordinary ChatGPT work on repository code, targeted tests and CI diagnostics while it produces concrete verified improvements. Do not transfer simply because an approximate stage percentage is high. Transfer when:
+- Cumulative core tests and mandatory simulator scenarios pass, including vehicle damage, destruction, seating and restart-related regressions; or a named binary/RealityKit tooling blocker remains after two focused attempts.
+- A verified unsigned IPA is available; actual iPhone testing/signing must be done on the user's device.
+- The remaining work primarily needs local 3D inspection/editing, rigging, visual iterations or device profiling rather than text-only code changes.
+
+This is a gate, not a release certification. Current 0.7.6 preview (44) is pending verification. Do not claim final quality, 60 FPS or complete photo likeness.
+
+## Prioritized Codex task packets (one task per session)
+
+1. **Character asset realism (stage 2).** User provides private photos directly in that session; never commit or publish reference photos. Three age-12 characters, heights 150–160 cm, yellow bucket hats, Danya slim, Tolik average, Roma moderately full. Improve face likeness, clothing and natural movement; keep Mustang driver/front/rear seating and six clips. Use local render and in-car screenshots, compare against current assets, verify no regressions. Do not touch city/vehicle logic.
+2. **Vehicle asset art (stage 4).** Replace provisional vehicles with licensed, redistributable assets. Preserve red Mustang USDZ and existing seats/wheels/doors. Independently articulated turret/tracks and rotors, correct scale/orientation, optimized textures and geometry, collision alignment, offline packaging. Check source/author/license in ASSETS.md before importing. If inaccessible, identify exact blocker, not fake downloads. Existing game weapon mechanics remain authoritative.
+3. **Boss art (stage 6).** Original legally usable cinematic giant with textured skin, rigged limbs/tail/jaw, heavy gait, telegraphs, breath, defeat and non-graphic attack presentation. Integrate existing mission state without altering ten-hit buildings, reward or time rules. Verify close-ups and city collapse, compare original preview.
+4. **Device profiling and release (stage 7).** Profile real target iPhone, measure callback FPS separately from presented frame/GPU timing, use Instruments where available. Optimize the measured bottleneck, not unmeasured assumptions. Verify actual gameplay, audio, repeat restart, mission outcomes, AltStore signing on user device. No final tag before acceptance.
+
+Read only the relevant stage specification plus current checkpoint. Default one agent; up to three independent agents only if needed and file ownership is disjoint. Do not reread all files, regenerate stable assets, or run repeated full CI for minor edits. Each task ends with diff/commit, relevant tests, actual visual evidence if available, blockers, next task and all seven stage percentages. No credit consumption by Codex in the ordinary ChatGPT session.

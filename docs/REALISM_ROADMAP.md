@@ -10,3 +10,5 @@ Branch: `realitykit-realism-0.6.0`. Read `AGENTS.md`, `REALISM_PROGRESS.md` in t
 | 5 | [Pedestrians and damage](stages/05-pedestrians-damage.md) |
 | 6 | [Boss visuals and destruction](stages/06-boss-visuals-destruction.md) |
 | 7 | [Integration and release](stages/07-release.md) |
+
+[Codex handoff readiness and task packets](CODEX_HANDOFF.md) — use only after the readiness gate or a concrete specialized tooling blocker.
