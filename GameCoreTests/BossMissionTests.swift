@@ -48,6 +48,22 @@ final class BossMissionTests: XCTestCase {
 }
 
 final class BossMissionIntegrationTests: XCTestCase {
+
+    func testDestroyedBuildingIsRemovedFromCollisionLayout() {
+        var game = GameState(bossMissionEnabled: true)
+        let original = game.layout.buildings
+        for _ in 0..<400 {
+            game.update(deltaTime: 0.1, movement: .zero, cameraYaw: 0)
+            if game.layout.buildings.count < original.count { break }
+        }
+        guard let mission = game.bossMission,
+              let destroyed = mission.buildings.first(where: { $0.health == 0 }) else {
+            return XCTFail("Boss should destroy a building within the initial simulation")
+        }
+        XCTAssertEqual(game.layout.buildings.count, mission.standingCount)
+        XCTAssertFalse(game.layout.buildings.contains { $0.position == destroyed.position })
+        XCTAssertEqual(GameState(bossMissionEnabled: true).layout.buildings.count, original.count)
+    }
     func testOptInStartsBossInsteadOfLegacyEnemies() {
         var game = GameState(bossMissionEnabled: true)
         XCTAssertTrue(game.enemies.isEmpty)
