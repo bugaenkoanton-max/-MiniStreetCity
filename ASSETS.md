@@ -24,3 +24,6 @@
 Исходный кузов Mustang взят из [архива Objaverse](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-136/5b737fd21a5f432080ee32b12cf26a37.glb), SHA-256 `174f7051032bb5fd91828a8764ae88f1f1a32f39160cf9e216e807c2dfc43058`. Донорский GLB Innerscene имеет SHA-256 `f7420509dc0baeed9c193208f726eecc9e7a1b84d3463f64ed912cc992d9f7e3`. Подготовка выполняется с Blender 4.5. [Скрипт конвертации Mustang](Tools/Realism/prepare-mustang.py)
 
 Исходный GLB Ferrari имеет SHA-256 `cafe3f48da6797aa9bde75ca768bc5b57db366575fd233e90df186ae988a876e`. [Скрипт конвертации Ferrari](Tools/Realism/convert-ferrari.py)
+
+## Stage 2 provisional age-12 preview assets
+The 0.6.2 (16) CI-only preview replaces the three existing character USDZs in the isolated build checkout with candidates generated using the same pinned Ara/MakeHuman/CMU pipeline and source attribution above. Original authored yellow bucket hat and seam: Tools/Realism/ministreet-bucket-hat.ts, project-authored geometry. Generated clothing uses the pinned Ara procedural material tools; no facial photographs or external face assets were used. GLB generation run 46725526238, USDZ conversion run 46726404192, preview packaging run 46728401309. Original bundled assets in Git are unchanged; candidate likeness and visual seating remain unverified.

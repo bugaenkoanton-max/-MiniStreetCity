@@ -209,9 +209,9 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator gameplay
-        continue-on-error: true
+        continue-on-error: ${{ needs.prepare-characters.result != 'success' }}
         run: |
-          Tools/capture-gameplay.sh \
+          bash Tools/capture-gameplay.sh \
             "$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" \
             "$BUILD_ROOT/gameplay"
 

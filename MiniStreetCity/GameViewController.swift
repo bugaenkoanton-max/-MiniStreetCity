@@ -236,7 +236,7 @@ final class GameViewController: UIViewController {
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
         case .driving where captureDrivingElapsed >= 0.9 && (game.activeCar?.speed ?? 0) > 2
-            && game.occupiedSeats.count == 3:
+            && game.occupiedSeats.count == 3 && city.captureSeatedRigCount == 3:
             message = "ready driving speed=\(game.activeCar?.speed ?? 0) occupiedSeats=\(game.occupiedSeats.count)"
         case .boarding where game.drivenVehicle == .cityCar
             && city.captureDriverDoorOpenness >= 0.90 && city.captureDriverBoardingProgress > 0.42:
@@ -245,8 +245,8 @@ final class GameViewController: UIViewController {
             && city.captureDriverDoorOpenness >= 0.90 && city.captureDriverBoardingProgress > 0.58:
             message = "ready alighting door=\(city.captureDriverDoorOpenness)"
         default:
-            guard captureElapsed >= 5 else { return }
-            message = "failed \(stage.rawValue): gameplay state was never reached"
+            guard captureElapsed >= 8 else { return }
+            message = "failed \(stage.rawValue): gameplay state was never reached; occupied=\(game.occupiedSeats.count) seated=\(city.captureSeatedRigCount) door=\(city.captureDriverDoorOpenness) boarding=\(city.captureDriverBoardingProgress)"
         }
 
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }

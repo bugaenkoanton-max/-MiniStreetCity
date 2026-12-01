@@ -45,6 +45,7 @@ xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
+failed=0
 
 for stage in walking parked driving boarding alighting; do
     rm -f "$receipt"
@@ -61,26 +62,28 @@ for stage in walking parked driving boarding alighting; do
         sleep 1
     done
 
-    if [[ ! -s "$receipt" ]]; then
-        echo "Simulator app did not report a $stage gameplay frame" >&2
-        exit 1
+    receipt_text=""
+    if [[ -s "$receipt" ]]; then
+        receipt_text=$(cat "$receipt")
+    else
+        receipt_text="failed $stage: no gameplay receipt"
     fi
-    receipt_text=$(cat "$receipt")
-    printf '%s\n' "$receipt_text"
+    printf '%s\n' "$receipt_text" | tee "$output/$stage.txt"
+    # Retain screenshots and receipts even when a pose or resource check fails.
     if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
-        exit 1
+        failed=1
     fi
     if [[ "$receipt_text" != *"car=mustang-gt-convertible wheels=4 anchors=3 rigs=3 hdr=true"* ]]; then
         echo "RealityKit did not load all primary assets for the $stage frame" >&2
-        exit 1
+        failed=1
     fi
     if [[ -f "$app/character-preview-fit.json" && "$receipt_text" != *"candidateRigs=3"* ]]; then
         echo "Not all three candidate character profiles loaded" >&2
-        exit 1
+        failed=1
     fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
-        exit 1
+        failed=1
     fi
     sleep 1
     xcrun simctl io "$device" screenshot "$output/$stage.png"
@@ -91,6 +94,6 @@ for stage in walking parked driving boarding alighting; do
     if ((height > width)); then
         sips --rotate 270 "$screenshot" >/dev/null
     fi
-    cp "$receipt" "$output/$stage.txt"
     xcrun simctl terminate "$device" "$bundle"
 done
+exit "$failed"

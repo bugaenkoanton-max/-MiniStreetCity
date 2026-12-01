@@ -6,7 +6,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | Stage | Status |
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
-| 2 | In progress — USDZ candidates validated; 0.6.2 preview build and photo/visual verification pending |
+| 2 | In progress — 0.6.2 preview IPA compiled and packaged; simulator capture retry, visual/phone and photo verification pending |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
@@ -56,3 +56,8 @@ Next: validate candidate character exports and request photo references before f
 - Added a preview-only calibration step that measures original versus candidate seated hip/head and boarding offsets, preserving the original seat adjustment by joint delta. This is approximate, not proof of cushion/steering-wheel contact. The original USDZ assets and Mustang are unchanged in Git.
 - The existing iOS workflow now prepares a temporary candidate bundle from the verified USDZ run, bundles it with optional runtime fit JSON in the CI checkout, and builds a distinguishable 0.6.2 (16) preview. It validates embedded bytes and requires all three candidate rigs in simulator capture receipts. Standard/manual builds without the preview input retain the previous assets. The pinned Actions artifact expires; regenerate candidate USDZ and pass its run ID on manual preview builds as necessary.
 - Preview compilation, seating screenshots and phone tests pending. No final publication or photo likeness claim, no Codex used. The verified 0.6.1 IPA remains available separately.
+
+## 2026-12-01 — 0.6.2 preview build and capture fix
+- Run 46728401309: candidate calibration, gameplay tests, simulator and iPhone compilation, embedded candidate resource byte comparisons and IPA packaging all succeeded. Unsigned preview 0.6.2 (16) artifact 15531636620 is available at https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46728401309/artifacts/15531636620 (ZIP wrapper).
+- Actual capture logs show Permission denied (shell script executable mode was lost), despite the continue-on-error step being marked successful. No screenshots or pose validation from this run. Restored executable mode, invoked explicitly with bash, made capture mandatory for candidate builds, preserved receipts/screenshots on assertion failures, and delayed the driving receipt until all three rendered rigs are seated. Extended debug-only pose deadline from five to eight simulation seconds. Requested one follow-up verification build via workflow change. No game mechanics or original vehicle/model files changed.
+- Next: inspect capture receipts/screenshots; do not claim visual contact or resemblance from structural checks. Device test and actual photo references remain necessary. No Codex used.

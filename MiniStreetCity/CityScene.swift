@@ -254,6 +254,9 @@ final class CityScene {
 #if DEBUG && targetEnvironment(simulator)
     var captureDriverDoorOpenness: Float { actor.doorOpenness }
     var captureDriverBoardingProgress: Float { actor.boardingProgress }
+    var captureSeatedRigCount: Int {
+        ([actor] + Array(companions.values)).filter(\.isRenderedSeated).count
+    }
 
     var captureAssetReport: String {
         let models = [actor] + Array(companions.values)
