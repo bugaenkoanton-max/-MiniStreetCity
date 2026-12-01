@@ -1,0 +1,2 @@
+# 4 — Vehicles and weapons [pending]
+Keep existing successful Mustang. Upgrade other cars, tank and helicopter to comparable realistic visual quality, based on real vehicles with licensed models. Tank: moving tracks, rotating turret, firing effects, weight. Helicopter: detailed cockpit, spinning rotors, smooth takeoff/landing and flight. Use realistic materials, wheels, interiors, orientation, collisions and sound. Allow finding/purchasing varied game weapons and attacking boss from tank and armed helicopter. Integrate with stage 1 without duplicating damage code.
