@@ -92,6 +92,8 @@ final class CityScene {
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
+    private var cameraClearFraction: Float?
+    private var cameraLastAltitude: Float?
 
     private struct VehiclePivot {
         let entity: Entity
@@ -432,7 +434,15 @@ final class CityScene {
     func inspectBoss() {
         let target=boss.position+[0,7.2,0]
         let facing=boss.orientation.act(SIMD3<Float>(0,0,-1))
-        let eye=target+facing*24+[12,5,0]
+        let side=SIMD3<Float>(-facing.z,0,facing.x)
+        // Prefer a clear three-quarter view. Search a fixed set of alternatives
+        // only in the debug capture, not during ordinary gameplay.
+        let offsets=[facing*24+side*12+[0,8,0],facing*24-side*12+[0,8,0],
+                     side*25+[0,15,0],-side*25+[0,15,0],
+                     facing*18+[0,25,0],-facing*18+[0,25,0]]
+        let eye=offsets.map { target+$0 }.first {
+            CameraClearance.fraction(from:target,to:$0,layout:layout,padding:0.4)>=0.999
+        } ?? target+[0,30,18]
         camera.look(at:target,from:eye,relativeTo:root)
     }
 
@@ -572,6 +582,8 @@ final class CityScene {
         actor.resetPlacement()
         companions.values.forEach { $0.resetPlacement() }
         cameraFocus = nil
+        cameraClearFraction = nil
+        cameraLastAltitude = nil
         walkPhase = 0
         time = 0
     }
@@ -668,17 +680,31 @@ final class CityScene {
     }
 
     private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {
-        let smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
+        let height: Float = driving ? 1.25 : 1.42
+        let actual = world(focus,y:altitude+height)
+        var smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
+        if let previous = cameraFocus, simd_length_squared(focus-previous)>100 {
+            smoothed=focus; cameraClearFraction=nil
+        }
+        if let previous = cameraLastAltitude, abs(previous-altitude)>5 { cameraClearFraction=nil }
+        cameraLastAltitude=altitude
+        // Do not let interpolated focus cut through building corners.
+        if CameraClearance.fraction(from:actual,to:world(smoothed,y:altitude+height),
+                                    layout:layout,padding:0.10)<0.999 { smoothed=focus }
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
         let distance: Float = driving ? 8.1 : 6.4
-        let horizontalDistance = distance * cos(pitch)
-        let clear = layout.clearDistance(from: smoothed, direction: back, maximum: horizontalDistance, padding: 0.24)
-        let height: Float = driving ? 1.25 : 1.42
-        let raised = height + distance * sin(pitch)
-        let eye = world(smoothed + back * (altitude > 3 ? horizontalDistance : clear), y: raised + altitude)
-        let target = world(smoothed - back * (driving ? 3 : 6), y: altitude + (driving ? 0.85 : 0.30))
-        camera.look(at: target, from: eye, relativeTo: root)
+        let anchor = world(smoothed,y:altitude+height)
+        let desired = anchor + world(back * (distance*cos(pitch)), y:distance*sin(pitch))
+        let allowed = CameraClearance.fraction(from:anchor,to:desired,layout:layout)
+        let fraction = CameraClearance.smoothedFraction(previous:cameraClearFraction,allowed:allowed,delta:delta)
+        cameraClearFraction = fraction
+        // When retracted, preserve height and aim toward the player rather than
+        // looking through a wall toward the original distant composition point.
+        let eye = anchor+(desired-anchor)*fraction+[0,0.12*(1-fraction),0]
+        let target = world(smoothed-back*(driving ? 3 : 6)*fraction,
+                           y:altitude+(driving ? 0.85 : 0.30))
+        camera.look(at:target,from:eye,relativeTo:root)
     }
 
     private func addEffect(_ entity: Entity, for duration: Float) {

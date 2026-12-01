@@ -1,0 +1,55 @@
+import Foundation
+
+/// Camera-only swept segment checks against the current, destructible city layout.
+/// Units are metres; fraction 1 is the requested camera position.
+public enum CameraClearance {
+    public static func fraction(from start: SIMD3<Float>, to end: SIMD3<Float>,
+                                layout: CityLayout, padding: Float = 0.24) -> Float {
+        guard [start.x,start.y,start.z,end.x,end.y,end.z,padding].allSatisfy(\.isFinite) else { return 0 }
+        let margin = max(0,padding)
+        let delta = end - start
+        let edge = layout.halfExtent - margin
+        var allowed: Float = 1
+        for axis in [0,2] {
+            guard abs(start[axis]) <= edge else { return 0 }
+            if abs(delta[axis]) > 0.00001 {
+                let boundary = delta[axis] > 0 ? edge : -edge
+                allowed = min(allowed, max(0,(boundary-start[axis])/delta[axis]))
+            }
+        }
+        for lot in layout.buildings {
+            let lower = SIMD3<Float>(lot.position.x-lot.size.x/2-margin,-margin,
+                                     lot.position.y-lot.size.y/2-margin)
+            // Conservative allowance for roof trim and rooftop utility structures.
+            let upper = SIMD3<Float>(lot.position.x+lot.size.x/2+margin,lot.height+1.1+margin,
+                                     lot.position.y+lot.size.y/2+margin)
+            var near: Float = 0
+            var far = allowed
+            var intersects = true
+            for axis in 0..<3 {
+                if abs(delta[axis]) < 0.00001 {
+                    if start[axis] < lower[axis] || start[axis] > upper[axis] {
+                        intersects = false; break
+                    }
+                } else {
+                    let a = (lower[axis]-start[axis])/delta[axis]
+                    let b = (upper[axis]-start[axis])/delta[axis]
+                    near = max(near,min(a,b)); far = min(far,max(a,b))
+                    if near > far { intersects = false; break }
+                }
+            }
+            if intersects { allowed = min(allowed,max(0,near-0.015)) }
+        }
+        return max(0,min(1,allowed))
+    }
+
+    /// Retract immediately to avoid clipping; ease outward only when clear.
+    public static func smoothedFraction(previous: Float?, allowed: Float, delta: Float) -> Float {
+        let safe = allowed.isFinite ? max(0,min(1,allowed)) : 0
+        guard let previous, previous.isFinite else { return safe }
+        let old = max(0,min(1,previous))
+        guard old < safe else { return safe }
+        let dt = delta.isFinite ? max(0,min(0.1,delta)) : 0
+        return min(safe,old+(safe-old)*(1-exp(-5*dt)))
+    }
+}
