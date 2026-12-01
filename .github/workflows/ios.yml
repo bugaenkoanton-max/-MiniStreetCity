@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           cd MiniStreetCity
-          for asset in street-sedan street-tree danya tolik roma; do
+          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma; do
             unzip -tq "$asset.usdz"
           done
           for asset in asphalt concrete brick; do
@@ -71,7 +71,7 @@ jobs:
           test -f "$app/Info.plist"
           test -x "$executable"
           test -f "$app/Assets.car"
-          resources=(street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
+          resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
           for resource in "${resources[@]}"; do
             test -s "$app/$resource"

@@ -70,9 +70,23 @@ for stage in walking parked driving; do
     if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
         exit 1
     fi
+    if [[ "$receipt_text" != *"car=mustang-gt-convertible wheels=4 anchors=3 rigs=3 hdr=true"* ]]; then
+        echo "RealityKit did not load all primary assets for the $stage frame" >&2
+        exit 1
+    fi
+    if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
+        echo "RealityKit did not place all three character rigs in the Mustang" >&2
+        exit 1
+    fi
     sleep 1
     xcrun simctl io "$device" screenshot "$output/$stage.png"
-    test -s "$output/$stage.png"
+    screenshot="$output/$stage.png"
+    test -s "$screenshot"
+    width=$(sips -g pixelWidth "$screenshot" | awk '/pixelWidth:/ {print $2}')
+    height=$(sips -g pixelHeight "$screenshot" | awk '/pixelHeight:/ {print $2}')
+    if ((height > width)); then
+        sips --rotate 270 "$screenshot" >/dev/null
+    fi
     cp "$receipt" "$output/$stage.txt"
     xcrun simctl terminate "$device" "$bundle"
 done
