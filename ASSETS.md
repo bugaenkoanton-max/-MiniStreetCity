@@ -45,3 +45,5 @@ Stage 6 destruction/audio: original procedural facade marks, decorative rubble a
 Stage 6 surface refinement and charge cue: project-authored denser cross-section mesh relief and runtime dorsal plate material switching. No new textures or third-party assets.
 
 0.7.7 Mustang paint correction: runtime red metallic tint #BC172B applied exclusively to recognized single-material body groups, stored as pristine damage baseline; bundled green-source USDZ unchanged. Export script red color updated for future exports. Existing license/attribution unchanged.
+
+0.7.8 clear-day presentation: retained licensed HDR lighting resource, separate blue background, adjusted directional light configuration and coastal palette, original batched decorative flower meshes inside existing palm beds. No new external assets.

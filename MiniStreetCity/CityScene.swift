@@ -13,6 +13,7 @@ final class CityScene {
     private(set) var primaryVehicleName = "Городская машина"
     private var primaryVehicleAsset = "procedural"
     private var usesHDRLighting = false
+    private var usesClearSky = false
     private var seatAnchors: [VehicleSeat: Entity] = [:]
     private var carWheels: [(pivot: VehiclePivot, front: Bool)] = []
     private var leftDoor: VehiclePivot?
@@ -114,18 +115,19 @@ final class CityScene {
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
-        view.environment.background = .color(CityArt.color(0x83BDE4))
+        // Keep the photographic HDR for reflections, not for the overcast visible sky.
+        view.environment.background = .color(CityArt.color(0x79C3F2))
+        usesClearSky = true
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
         if let daylight = try? EnvironmentResource.load(named: "DowntownDaylight") {
-            view.environment.background = .skybox(daylight)
             view.environment.lighting.resource = daylight
             usesHDRLighting = true
-            view.environment.lighting.intensityExponent = -0.8
-        } else {
-            addDaylight(from: [5, 7, -6], intensity: 570, tint: 0xD9E8FF)
+            view.environment.lighting.intensityExponent = -0.65
         }
-        addDaylight(from: [-8, 16, 6], intensity: 3000, tint: 0xFFF5E5, castsShadows: true)
+        // Cool skylight fill and one warm directional sun. Only the sun casts shadows.
+        addDaylight(from: [5, 8, -6], intensity: usesHDRLighting ? 340 : 780, tint: 0xDCEEFF)
+        addDaylight(from: [-12, 17, 8], intensity: 3900, tint: 0xFFF1D9, castsShadows: true)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
@@ -405,7 +407,7 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.

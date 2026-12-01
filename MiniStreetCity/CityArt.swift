@@ -175,7 +175,7 @@ enum CityArt {
         let width = layout.roadWidth
         let roadEnd = edge * 2
 
-        mesh.add([roadEnd + 24, 0.24, roadEnd + 24], [0, -0.19, 0], 0x879B65)
+        mesh.add([roadEnd + 24, 0.24, roadEnd + 24], [0, -0.19, 0], 0x849C63)
         for center in layout.roadCenters {
             mesh.add([width, 0.06, roadEnd], [center, -0.034, 0], 0x353A3E)
             mesh.add([roadEnd, 0.06, width], [0, -0.039, center], 0x353A3E)
@@ -222,6 +222,8 @@ enum CityArt {
                         tree.scale *= SIMD3<Float>(spread, stature, spread)
                         planting.addChild(tree)
                         addPlanterFoliage(foliageMesh, x: tx, z: tz, variation: variation)
+                        // Low flowers inside the existing bed, never in the sidewalk route.
+                        addPlanterFlowers(foliageMesh, x: tx, z: tz, variation: variation)
                     } else {
                         addTree(mesh, x: tx, z: tz)
                     }
@@ -233,7 +235,7 @@ enum CityArt {
         root.addChild(planting)
 
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
-        let facades: [UInt32] = [0xE6C9A7, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD, 0xF2D5BA]
+        let facades: [UInt32] = [0xF0D3B2, 0xB7DEDB, 0xFFF0D6, 0xDFE8CF, 0xF2C9BA]
         let trim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
         for (index, lot) in layout.buildings.enumerated() where !CityLandmarks.isLandmarkLot(lot.position) {
             let variant = lot.style % facades.count
@@ -376,6 +378,28 @@ enum CityArt {
                 mesh.addTriangle(left, tip, ridge, color: tint, twoSided: true)
                 mesh.addTriangle(base, ridge, right, color: tint, twoSided: true)
                 mesh.addTriangle(ridge, tip, right, color: tint, twoSided: true)
+            }
+        }
+    }
+
+    // Small two-sided petal quads in the same three city-wide color batches.
+    // No separate plant entities, no new solid geometry on navigation paths.
+    private static func addPlanterFlowers(_ mesh: CityMesh, x: Float, z: Float, variation: Float) {
+        let palette: [UInt32] = [0xD96E62, 0xF2D29A, 0xF2E5D9]
+        for cluster in 0..<3 {
+            let angle = variation + Float(cluster) * 2.39996
+            let center = SIMD3<Float>(x + cos(angle)*0.48, 0.23 + Float(cluster%2)*0.055,
+                                      z + sin(angle)*0.48)
+            for petal in 0..<5 {
+                let a = Float(petal)*2*Float.pi/5 + angle
+                let d = SIMD3<Float>(cos(a),0,sin(a))
+                let side = SIMD3<Float>(-d.z,0,d.x)
+                let tip = center + d*0.063 + [0,0.023,0]
+                let left = center+d*0.032+side*0.024
+                let right = center+d*0.032-side*0.024
+                let tint = palette[cluster]
+                mesh.addTriangle(center,left,tip,color:tint,twoSided:true)
+                mesh.addTriangle(center,tip,right,color:tint,twoSided:true)
             }
         }
     }
