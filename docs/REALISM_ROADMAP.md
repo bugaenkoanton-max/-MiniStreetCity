@@ -1,30 +1,12 @@
-# Mini Street City — staged development specification
-Updated 2026-12-01. Branch: realitykit-realism-0.6.0. This roadmap supersedes conflicting older feature requirements in AGENTS.md (especially preserving zombies/dinosaur and replacing the existing Mustang). Keep its technical safeguards.
+# Mini Street City — development index
+Branch: `realitykit-realism-0.6.0`. Read `AGENTS.md`, `REALISM_PROGRESS.md` in this directory and only the requested stage file. The stage files are the canonical detailed requirements. Do not load unrelated stages unless a concrete dependency requires it.
 
-## Execution / credit budget
-- Execute only ONE numbered stage per Codex task unless explicitly asked otherwise. Inspect git status, recent relevant commits and this roadmap; reuse existing code and assets. Do not restart, change RealityKit/Swift engine, overwrite main, or redo finished work.
-- Default to one agent; use up to three subagents only for truly independent tasks within the current stage, with distinct file ownership. No duplicate research or reviews. Use relevant installed skills if useful; do not create a new agent for every minor action.
-- Prefer targeted tests, one integration build per meaningful stage where feasible, no repeated full builds for tiny edits. Do not skip required validation. Avoid unbounded search/build retries; after two failed attempts on the same blocker, record cause and stop or finish an independent part of the current stage. Never fabricate assets or test results.
-- Keep concise checkpoint in this file or docs/REALISM_PROGRESS.md: stage, actual changes, commit, checks, remaining work, blockers and next action. Commit incrementally on the development branch. If interrupted, resume at the checkpoint. Stop after completing the requested stage; do not start another automatically.
-- Use properly licensed assets, record source/author/license in ASSETS.md. No ripped game assets, no purchases without approval. User supplies character photos in Codex; do not publish them without permission. Preserve offline play, controls, existing working mechanics, iPhone compatibility and AltStore workflow. Target stable 60 FPS on the target iPhone, measure when a real device is available, otherwise mark unverified.
-
-## 1 — Main mission: playable Godzilla boss loop [pending verification]
-Remove zombies and the wandering dinosaur. Replace with a cinematic Godzilla-like giant monster, pursuing the trio and moving between buildings. Use legal assets or an original model; no graphic violence. Add a roughly 10-minute visible countdown; show boss HP and percentage of standing buildings. Primary objective: defeat the boss before the city is destroyed. Add configurable boss and building health, building target selection, attacks (tail sweep, breath/fire, shove), and damage events. Each building survives roughly 10 ordinary hits, with individual HP and no instant destruction by ordinary attacks. Win when boss HP reaches zero while buildings survive; lose if all buildings are destroyed. Proposed timer behavior: lose at zero unless user changes this rule; keep configurable. Provide functional existing weapons/vehicle attack integration, damage feedback, restart, final reward and bonus for saved buildings. Use existing assets or clearly identified temporary proxies only for gameplay testing; do not call them finished visuals. Verify deterministic tests of win/loss, countdown, damage and restart.
-
-## 2 — Character realism [pending]
-Danya, Tolik and Roma are all 12 years old. Use realistic preteen/early adolescent proportions, height, facial features and age-appropriate movement for twelve-year-old boys, not toddlers, infants, small children or scaled-down adults. All three boys are approximately 150–160 cm tall in real-world scale and wear yellow bucket hats (panamas), with realistic fabric and fit. Danya slim; Tolik average build; Roma moderately full-bodied, not exaggerated. Use user-supplied photo references for likeness, hair and individual appearance. No invented likeness when references are missing; record blocker. Natural faces, skin, eyes, hair, hands, clothes, shoes, walking/running/idle, entry/exit and seated poses. Preserve the successful red Ford Mustang GT Convertible; Danya drives, Tolik front passenger, Roma rear; all visible, no clipping, floating or disappearance. Do not remake car unless necessary to fix a specific defect.
-
-## 3 — Sunny city [pending]
-Positive sunny Vice City atmosphere, blue sky, palms and greenery, bright buildings and natural vivid colors; realistic rather than cartoonish or gloomy. Improve PBR materials, lighting, shadows, reflections, buildings, roads, sidewalks, vegetation and visual variety. Keep collision alignment and navigation intact. Prioritize nearby scene quality; use LOD, asset/texture budgets and batching.
-
-## 4 — Vehicles and weapons [pending]
-Keep existing successful Mustang. Upgrade other cars, tank and helicopter to comparable realistic visual quality, based on real vehicles with licensed models. Tank: moving tracks, rotating turret, firing effects, weight. Helicopter: detailed cockpit, spinning rotors, smooth takeoff/landing and flight. Use realistic materials, wheels, interiors, orientation, collisions and sound. Allow finding/purchasing varied game weapons and attacking boss from tank and armed helicopter. Integrate with stage 1 without duplicating damage code.
-
-## 5 — Living city and collision consequences [pending]
-Add more varied pedestrians with sensible density, avoidance, reactions to vehicles and boss danger. No passing through people or solid obstacles; natural non-graphic impact/fall reactions and nearby NPC responses. Cars show progressive dents, scratches, damaged lights/windows/bumpers, smoke, power/handling degradation at severe damage. Limit physics and visual effect budgets. Preserve working controls and performance.
-
-## 6 — Cinematic boss and destructible city [pending]
-Upgrade stage 1 monster to realistic cinematic appearance (scales, rig, heavy gait, tail, roar, mouth fire/breath effect, attack telegraphs and animations). Boss tries to catch/eat characters, depicted non-graphically. Add progressive cracks, facade debris, smoke and collapse per building; avoid premature destruction, cap physics debris and keep FPS. Add attack phases with increasing aggression, hiding/dodging opportunities, difficulty balancing so roughly 10 minutes is playable, victory animation and reward. Reuse stage 1 authoritative mission state. Avoid visual placeholders in final release.
-
-## 7 — Integration and release [pending]
-Run relevant tests, CI and iOS build/IPA workflow, verify packaged resources, no regressions, all three occupants and boss gameplay, vehicle damage, city collapse, win/loss and restarts. Capture actual gameplay screenshots/video when available; distinguish real-device tests from simulator or static validation. Measure FPS if possible. Increment visible version and build metadata; provide verified IPA artifact/link if successful for AltStore, state signing and device-testing limits. Do not publish a final release or claim all requirements met without verification.
+| Stage | Specification |
+|---|---|
+| 1 | [Godzilla mission](stages/01-boss-mission.md) |
+| 2 | [Characters](stages/02-characters.md) |
+| 3 | [Sunny city](stages/03-sunny-city.md) |
+| 4 | [Vehicles and weapons](stages/04-vehicles-weapons.md) |
+| 5 | [Pedestrians and damage](stages/05-pedestrians-damage.md) |
+| 6 | [Boss visuals and destruction](stages/06-boss-visuals-destruction.md) |
+| 7 | [Integration and release](stages/07-release.md) |
