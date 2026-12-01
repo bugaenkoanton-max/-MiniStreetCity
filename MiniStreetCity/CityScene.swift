@@ -44,6 +44,12 @@ final class CityScene {
     private let rex = CityExtras.rex()
     private var walkers: [Figure] = []
     private var recoil: Float = 0
+    private var trackTravel: Float = 0
+    private var rotorAngle: Float = 0
+    private var rotorSpeed: Float = 0
+    private var tankKick: Float = 0
+    private var tankYaw: Float = 0
+    private var activeVisualVehicle: VehicleID?
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
@@ -163,13 +169,33 @@ final class CityScene {
             figure.root.orientation = orientation(direction > 0 ? .pi : 0)
             figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
         }
+        activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
             entity.position = world(vehicle.position, y: vehicle.altitude)
-            if id == .helicopter, let rotor = entity.findEntity(named: "rotor") {
-                rotor.orientation = simd_quatf(angle: time * 22, axis: [0, 1, 0])
-            }
             entity.orientation = orientation(vehicle.yaw)
+            if id == .tank {
+                trackTravel = VehicleVisualMotion.wrappedTrackTravel(trackTravel + vehicle.speed * delta)
+                tankKick = max(0, tankKick - delta * 5)
+                tankYaw = vehicle.yaw
+                let relativeYaw = game.drivenVehicle == .tank ? yaw - vehicle.yaw : 0
+                entity.findEntity(named: "tank-turret")?.orientation = orientation(relativeYaw)
+                entity.findEntity(named: "tank-barrel")?.position.z = tankKick * 0.19
+                for name in ["tank-track-left", "tank-track-right"] {
+                    guard let track = entity.findEntity(named: name) else { continue }
+                    for (index, tread) in track.children.enumerated() {
+                        let pose = VehicleVisualMotion.trackPose(travel: trackTravel, index: index, count: track.children.count)
+                        tread.position = [0, pose.y, pose.z]
+                        tread.orientation = simd_quatf(angle: pose.pitch, axis: [1,0,0])
+                    }
+                }
+            } else if id == .helicopter {
+                let running = game.drivenVehicle == .helicopter || vehicle.altitude > 0.05
+                rotorSpeed = VehicleVisualMotion.rotorSpeed(previous: rotorSpeed, running: running, delta: delta)
+                rotorAngle = (rotorAngle + rotorSpeed * delta).truncatingRemainder(dividingBy: 2 * .pi)
+                entity.findEntity(named: "rotor")?.orientation = simd_quatf(angle: rotorAngle, axis: [0,1,0])
+                entity.findEntity(named: "tail-rotor")?.orientation = simd_quatf(angle: rotorAngle * 3, axis: [1,0,0])
+            }
         }
         let primaryCar = game.vehicle(.cityCar)
         updateCarWheels(primaryCar)
@@ -282,7 +308,13 @@ final class CityScene {
             buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount)"
+        let tank = vehicles[.tank]
+        let heli = vehicles[.helicopter]
+        let vehicleArtOK = tank?.findEntity(named: "tank-track-left")?.children.count == 24 &&
+            tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
+            tank?.findEntity(named: "tank-turret") != nil &&
+            heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -314,10 +346,25 @@ final class CityScene {
             recoil = 1
             let direction = end - origin
             let unit = direction / max(0.001, simd_length(direction))
-            let muzzle = world(origin + unit * 0.64, y: 1.32)
-            let flash = CityArt.box([0.13,0.11,0.16], at: muzzle, color: 0xFFD18A, glow: true)
-            addEffect(flash, for: 0.045)
-            let smoke = CityArt.sphere(radius: 0.075, color: 0xA8A4A1)
+            var muzzle = world(origin + unit * 0.64, y: 1.32)
+            var vehicleEffect = false
+            if activeVisualVehicle == .tank, let tank = vehicles[.tank] {
+                let actualYaw = atan2(unit.x, -unit.y)
+                tank.findEntity(named: "tank-turret")?.orientation = orientation(actualYaw - tankYaw)
+                if let anchor = tank.findEntity(named: "tank-muzzle") {
+                    muzzle = anchor.position(relativeTo: root)
+                    tankKick = 1
+                    vehicleEffect = true
+                }
+            } else if activeVisualVehicle == .helicopter,
+                      let anchor = vehicles[.helicopter]?.findEntity(named: "helicopter-muzzle") {
+                muzzle = anchor.position(relativeTo: root)
+                vehicleEffect = true
+            }
+            let flashSize: SIMD3<Float> = vehicleEffect ? [0.34,0.29,0.42] : [0.13,0.11,0.16]
+            let flash = CityArt.box(flashSize, at: muzzle, color: 0xFFD18A, glow: true)
+            addEffect(flash, for: vehicleEffect ? 0.08 : 0.045)
+            let smoke = CityArt.sphere(radius: vehicleEffect ? 0.18 : 0.075, color: 0xA8A4A1)
             smoke.position = muzzle + SIMD3(0,0.08,0)
             addEffect(smoke, for: 0.17)
             if hitEnemy {
@@ -359,6 +406,11 @@ final class CityScene {
         lastPlayerPosition = nil
         lastCarPosition = nil
         wheelRoll = 0
+        trackTravel = 0
+        rotorAngle = 0
+        rotorSpeed = 0
+        tankKick = 0
+        activeVisualVehicle = nil
         actor.resetPlacement()
         companions.values.forEach { $0.resetPlacement() }
         cameraFocus = nil

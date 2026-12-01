@@ -95,9 +95,9 @@ jobs:
           from pathlib import Path
           p = Path("MiniStreetCity.xcodeproj/project.pbxproj")
           text = p.read_text()
-          assert text.count("MARKETING_VERSION = 0.6.5;") == 2
-          assert text.count("CURRENT_PROJECT_VERSION = 21;") == 2
-          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 21;", "CURRENT_PROJECT_VERSION = 22;"))
+          assert text.count("MARKETING_VERSION = 0.6.6;") == 2
+          assert text.count("CURRENT_PROJECT_VERSION = 23;") == 2
+          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 23;", "CURRENT_PROJECT_VERSION = 24;"))
           PY
           git diff --exit-code -- MiniStreetCity/mustang-gt-convertible.usdz
 

@@ -110,6 +110,19 @@ final class BossMissionIntegrationTests: XCTestCase {
         XCTAssertNil(GameState().bossMission)
     }
 
+    func testTankUsesCameraAimInBossMission() {
+        var game = GameState(bossMissionEnabled: true)
+        game.drivenVehicle = .tank
+        game.player.position = game.vehicle(.tank).position
+        let yaw = game.vehicle(.tank).yaw + .pi / 2
+        let events = game.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: yaw, fire: true)
+        guard case let .shot(origin, end, _) = events.first else { return XCTFail("Expected vehicle shot") }
+        let offset = end - origin
+        if length(offset) > 0.01 {
+            XCTAssertGreaterThan(dot(offset / length(offset), forward(yaw)), 0.93)
+        }
+    }
+
     func testExistingFireInputDamagesBoss() {
         var game = GameState(bossMissionEnabled: true)
         game.player.position = SIMD2(0, -25)

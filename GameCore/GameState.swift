@@ -192,7 +192,7 @@ public struct GameState: Sendable {
             if let drivenVehicle {
                 drive(drivenVehicle, input: input, deltaTime: step)
                 if (drivenVehicle == .tank || (bossMission != nil && drivenVehicle == .helicopter)) && fire && fireCooldown == 0 {
-                    events.append(shoot(cameraYaw: drivenVehicle == .helicopter ? lookYaw : player.yaw))
+                    events.append(shoot(cameraYaw: bossMission != nil ? lookYaw : player.yaw))
                 }
             } else {
                 walk(input, cameraYaw: lookYaw, deltaTime: step)

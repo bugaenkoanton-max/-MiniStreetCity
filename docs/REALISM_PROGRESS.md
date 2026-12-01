@@ -8,12 +8,12 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — 0.6.4 tested LOD, new storefront/vegetation pass pending CI and visual review |
-| 4 | Pending; preserve existing Mustang |
+| 4 | In progress — original articulated tank/helicopter intermediate models, motion and camera aim; CI pending |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
 
-Next: validate stage 3 graphics build and captures; stage 2 photos/device visual check and stage 1 balance/device checks remain open. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
+Next: verify stage 4 articulated vehicle build; licensed replacement models, sound, weapon variety and device review remain. Stage 3 visual review, stage 2 photos and stage 1 device balance remain open. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -78,3 +78,9 @@ Next: validate stage 3 graphics build and captures; stage 2 photos/device visual
 - Run 46732132396 completed successfully: full gameplay tests including both new CityVisualPolicy tests, simulator/iPhone compilation, verified IPA (15531619980) and five simulator capture receipts (15533209801). Driving receipt: cityLOD=true, 12 near and 22 far buildings; 3 seated candidate rigs. This confirms runtime switching, not measured phone performance or visual quality.
 - Added variable palm height and spread using the existing licensed palm asset, with original curved two-sided ornamental leaf meshes inside the existing beds; batch foliage by three colors. Ground-level windows are wider on three facade styles, with lintel bands; matching distant openings preserve the facade silhouette. Navigation, collision map, destruction parent IDs, character models and Mustang unchanged.
 - Added capture receipt for landscaping presence and a mandatory CI assertion. No new external assets; original geometry recorded in ASSETS.md. New changes not yet compiled or visually inspected at checkpoint. Development version 0.6.5 (21), candidate preview 0.6.5 (22), CI requested. Estimate 90/70/70/0/0/0/0, equal-weight overall 33%. Codex credits used 0. Next: verify new build, assess city appearance on device; if acceptable proceed to stage 4 without waiting for photo likeness.
+
+## 2026-12-01 — Stage 4 first vehicle pass
+- Stage 3 run 46734460466 had passed gameplay tests and simulator compile; device compile was underway at check. No visual review claimed.
+- Replaced the simplest tank/helicopter procedural previews with more detailed original intermediate geometry: animated tread loops, independently turning turret, recoil anchor, cockpit glazing/frame, tail rotor and skid supports. These are not final licensed vehicle models or a detailed visible cockpit interior. Existing Mustang and other vehicle asset files untouched.
+- Added render-only track/rotor motion policy, gradual rotor spool, camera-directed tank aim in boss mode using existing shot/damage pipeline, and effects anchored at vehicle positions instead of foot-level. Two pure motion tests, one aim regression test and simulator entity presence assertion added; not yet verified in CI. Flight physics, sound, licensed models and varied weapons still pending. No real-device FPS claim.
+- Version 0.6.6 (23) source, candidate preview 0.6.6 (24), CI requested. Planning estimates 90/70/70/25/0/0/0, equal-weight overall 36%. Codex used 0. Next: verify stage 4 tests and model art; improve licensed vehicle assets and flight behavior.

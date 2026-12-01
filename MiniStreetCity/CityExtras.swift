@@ -14,28 +14,76 @@ import simd
         }}
         return e
     }
+    // Original intermediate vehicle geometry. Final licensed models remain stage 4 work.
     static func tank() -> Entity {
         let e = Entity()
-        for x: Float in [-1,1] {
-            e.addChild(CityArt.roundedBox([0.65,0.75,3.5],at:[x,0.48,0],color:0x282E29,radius:0.18))
-            for i in 0..<5 { let w = CityArt.sphere(radius:0.29,color:0x65705C); w.scale.x=0.30; w.position=[x*1.30,0.48,Float(i)*0.62-1.24];e.addChild(w) }
+        let olive: UInt32 = 0x687451, dark: UInt32 = 0x354139
+        for side: Float in [-1,1] {
+            let x = side * 1.05
+            e.addChild(CityArt.roundedBox([0.62,0.70,3.36],at:[x,0.40,0],color:0x2E342F,radius:0.16))
+            for i in 0..<5 {
+                let wheel = CityArt.sphere(radius:0.30,color:0x697163)
+                wheel.scale = [0.28,1,1]
+                wheel.position = [side*1.37,0.39,Float(i)*0.62-1.24]
+                e.addChild(wheel)
+                let hub = CityArt.sphere(radius:0.12,color:dark)
+                hub.scale.x = 0.35; hub.position = [side*1.46,0.39,wheel.position.z]; e.addChild(hub)
+            }
+            let track = Entity()
+            track.name = side < 0 ? "tank-track-left" : "tank-track-right"
+            track.position.x = x
+            for _ in 0..<24 {
+                track.addChild(CityArt.box([0.64,0.065,0.16],at:.zero,color:0x3D433B))
+            }
+            e.addChild(track)
+            e.addChild(CityArt.roundedBox([0.45,0.32,2.96],at:[side*1.16,0.89,0],color:olive,radius:0.035))
         }
-        e.addChild(CityArt.roundedBox([2.25,0.68,3.2],at:[0,0.92,0],color:0x65734D,radius:0.12))
-        e.addChild(CityArt.roundedBox([1.48,0.6,1.43],at:[0,1.52,0.13],color:0x53603F,radius:0.13))
-        e.addChild(CityArt.roundedBox([0.20,0.22,2.1],at:[0,1.6,-1.16],color:0x424C34,radius:0.08))
+        e.addChild(CityArt.roundedBox([2.20,0.60,3.22],at:[0,0.89,0],color:olive,radius:0.10))
+        e.addChild(CityArt.roundedBox([2.12,0.23,0.74],at:[0,1.22,-1.05],color:dark,radius:0.05))
+        for side: Float in [-1,1] {
+            e.addChild(CityArt.box([0.23,0.15,0.15],at:[side*0.84,1.04,-1.63],color:0xD7D5AC))
+        }
+        let turret = Entity(); turret.name = "tank-turret"; turret.position = [0,1.23,0.10]
+        turret.addChild(CityArt.roundedBox([1.65,0.55,1.48],at:[0,0.28,0],color:0x596749,radius:0.13))
+        turret.addChild(CityArt.roundedBox([0.64,0.09,0.57],at:[0.40,0.59,0.14],color:dark,radius:0.035))
+        let barrel = Entity(); barrel.name = "tank-barrel"
+        barrel.addChild(CityArt.roundedBox([0.19,0.20,2.05],at:[0,0.33,-1.42],color:dark,radius:0.07))
+        let muzzle = Entity(); muzzle.name = "tank-muzzle"; muzzle.position = [0,0.33,-2.47]
+        barrel.addChild(muzzle); turret.addChild(barrel); e.addChild(turret)
         return e
     }
+
     static func helicopter() -> Entity {
         let e = Entity()
-        e.addChild(CityArt.roundedBox([1.62,1.45,3.0],at:[0,1.12,0],color:0xB4BBC2,radius:0.32))
-        e.addChild(CityArt.roundedBox([1.49,0.94,1.0],at:[0,1.25,-1.15],color:0x395971,radius:0.29))
-        e.addChild(CityArt.roundedBox([0.36,0.40,2.7],at:[0,1.33,2.0],color:0xB4BBC2,radius:0.1))
-        e.addChild(CityArt.box([0.18,0.95,0.55],at:[0,1.72,3.12],color:0x657782))
-        for x: Float in [-0.79,0.79] { e.addChild(CityArt.roundedBox([0.12,0.13,2.9],at:[x,0.16,0],color:0x292D31,radius:0.05)) }
-        let rotor = Entity(); rotor.name="rotor"; rotor.position=[0,2.05,0]
+        let shell: UInt32 = 0xBFC8CB, navy: UInt32 = 0x45616F, glass: UInt32 = 0x437C95
+        e.addChild(CityArt.roundedBox([1.66,1.46,3.04],at:[0,1.13,0],color:shell,radius:0.34))
+        e.addChild(CityArt.roundedBox([1.49,0.97,1.02],at:[0,1.30,-1.12],color:glass,radius:0.27))
+        e.addChild(CityArt.box([0.055,0.77,0.075],at:[0,1.31,-1.63],color:navy))
+        e.addChild(CityArt.roundedBox([1.46,0.30,2.34],at:[0,0.57,-0.03],color:navy,radius:0.08))
+        e.addChild(CityArt.roundedBox([0.36,0.40,2.7],at:[0,1.33,2.0],color:shell,radius:0.10))
+        e.addChild(CityArt.box([0.18,0.95,0.55],at:[0,1.72,3.12],color:navy))
+        e.addChild(CityArt.roundedBox([1.18,0.12,0.46],at:[0,1.36,2.65],color:shell,radius:0.04))
+        for x: Float in [-0.79,0.79] {
+            e.addChild(CityArt.roundedBox([0.12,0.13,2.9],at:[x,0.12,0],color:0x292D31,radius:0.05))
+            for z: Float in [-0.82,0.82] {
+                e.addChild(CityArt.box([0.10,0.47,0.10],at:[x,0.34,z],color:navy))
+            }
+            e.addChild(CityArt.roundedBox([0.045,0.64,0.95],at:[x*1.04,1.32,0.27],color:glass,radius:0.018))
+            e.addChild(CityArt.box([0.08,0.075,0.28],at:[x*1.06,0.90,0.41],color:navy))
+        }
+        e.addChild(CityArt.roundedBox([0.84,0.34,1.21],at:[0,1.87,0.15],color:shell,radius:0.10))
+        e.addChild(CityArt.box([0.17,0.24,0.17],at:[0,2.12,0],color:navy))
+        let rotor = Entity(); rotor.name="rotor"; rotor.position=[0,2.25,0]
         rotor.addChild(CityArt.box([5.8,0.055,0.18],at:.zero,color:0x252B30))
         rotor.addChild(CityArt.box([0.18,0.055,5.8],at:.zero,color:0x252B30))
-        e.addChild(rotor); return e
+        e.addChild(rotor)
+        let tail = Entity(); tail.name="tail-rotor"; tail.position=[0.14,1.75,3.16]
+        tail.addChild(CityArt.box([0.045,0.92,0.09],at:.zero,color:0x252B30))
+        tail.addChild(CityArt.box([0.045,0.09,0.92],at:.zero,color:0x252B30))
+        e.addChild(tail)
+        let muzzle = Entity(); muzzle.name="helicopter-muzzle"; muzzle.position=[0,0.48,-1.45]
+        e.addChild(muzzle)
+        return e
     }
     static func rex() -> Entity {
         let e = Entity()

@@ -89,6 +89,10 @@ for stage in walking parked driving boarding alighting; do
         echo "City landscaping did not load" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"vehicleArt=true"* ]]; then
+        echo "Vehicle preview articulated entities missing" >&2
+        failed=1
+    fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         failed=1
