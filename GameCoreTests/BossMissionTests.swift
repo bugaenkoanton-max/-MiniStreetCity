@@ -169,6 +169,89 @@ final class BossMissionTests: XCTestCase {
 
 final class BossMissionIntegrationTests: XCTestCase {
 
+    func testAllBlastersWinThroughRealFireInputAndRewardOnlyOnce() {
+        for weapon in BossBlaster.allCases {
+            var game = GameState(bossMissionEnabled:true,bossHealth:weapon.damage*3)
+            // Fixed test starting positions, no synthetic boss damage or reward mutations.
+            game.money = weapon.price
+            game.player.position = GameState.weaponShopPosition
+            XCTAssertTrue(game.selectBlaster(weapon))
+            game.player.position = SIMD2(0,-25)
+            game.pickups = []
+            var hits = 0
+            var shots = 0
+            var elapsed: Float = 0
+            for _ in 0..<180 {
+                guard !game.isVictory, let boss = game.bossMission else { break }
+                let aim = heading(boss.position-game.player.position)
+                let events = game.update(deltaTime:1.0/60,movement:.zero,cameraYaw:aim,fire:true)
+                elapsed += 1.0/60
+                for event in events {
+                    if case let .shot(_,_,hit) = event {
+                        shots += 1
+                        if hit { hits += 1 }
+                    }
+                }
+            }
+            XCTAssertTrue(game.isVictory,"Weapon: \(weapon)")
+            XCTAssertEqual(hits,3,"Weapon: \(weapon)")
+            XCTAssertGreaterThanOrEqual(shots,hits)
+            XCTAssertGreaterThanOrEqual(elapsed,weapon.cooldown*2-0.02)
+            guard let boss = game.bossMission else { return XCTFail("No boss") }
+            XCTAssertEqual(game.money,boss.reward)
+            XCTAssertEqual(boss.health,0)
+            let paid = game.money
+            for _ in 0..<30 {
+                XCTAssertTrue(game.update(deltaTime:0.1,movement:.zero,cameraYaw:0,fire:true).isEmpty)
+            }
+            XCTAssertEqual(game.money,paid)
+        }
+    }
+
+    func testTankAndHelicopterWinThroughEnterAndFire() {
+        for id in [VehicleID.tank,.helicopter] {
+            let spawn = Traffic.initialFleet[id]!.position
+            // Both fixtures place the boss down the same unobstructed road.
+            let bossPosition = spawn + SIMD2<Float>(0,id == .tank ? -18 : 18)
+            var game = GameState(bossMissionEnabled:true,bossHealth:16,bossStart:bossPosition)
+            game.pickups = []
+            game.player.position = spawn+SIMD2<Float>(2.8,0)
+            XCTAssertEqual(game.nearbyVehicle,id)
+            _ = game.update(deltaTime:1.0/60,movement:.zero,cameraYaw:0,interact:true)
+            XCTAssertEqual(game.drivenVehicle,id)
+            var hits = 0
+            for _ in 0..<120 {
+                guard !game.isVictory, let boss = game.bossMission else { break }
+                let aim = heading(boss.position-game.player.position)
+                let events = game.update(deltaTime:1.0/60,movement:.zero,cameraYaw:aim,fire:true)
+                for event in events {
+                    if case .shot(_,_,true) = event { hits += 1 }
+                }
+            }
+            XCTAssertTrue(game.isVictory,"Vehicle: \(id)")
+            XCTAssertEqual(hits,2,"Vehicle: \(id)")
+            XCTAssertEqual(game.money,game.bossMission?.reward)
+        }
+    }
+
+    func testConfigurableTimeoutAndNewGameRestoreDefaults() {
+        var game = GameState(bossMissionEnabled:true,bossHealth:250,bossDuration:0.2)
+        for _ in 0..<5 { _ = game.update(deltaTime:0.1,movement:.zero,cameraYaw:0) }
+        XCTAssertTrue(game.isGameOver)
+        XCTAssertEqual(game.bossMission?.outcome,.lostTime)
+        XCTAssertFalse(game.isVictory)
+        XCTAssertEqual(game.money,0)
+        var untimed = GameState(bossMissionEnabled:true,bossDuration:0.2,bossLoseAtTimeout:false)
+        for _ in 0..<5 { _ = untimed.update(deltaTime:0.1,movement:.zero,cameraYaw:0) }
+        XCTAssertFalse(untimed.isGameOver)
+        XCTAssertEqual(untimed.bossMission?.remainingTime,0)
+        let fresh = GameState(bossMissionEnabled:true)
+        XCTAssertEqual(fresh.bossMission?.health,100)
+        XCTAssertEqual(fresh.bossMission?.remainingTime,600)
+        XCTAssertEqual(fresh.ownedBlasters,[.pulse])
+        XCTAssertEqual(fresh.money,0)
+    }
+
     func testDestroyedBuildingIsRemovedFromCollisionLayout() {
         var game = GameState(bossMissionEnabled: true)
         let original = game.layout.buildings

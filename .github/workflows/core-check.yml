@@ -19,4 +19,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
-      - run: swift test --filter BossMissionTests
+      - run: swift test --filter 'BossMissionTests|BossMissionIntegrationTests'

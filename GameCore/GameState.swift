@@ -194,10 +194,16 @@ public struct GameState: Sendable {
         return exitPosition(from: vehicle(id), driverOnLeft: id == .cityCar) != nil
     }
 
-    public init(bossMissionEnabled: Bool = false) {
+    public init(bossMissionEnabled: Bool = false, bossHealth: Int = 100,
+                bossDuration: Float = 600, bossLoseAtTimeout: Bool = true,
+                bossStart: SIMD2<Float> = SIMD2(0,-42)) {
         layout = .downtown
         crowd = PedestrianCrowd(layout: .downtown, fleet: Traffic.initialFleet, enabled: bossMissionEnabled)
-        bossMission = bossMissionEnabled ? BossMission(buildings: layout.buildings.map { .init(position: $0.position) }) : nil
+        let start = bossStart.x.isFinite && bossStart.y.isFinite ? bossStart : SIMD2<Float>(0,-42)
+        bossMission = bossMissionEnabled ? BossMission(
+            buildings: layout.buildings.map { .init(position: $0.position) },
+            position: start, duration: bossDuration, health: bossHealth,
+            loseAtTimeout: bossLoseAtTimeout) : nil
         let enemyPositions: [SIMD2<Float>] = [
             SIMD2(0, -7), SIMD2(-28, -1), SIMD2(26, 1),
             SIMD2(-2, 40), SIMD2(41, 19), SIMD2(-37, -42),
@@ -540,6 +546,7 @@ public struct GameState: Sendable {
            intersection < distance, mission.outcome == .playing {
             distance = intersection
             hit = mission.damageBoss(armedVehicle ? 8 : selectedBlaster.damage)
+            // This branch is reachable only from .playing. Pay exactly once.
             if mission.outcome == .won { money += mission.reward }
             bossMission = mission
         }
