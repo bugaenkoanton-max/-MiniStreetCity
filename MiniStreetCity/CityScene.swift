@@ -14,9 +14,9 @@ final class CityScene {
     private var primaryVehicleAsset = "procedural"
     private var usesHDRLighting = false
     private var seatAnchors: [VehicleSeat: Entity] = [:]
-    private var carWheels: [(entity: Entity, front: Bool)] = []
-    private var leftDoor: Entity?
-    private var rightDoor: Entity?
+    private var carWheels: [(pivot: VehiclePivot, front: Bool)] = []
+    private var leftDoor: VehiclePivot?
+    private var rightDoor: VehiclePivot?
     private var wheelRadius: Float = 0.331
     private var wheelRoll: Float = 0
     private var lastCarPosition: SIMD2<Float>?
@@ -34,6 +34,20 @@ final class CityScene {
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
+
+    private struct VehiclePivot {
+        let entity: Entity
+        let restOrientation: simd_quatf
+
+        @MainActor init(_ entity: Entity, relativeTo car: Entity) {
+            self.entity = entity
+            restOrientation = entity.orientation(relativeTo: car)
+        }
+
+        @MainActor func rotate(_ rotation: simd_quatf, relativeTo car: Entity) {
+            entity.setOrientation(rotation * restOrientation, relativeTo: car)
+        }
+    }
 
     private struct ShotEffect {
         let entity: Entity
@@ -126,6 +140,7 @@ final class CityScene {
         let primaryCar = game.vehicle(.cityCar)
         updateCarWheels(primaryCar)
         let canAnimateDoors = leftDoor != nil && rightDoor != nil && abs(primaryCar.speed) < 1.6
+        let vehicleFacing = car.orientation(relativeTo: root)
 
         let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
         lastPlayerPosition = game.player.position
@@ -136,7 +151,8 @@ final class CityScene {
             at: world(game.player.position), orientation: orientation(game.player.yaw),
             walkingSpeed: playerSpeed, hiddenInOtherVehicle: game.isDriving,
             seat: occupiedSeats[.driver] == .danya ? seatAnchors[.driver] : nil,
-            relativeTo: root, allowsBoardingAnimation: canAnimateDoors, delta: delta, phase: walkPhase
+            relativeTo: root, vehicleFacing: vehicleFacing,
+            allowsBoardingAnimation: canAnimateDoors, delta: delta, phase: walkPhase
         )
         actor.aim(recoil: recoil)
         patrol.update(
@@ -149,13 +165,16 @@ final class CityScene {
             figure.updateHuman(
                 at: world(companion.position), orientation: orientation(companion.yaw),
                 walkingSpeed: companion.movementSpeed, hiddenInOtherVehicle: game.isDriving,
-                seat: anchor, relativeTo: root, allowsBoardingAnimation: canAnimateDoors, delta: delta,
+                seat: anchor, relativeTo: root, vehicleFacing: vehicleFacing,
+                allowsBoardingAnimation: canAnimateDoors, delta: delta,
                 phase: time * 11 + (companion.id == .tolik ? 0 : 1.7)
             )
         }
 
-        leftDoor?.orientation = simd_quatf(angle: -actor.doorOpenness * 0.98, axis: [0, 1, 0])
-        rightDoor?.orientation = simd_quatf(angle: (companions[.tolik]?.doorOpenness ?? 0) * 0.98, axis: [0, 1, 0])
+        let leftSwing = simd_quatf(angle: -actor.doorOpenness * 0.98, axis: [0, 1, 0])
+        let rightSwing = simd_quatf(angle: (companions[.tolik]?.doorOpenness ?? 0) * 0.98, axis: [0, 1, 0])
+        leftDoor?.rotate(leftSwing, relativeTo: car)
+        rightDoor?.rotate(rightSwing, relativeTo: car)
 
         let surviving = Set(game.enemies.map(\.id))
         for id in robots.keys.filter({ !surviving.contains($0) }) {
@@ -376,10 +395,10 @@ final class CityScene {
         primaryVehicleAsset = name
         if name == "mustang-gt-convertible" {
             seatAnchors = anchors
-            leftDoor = model.findEntity(named: "door_left")
-            rightDoor = model.findEntity(named: "door_right")
+            leftDoor = model.findEntity(named: "door_left").map { VehiclePivot($0, relativeTo: car) }
+            rightDoor = model.findEntity(named: "door_right").map { VehiclePivot($0, relativeTo: car) }
         }
-        carWheels = wheels
+        carWheels = wheels.map { (VehiclePivot($0.entity, relativeTo: car), $0.front) }
         let tireBounds = wheels[0].entity.visualBounds(relativeTo: model)
         wheelRadius = max(0.15, tireBounds.extents.y * 0.5)
         return true
@@ -395,7 +414,7 @@ final class CityScene {
         let rolling = simd_quatf(angle: wheelRoll, axis: [1, 0, 0])
         for wheel in carWheels {
             let steering = simd_quatf(angle: wheel.front ? -state.steeringAngle : 0, axis: [0, 1, 0])
-            wheel.entity.orientation = steering * rolling
+            wheel.pivot.rotate(steering * rolling, relativeTo: car)
         }
     }
 
@@ -419,7 +438,10 @@ private final class Figure {
 
     let root = Entity()
     var isRigged: Bool { human != nil }
-    var isRenderedSeated: Bool { root.isEnabled && isSeated && placementBlend == 0 && boarding == nil }
+    var isRenderedSeated: Bool {
+        root.isEnabled && isSeated && placementBlend == 0 && boarding == nil
+            && root.orientation.act([0, 1, 0]).y > 0.995
+    }
     private(set) var doorOpenness: Float = 0
     var boardingProgress: Float { (boarding?.elapsed ?? 0) / Boarding.duration }
     var markerHeight: Float {
@@ -496,7 +518,7 @@ private final class Figure {
 
     func updateHuman(
         at position: SIMD3<Float>, orientation: simd_quatf, walkingSpeed: Float,
-        hiddenInOtherVehicle: Bool, seat: Entity?, relativeTo scene: Entity,
+        hiddenInOtherVehicle: Bool, seat: Entity?, relativeTo scene: Entity, vehicleFacing: simd_quatf,
         allowsBoardingAnimation: Bool, delta: Float, phase: Float
     ) {
         let seated = human != nil && seat != nil
@@ -509,8 +531,10 @@ private final class Figure {
         var target = position
         var rotation = orientation
         if seated, let seat {
-            rotation = seat.orientation(relativeTo: scene)
-            target = seat.position(relativeTo: scene) - rotation.act([0, seatHipHeight, 0])
+            // USD anchors locate the cushions. The imported mesh hierarchy can
+            // carry its original basis, so character rotation follows the car.
+            rotation = vehicleFacing
+            target = seat.position(relativeTo: scene) - vehicleFacing.act([0, seatHipHeight, 0])
         }
         if seated != isSeated {
             fromPosition = root.position
@@ -519,7 +543,7 @@ private final class Figure {
             boarding = nil
             if allowsBoardingAnimation, let human, standingSideOffset != nil,
                let anchor = seat ?? seatedAnchor {
-                let levelStanding = outsidePosition(of: anchor, in: scene, ground: position.y)
+                let levelStanding = outsidePosition(of: anchor, in: scene, facing: vehicleFacing, ground: position.y)
                 let targetStanding = seated ? root.position : position
                 let correction = targetStanding - levelStanding
                 if simd_length(correction) <= 1.45 {
@@ -538,11 +562,12 @@ private final class Figure {
             if progress < 1 {
                 let seatedFraction = motion.entering ? progress : 1 - progress
                 let standingWeight = 1 - smoothStep(seatedFraction)
-                let rotation = motion.seat.orientation(relativeTo: scene)
-                let seatedRoot = motion.seat.position(relativeTo: scene) - rotation.act([0, seatHipHeight, 0])
-                let correction = motion.entering ? motion.standingCorrection : position - outsidePosition(of: motion.seat, in: scene, ground: position.y)
+                let seatedRoot = motion.seat.position(relativeTo: scene) - vehicleFacing.act([0, seatHipHeight, 0])
+                let correction = motion.entering ? motion.standingCorrection : position - outsidePosition(
+                    of: motion.seat, in: scene, facing: vehicleFacing, ground: position.y
+                )
                 root.position = seatedRoot + (correction + [0, position.y - seatedRoot.y, 0]) * standingWeight
-                root.orientation = rotation
+                root.orientation = vehicleFacing
                 doorOpenness = smoothStep(progress / 0.14) * smoothStep((1 - progress) / 0.24)
                 human.advanceBoarding(to: motion.elapsed)
                 boarding = motion
@@ -572,8 +597,8 @@ private final class Figure {
         }
     }
 
-    private func outsidePosition(of seat: Entity, in scene: Entity, ground: Float) -> SIMD3<Float> {
-        let offset = seat.orientation(relativeTo: scene).act([standingSideOffset ?? 0, 0, 0])
+    private func outsidePosition(of seat: Entity, in scene: Entity, facing: simd_quatf, ground: Float) -> SIMD3<Float> {
+        let offset = facing.act([standingSideOffset ?? 0, 0, 0])
         let standing = seat.position(relativeTo: scene) + offset
         return [standing.x, ground, standing.z]
     }
