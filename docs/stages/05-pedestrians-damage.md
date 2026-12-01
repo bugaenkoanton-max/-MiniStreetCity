@@ -1,0 +1,2 @@
+# 5 — Living city and collision consequences [pending]
+Add more varied pedestrians with sensible density, avoidance, reactions to vehicles and boss danger. No passing through people or solid obstacles; natural non-graphic impact/fall reactions and nearby NPC responses. Cars show progressive dents, scratches, damaged lights/windows/bumpers, smoke, power/handling degradation at severe damage. Limit physics and visual effect budgets. Preserve working controls and performance.
