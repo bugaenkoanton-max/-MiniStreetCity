@@ -310,7 +310,10 @@ final class GameViewController: UIViewController {
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
                        canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
         let selectedVehicle = game.drivenVehicle ?? game.nearbyVehicle
-        hud.setVehicleName(selectedVehicle.map { $0 == .cityCar ? city.primaryVehicleName : $0.displayName })
+        hud.setVehicleName(selectedVehicle.map { id in
+            let name = id == .cityCar ? city.primaryVehicleName : id.displayName
+            return game.isDriving ? "\(name) · \(game.vehicle(id).condition)%" : name
+        })
         let blasterMenu = game.isNearWeaponShop && game.bossMission != nil
         hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop,
                     canBuy: blasterMenu || (game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton),

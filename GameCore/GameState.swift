@@ -13,6 +13,7 @@ public struct CarState: Sendable {
     public internal(set) var speed: Float = 0
     public internal(set) var altitude: Float = 0
     public internal(set) var verticalSpeed: Float = 0
+    public internal(set) var condition: Int = 100
     /// Front-wheel angle in radians, positive to the driver's right.
     public internal(set) var steeringAngle: Float = 0
 }
@@ -282,6 +283,12 @@ public struct GameState: Sendable {
                     let directStrike = mission.playerAttackSerial != previousStrike
                     let damage = min(player.health, directStrike ? (isDriving ? 10 : 20) : (isDriving ? 5 : 10))
                     player.health -= damage
+                    if let id = drivenVehicle {
+                        var damagedVehicle = vehicle(id)
+                        damagedVehicle.condition = VehicleDamage.afterImpact(condition: damagedVehicle.condition,
+                            damage: directStrike ? 15 : 6)
+                        updateVehicle(id, to: damagedVehicle)
+                    }
                     damageCooldown = 1.5
                     events.append(.damaged(amount: damage))
                 }
@@ -357,9 +364,10 @@ public struct GameState: Sendable {
         }
         let previousSpeed = current.speed
         let reverseSpeed: Float = id == .ferrari ? 7 : 6
-        let targetSpeed = input.y >= 0 ? input.y * id.maximumSpeed : input.y * reverseSpeed
+        let power = bossMission != nil ? VehicleDamage.powerFactor(condition: current.condition) : 1
+        let targetSpeed = (input.y >= 0 ? input.y * id.maximumSpeed : input.y * reverseSpeed) * power
         let slowing = abs(targetSpeed) < abs(current.speed) || current.speed * targetSpeed < 0
-        let acceleration: Float = slowing ? 16 : (id == .ferrari ? 15 : 11)
+        let acceleration: Float = slowing ? 16 : (id == .ferrari ? 15 : 11) * power
         current.speed = approach(current.speed, target: targetSpeed, step: acceleration * deltaTime)
 
         let yawChange: Float
@@ -370,7 +378,8 @@ public struct GameState: Sendable {
             slipAngle = 0
         } else {
             let relativeSpeed = travelSpeed / 12
-            let steeringLimit = 0.53 / (1 + relativeSpeed * relativeSpeed)
+            let steeringHealth = bossMission != nil ? VehicleDamage.steeringFactor(condition: current.condition) : 1
+            let steeringLimit = 0.53 * steeringHealth / (1 + relativeSpeed * relativeSpeed)
             current.steeringAngle = approach(current.steeringAngle, target: input.x * steeringLimit, step: 3.2 * deltaTime)
             let wheelbase: Float = id == .monsterJeep ? 3.15 : 2.72
             let curvature = tan(current.steeringAngle)
@@ -387,6 +396,12 @@ public struct GameState: Sendable {
             current.position = nextPosition
             current.yaw = nextYaw
         } else {
+            if bossMission != nil {
+                let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
+                current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
+            }
+            // At the next substep the car starts from rest, so holding the
+            // joystick against a wall cannot repeatedly apply a full-speed impact.
             current.speed = 0
         }
         updateVehicle(id, to: current)

@@ -9,7 +9,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
 | 4 | In progress — 0.6.7 IPA built, blaster and articulated street car previews pending verification |
-| 5 | Pending |
+| 5 | In progress — vehicle condition, impact consequences, power/steering degradation, smoke and HUD implemented; tests/CI pending |
 | 6 | Pending |
 | 7 | Pending |
 
@@ -106,3 +106,8 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - Run 46740979316 (0.6.7) passed gameplay tests, simulator/device compilation, IPA validation and upload; capture still underway at check. 0.6.8 run 46741329089 had no jobs yet. No 0.6.8 result claimed.
 - Added named steering and roll pivots to existing Gelandewagen, Lada, Zhiguli and monster jeep procedural models. Wheels now use signed actual displacement, not nominal speed; front steering follows driver input or estimated traffic turn. Detailed metallic rims, hubs and spokes, side handles and door seams; jeep uses proper cylindrical wheel geometry and extra side details. All are intermediate original models, no external source acquired. Mustang and its existing animation unchanged. No collision changes.
 - Added wheel-motion regression test and capture assertion of sixteen wheel assemblies. New source 0.6.9 (29), preview 0.6.9 (30), CI requested. New code not yet compiled or visually checked. Planning estimates 90/70/70/60/0/0/0, overall 41%. Codex 0. Next: verify new builds and address licensed asset acquisition; if blocked proceed to stage 5 while keeping visual replacements outstanding.
+
+## 2026-12-01 — Stage 5 vehicle damage foundation
+- Latest observed 0.6.7 run 46740979316 passed gameplay tests, simulator/device compilation, verified IPA packaging/upload; capture underway. 0.6.8 and 0.6.9 jobs not yet started at check. No claims of their verification.
+- Added persistent per-vehicle condition in boss mode, speed-based collision damage with gentle-contact threshold and reduced tank damage; existing collision stops remain intact. Boss impacts also affect occupied vehicle condition. Severe damage limits acceleration/speed and steering of ground vehicles; a minimum crawl remains. Added condition percentage to existing vehicle HUD and bounded smoke/impact previews (up to 20 smoke entities, no changes to Mustang source asset). Helicopter condition and smoke are tracked; its flight performance is not yet degraded. No permanent dents, scratches, glass/bumpers or pedestrian behavior implemented in this pass.
+- Added three Swift tests for damage, progressive performance and repeated wall contact; not executed yet. New source 0.7.0 (31), candidate preview 0.7.0 (32), CI requested. Provisional balance/visual choices require device review. Estimates 90/70/70/60/25/0/0, overall 45%. Codex 0. Next: verify CI, then add stateful pedestrian avoidance and safe collision reactions. Stage 4 licensed vehicle models and visual/audio tests remain outstanding.

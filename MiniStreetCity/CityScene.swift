@@ -49,6 +49,15 @@ final class CityScene {
     private var robots: [Int: Figure] = [:]
     private var money: [Int: Entity] = [:]
     private var effects: [ShotEffect] = []
+    private struct DamageSmoke {
+        let entity: ModelEntity
+        var age: Float
+        let origin: SIMD3<Float>
+        let drift: Float
+    }
+    private var damageSmoke: [DamageSmoke] = []
+    private var nextVehicleSmoke: [VehicleID: Float] = [:]
+    private var vehicleCondition: [VehicleID: Int] = [:]
     private var time: Float = 0
     private let rex = CityExtras.rex()
     private var walkers: [Figure] = []
@@ -196,6 +205,7 @@ final class CityScene {
             let vehicle = game.vehicle(id)
             entity.position = world(vehicle.position, y: vehicle.altitude)
             entity.orientation = orientation(vehicle.yaw)
+            updateVehicleDamage(id: id, vehicle: vehicle, entity: entity, focus: game.player.position, delta: delta)
             if let radius = streetWheelRadii[id], let wheels = streetWheels[id] {
                 let prior = streetPreviousPose[id]
                 let motion = VehicleVisualMotion.wheelMotion(previous: prior, current: vehicle,
@@ -299,6 +309,17 @@ final class CityScene {
             entity.orientation = orientation(time * 1.9 + Float(pickup.id))
         }
 
+        for index in damageSmoke.indices {
+            damageSmoke[index].age += delta
+            let age = damageSmoke[index].age
+            damageSmoke[index].entity.position = damageSmoke[index].origin + [age * damageSmoke[index].drift, age * 0.85, age * 0.16]
+            damageSmoke[index].entity.scale = SIMD3<Float>(repeating: 0.65 + age * 1.1)
+        }
+        damageSmoke.removeAll { particle in
+            guard particle.age >= 1.35 else { return false }
+            particle.entity.removeFromParent()
+            return true
+        }
         for index in effects.indices {
             effects[index].remaining -= delta
         }
@@ -379,6 +400,32 @@ final class CityScene {
         root.addChild(light)
     }
 
+    // Bounded, deliberately lightweight visual placeholders; no permanent mesh edits.
+    private func updateVehicleDamage(id: VehicleID, vehicle: CarState, entity: Entity,
+                                     focus: SIMD2<Float>, delta: Float) {
+        let previous = vehicleCondition[id] ?? 100
+        vehicleCondition[id] = vehicle.condition
+        guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
+        if vehicle.condition < previous, effects.count < 28 {
+            let front = entity.orientation.act(SIMD3<Float>(0,0,-1.65))
+            let puff = CityArt.sphere(radius: 0.16, color: 0x9C9589)
+            puff.position = entity.position + front + [0,0.62,0]
+            addEffect(puff, for: 0.16)
+        }
+        guard let interval = VehicleDamage.smokeInterval(condition: vehicle.condition),
+              damageSmoke.count < 20, delta > 0 else { return }
+        let remaining = (nextVehicleSmoke[id] ?? 0) - delta
+        nextVehicleSmoke[id] = remaining
+        guard remaining <= 0 else { return }
+        nextVehicleSmoke[id] = interval
+        let smoke = CityArt.sphere(radius: 0.16, color: vehicle.condition <= 20 ? 0x686D70 : 0x9DA4A5)
+        let local = SIMD3<Float>(0, id == .helicopter ? 1.65 : 1.05, id == .helicopter ? 0.25 : -0.9)
+        let origin = entity.position + entity.orientation.act(local)
+        smoke.position = origin
+        root.addChild(smoke)
+        damageSmoke.append(DamageSmoke(entity: smoke, age: 0, origin: origin, drift: sin(time * 3) * 0.25))
+    }
+
     func show(_ events: [GameEvent]) {
         for event in events {
             guard case let .shot(origin, end, hitEnemy) = event else { continue }
@@ -442,6 +489,10 @@ final class CityScene {
         robots.removeAll()
         money.removeAll()
         effects.removeAll()
+        damageSmoke.forEach { $0.entity.removeFromParent() }
+        damageSmoke.removeAll()
+        nextVehicleSmoke.removeAll()
+        vehicleCondition.removeAll()
         lastPlayerPosition = nil
         lastCarPosition = nil
         wheelRoll = 0
