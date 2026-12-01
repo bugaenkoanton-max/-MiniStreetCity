@@ -28,6 +28,8 @@ final class CityScene {
     private var buildingEntities: [Int: Entity] = [:]
     private var previousBuildingHealth: [Int] = []
     private var bossAttackPulse: Float = 0
+    private var lastBossPlayerStrike = 0
+    private let bossWarning = CityArt.groundMarker(radius: 3, color: 0xF28B38)
     private var robots: [Int: Figure] = [:]
     private var money: [Int: Entity] = [:]
     private var effects: [ShotEffect] = []
@@ -80,6 +82,8 @@ final class CityScene {
             buildingEntities[index] = root.findEntity(named: "mission-building-\(index)")
         }
         root.addChild(boss)
+        root.addChild(bossWarning)
+        bossWarning.isEnabled = false
         boss.isEnabled = false
         root.addChild(actor.root)
         buildCar()
@@ -304,6 +308,8 @@ final class CityScene {
     func reset() {
         previousBuildingHealth.removeAll()
         bossAttackPulse = 0
+        lastBossPlayerStrike = 0
+        bossWarning.isEnabled = false
         buildingEntities.values.forEach { $0.isEnabled = true }
         patrol.reset()
         robots.values.forEach { $0.root.removeFromParent() }
@@ -328,6 +334,19 @@ final class CityScene {
         boss.position = world(mission.position)
         boss.orientation = orientation(mission.yaw)
         bossAttackPulse = max(0, bossAttackPulse - delta * 3)
+        bossWarning.isEnabled = mission.outcome == .playing && mission.warningPosition != nil
+        if let warning = mission.warningPosition {
+            bossWarning.position = world(warning, y: 0.09)
+        }
+        if mission.playerAttackSerial != lastBossPlayerStrike {
+            lastBossPlayerStrike = mission.playerAttackSerial
+            bossAttackPulse = 1
+            if let target = mission.playerAttackPosition {
+                let impact = CityArt.groundMarker(radius: 3, color: 0xDDB17A)
+                impact.position = world(target, y: 0.12)
+                addEffect(impact, for: 0.35)
+            }
+        }
         for (index, building) in mission.buildings.enumerated() {
             buildingEntities[index]?.isEnabled = building.health > 0
             if index < previousBuildingHealth.count, previousBuildingHealth[index] > building.health {
@@ -349,7 +368,10 @@ final class CityScene {
             }
         }
         previousBuildingHealth = mission.buildings.map(\.health)
-        let stride: Float = bossAttackPulse > 0 ? 0 : sin(time * 4) * 0.16
+        let stride: Float = mission.isMoving && bossAttackPulse == 0 ? sin(time * 4) * 0.16 : 0
+        let lean: Float = mission.warningPosition != nil ? -0.10 :
+            (mission.lastAttack == .shove ? -bossAttackPulse * 0.16 : 0)
+        boss.orientation = orientation(mission.yaw) * simd_quatf(angle: lean, axis: [1,0,0])
         boss.findEntity(named: "boss-left-leg")?.orientation = simd_quatf(angle: stride, axis: [1,0,0])
         boss.findEntity(named: "boss-right-leg")?.orientation = simd_quatf(angle: -stride, axis: [1,0,0])
         boss.findEntity(named: "boss-tail")?.orientation = simd_quatf(

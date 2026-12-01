@@ -30,6 +30,16 @@ public struct BossMission: Sendable {
     public private(set) var targetIndex: Int?
     public private(set) var lastAttack: Attack?
     public private(set) var attackSerial = 0
+    // Short pursuit windows keep the city objective progressing even when players bait the boss.
+    public private(set) var isPursuing = false
+    public private(set) var isMoving = false
+    public private(set) var warningPosition: SIMD2<Float>?
+    public private(set) var playerAttackPosition: SIMD2<Float>?
+    public private(set) var playerAttackSerial = 0
+    public private(set) var playerAttackHit = false
+    private var pursuitRemaining: Float = 0
+    private var pursuitCooldown: Float = 0
+    private var windupRemaining: Float = 0
     public let loseAtTimeout: Bool
     private var attackClock: Float = 0
     private var attackIndex = 0
@@ -63,7 +73,7 @@ public struct BossMission: Sendable {
         evaluate()
         return impact
     }
-    public mutating func advance(deltaTime: Float) -> [Impact] {
+    public mutating func advance(deltaTime: Float, playerPosition: SIMD2<Float>? = nil) -> [Impact] {
         guard outcome == .playing, deltaTime.isFinite, deltaTime > 0 else { return [] }
         // Fixed bounded substeps make target and attack order stable across frame rates.
         var time = min(deltaTime, 600)
@@ -74,6 +84,8 @@ public struct BossMission: Sendable {
             remainingTime = max(0, remainingTime - step)
             evaluate()
             guard outcome == .playing else { break }
+            isMoving = false
+            if advancePursuit(step: step, playerPosition: playerPosition) { continue }
             if targetIndex == nil {
                 targetIndex = buildings.indices.filter { buildings[$0].health > 0 }.min {
                     squared(buildings[$0].position - position) < squared(buildings[$1].position - position)
@@ -85,6 +97,7 @@ public struct BossMission: Sendable {
             if distance > 0.001 { yaw = atan2(offset.x, -offset.y) }
             let reach: Float = 13
             if distance > reach {
+                isMoving = true
                 position += offset / distance * min(5 * step, distance - reach)
                 attackClock = 0
             } else {
@@ -100,6 +113,57 @@ public struct BossMission: Sendable {
         }
         return impacts
     }
+    private mutating func finishPursuit() {
+        isPursuing = false
+        warningPosition = nil
+        pursuitRemaining = 0
+        windupRemaining = 0
+        pursuitCooldown = 12
+        targetIndex = nil
+        attackClock = 0
+    }
+
+    private mutating func advancePursuit(step: Float, playerPosition: SIMD2<Float>?) -> Bool {
+        pursuitCooldown = max(0, pursuitCooldown - step)
+        guard let player = playerPosition, player.x.isFinite, player.y.isFinite else {
+            if isPursuing { finishPursuit() }
+            return false
+        }
+        let offset = player - position
+        let distance = sqrt(squared(offset))
+        if !isPursuing {
+            guard pursuitCooldown == 0, distance <= 24 else { return false }
+            isPursuing = true
+            pursuitRemaining = 5
+            attackClock = 0
+        }
+        pursuitRemaining -= step
+        if let warning = warningPosition {
+            windupRemaining -= step
+            if windupRemaining <= 0 {
+                playerAttackPosition = warning
+                playerAttackHit = squared(player - warning) <= 9
+                playerAttackSerial += 1
+                finishPursuit()
+            }
+            return true
+        }
+        guard pursuitRemaining > 0, distance <= 34 else {
+            finishPursuit()
+            return false
+        }
+        if distance > 0.001 { yaw = atan2(offset.x, -offset.y) }
+        if distance > 6 {
+            isMoving = true
+            position += offset / distance * min(6 * step, distance - 6)
+        } else {
+            // Lock the warning area, giving players time to move out of danger.
+            warningPosition = player
+            windupRemaining = 0.9
+        }
+        return true
+    }
+
     private mutating func evaluate() {
         if standingCount == 0 { outcome = .lostCity }
         else if health == 0 { outcome = .won }

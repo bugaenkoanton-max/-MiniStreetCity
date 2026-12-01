@@ -205,7 +205,9 @@ public struct GameState: Sendable {
 
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
             if bossMission != nil {
-                let impacts = bossMission?.advance(deltaTime: step) ?? []
+                let previousStrike = bossMission?.playerAttackSerial ?? 0
+                let pursuitPosition: SIMD2<Float>? = (activeCar?.altitude ?? 0) < 12 ? player.position : nil
+                let impacts = bossMission?.advance(deltaTime: step, playerPosition: pursuitPosition) ?? []
                 if impacts.contains(where: { $0.destroyed }), let mission = bossMission {
                     let original = CityLayout.downtown
                     layout = CityLayout(halfExtent: original.halfExtent, roadCenters: original.roadCenters,
@@ -214,10 +216,12 @@ public struct GameState: Sendable {
                                             mission.buildings[index].health > 0 ? lot : nil
                                         })
                 }
-                if !impacts.isEmpty, let mission = bossMission, damageCooldown == 0,
-                   length(player.position - mission.position) < 8,
-                   (activeCar?.altitude ?? 0) < 12, mission.outcome == .playing {
-                    let damage = min(player.health, isDriving ? 5 : 10)
+                if let mission = bossMission, damageCooldown == 0,
+                   (activeCar?.altitude ?? 0) < 12, mission.outcome == .playing,
+                   (mission.playerAttackSerial != previousStrike && mission.playerAttackHit ||
+                    !impacts.isEmpty && length(player.position - mission.position) < 8) {
+                    let directStrike = mission.playerAttackSerial != previousStrike
+                    let damage = min(player.health, directStrike ? (isDriving ? 10 : 20) : (isDriving ? 5 : 10))
                     player.health -= damage
                     damageCooldown = 1.5
                     events.append(.damaged(amount: damage))

@@ -36,6 +36,41 @@ final class BossMissionTests: XCTestCase {
         XCTAssertEqual(Array(impacts.prefix(3).map(\.attack)), [.tail, .fire, .shove])
         XCTAssertGreaterThan(m.remainingTime, 590)
     }
+    func testPursuitWarnsAndStrikesThenReturnsToBuildings() {
+        var m = BossMission(buildings: [.init(position: SIMD2(20, 0))], position: .zero)
+        let player = SIMD2<Float>(0, 5)
+        _ = m.advance(deltaTime: 0.1, playerPosition: player)
+        XCTAssertTrue(m.isPursuing)
+        XCTAssertEqual(m.warningPosition, player)
+        _ = m.advance(deltaTime: 1.1, playerPosition: player)
+        XCTAssertEqual(m.playerAttackSerial, 1)
+        XCTAssertTrue(m.playerAttackHit)
+        XCTAssertFalse(m.isPursuing)
+        _ = m.advance(deltaTime: 1, playerPosition: player)
+        XCTAssertFalse(m.isPursuing)
+        XCTAssertNotNil(m.targetIndex)
+    }
+    func testPlayerCanDodgeLockedStrike() {
+        var m = BossMission(buildings: [.init(position: SIMD2(20, 0))], position: .zero)
+        _ = m.advance(deltaTime: 0.1, playerPosition: SIMD2(0, 5))
+        _ = m.advance(deltaTime: 1.1, playerPosition: SIMD2(0, 12))
+        XCTAssertEqual(m.playerAttackSerial, 1)
+        XCTAssertFalse(m.playerAttackHit)
+    }
+    func testPursuitIsBoundedAndDoesNotStopCountdown() {
+        var m = BossMission(buildings: [.init(position: SIMD2(0, -20))], position: .zero)
+        _ = m.advance(deltaTime: 0.1, playerPosition: SIMD2(24, 0))
+        XCTAssertTrue(m.isPursuing)
+        for _ in 0..<60 {
+            let fleeing = m.position + SIMD2<Float>(24, 0)
+            _ = m.advance(deltaTime: 0.1, playerPosition: fleeing)
+        }
+        XCTAssertFalse(m.isPursuing)
+        XCTAssertEqual(m.playerAttackSerial, 0)
+        XCTAssertLessThan(m.remainingTime, 594)
+        XCTAssertNotNil(m.targetIndex)
+    }
+
     func testFreshMissionRestartsAndRejectsInvalidInput() {
         var m = BossMission(buildings: [.init(position: .zero)])
         XCTAssertEqual(m.advance(deltaTime: .nan), [])

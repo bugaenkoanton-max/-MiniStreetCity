@@ -1,11 +1,11 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-01
 
-Documentation modularized; no gameplay code changed in this task. Existing Mustang visual progress was reported by the user; no fresh device verification in this task.
+Documentation modularized; stage 1 gameplay code is now under development. Existing Mustang visual progress was reported by the user; no fresh device verification in this task.
 
 | Stage | Status |
 |---|---|
-| 1 | In progress — mission core, scene/HUD and destructible building integration implemented; verification pending |
+| 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit implemented; verification pending |
 | 2 | Pending; user will supply photos |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
@@ -30,3 +30,9 @@ Next: run full Swift tests and iOS CI; verify mission balance, pursuit, damage e
 - New integration has not yet been compiled on iOS or tested on device. Existing version number intentionally unchanged; no IPA or release published. Balance and full regression tests pending. All changes are limited to stage 1.
 
 - Integration commit: 4726d5d12f358672189aadb73baa6f07df7b99a7; additional destruction/collision regression test: 263991fe9bd8b1ea7ed5da151e79347698d97f31. Existing iOS workflow branch filter updated in 9e63b112d9c93de19172aabcf0ec92b565deae0f to allow this branch's workflow-file push to trigger a verification build. No new run was visible on initial query; CI result remains unverified. No Codex used in this session.
+
+## 2026-12-01 — Pursuit and attack warning checkpoint
+- Previous integration CI run 46724099048 passed full Swift gameplay tests and bundled asset checks; iOS build was still running when checked.
+- Added bounded pursuit (nearby player, up to five seconds before windup, 12-second recovery), a locked warning area with 0.9-second dodge window and non-graphic direct-strike damage. Boss resumes the city objective instead of chasing indefinitely. Airborne players above the existing altitude threshold are not ground pursuit targets. Provisional balance values subject to playtesting.
+- Added scene warning/impact marker, stopped leg motion when boss stands still, and a basic shove lean. Temporary geometry retained; final model/animations and progressive debris remain stage 6. Added three deterministic pursuit/dodge/cooldown tests, not yet verified in CI.
+- No character, Mustang or engine changes; no Codex used. Next: verify the new commit with Swift tests/iOS CI, then check real-device gameplay and balance before moving to stage 2.
