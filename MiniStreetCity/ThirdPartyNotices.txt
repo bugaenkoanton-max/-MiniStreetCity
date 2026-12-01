@@ -31,7 +31,7 @@ Ford Mustang GT 2019 by broawz.n.nove
 https://sketchfab.com/3d-models/ford-mustang-gt-2019-5b737fd21a5f432080ee32b12cf26a37
 Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
-Modified for Mini Street City: open roof, fitted interior, red paint, mesh
+Modified for Mini Street City: open roof, fitted interior, green metallic paint, mesh
 simplification, mobile materials, wheel and seat transforms, USDZ export.
 
 Red four-door sedan by Innerscene (CC0 1.0 Universal)
