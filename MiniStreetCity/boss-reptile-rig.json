@@ -1,0 +1,63 @@
+{
+  "joints": [
+    "boss_skeleton_root",
+    "boss_skeleton_root/boss_torso",
+    "boss_skeleton_root/boss_torso/boss_tail",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2/boss_tail_joint_3",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2/boss_tail_joint_3/boss_tail_joint_4",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2/boss_tail_joint_3/boss_tail_joint_4/boss_tail_joint_5",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2/boss_tail_joint_3/boss_tail_joint_4/boss_tail_joint_5/boss_tail_joint_6",
+    "boss_skeleton_root/boss_torso/boss_tail/boss_tail_joint_0/boss_tail_joint_1/boss_tail_joint_2/boss_tail_joint_3/boss_tail_joint_4/boss_tail_joint_5/boss_tail_joint_6/T_Rex_8Bone001_010",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014/boss_right_arm",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014/boss_right_arm/T_Rex_RArm2_016",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014/boss_right_arm/T_Rex_RArm2_016/T_Rex_RArmPalm_017",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014/boss_right_arm/T_Rex_RArm2_016/T_Rex_RArmPalm_017/T_Rex_RArmDigit11_018",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_RArmCollarbone_014/boss_right_arm/T_Rex_RArm2_016/T_Rex_RArmPalm_017/T_Rex_RArmDigit11_018/T_Rex_RArmDigit12_019",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_Spine_020",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_Spine_020/boss_head",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_Spine_020/boss_head/boss_jaw",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00/boss_left_arm",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00/boss_left_arm/T_Rex_LArm2_024",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00/boss_left_arm/T_Rex_LArm2_024/T_Rex_LArmPalm_025",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00/boss_left_arm/T_Rex_LArm2_024/T_Rex_LArmPalm_025/T_Rex_LArmDigit11_026",
+    "boss_skeleton_root/boss_torso/T_Rex_Spine1_011/T_Rex_Spine2_012/T_Rex_Chest_013/T_Rex_LArmCollarbone_00/boss_left_arm/T_Rex_LArm2_024/T_Rex_LArmPalm_025/T_Rex_LArmDigit11_026/T_Rex_LArmDigit12_027",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028/boss_right_leg",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028/boss_right_leg/boss_right_knee",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028/boss_right_leg/boss_right_knee/boss_right_foot",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028/boss_right_leg/boss_right_knee/boss_right_foot/T_Rex_RLegDigit11_032",
+    "boss_skeleton_root/boss_torso/T_Rex_RLegCollarbone_028/boss_right_leg/boss_right_knee/boss_right_foot/T_Rex_RLegDigit11_032/T_Rex_1Bone001_033",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034/boss_left_leg",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034/boss_left_leg/boss_left_knee",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034/boss_left_leg/boss_left_knee/boss_left_foot",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034/boss_left_leg/boss_left_knee/boss_left_foot/T_Rex_LLegDigit11_038",
+    "boss_skeleton_root/boss_torso/T_Rex_LLegCollarbone_034/boss_left_leg/boss_left_knee/boss_left_foot/T_Rex_LLegDigit11_038/T_Rex_1Bone001_039"
+  ],
+  "anchors": {
+    "boss_left_sole": [
+      -2.88044810295105,
+      0.0,
+      -0.4631381928920746
+    ],
+    "boss_breath_origin": [
+      0.0,
+      12.144400596618652,
+      -9.713600158691406
+    ],
+    "boss_right_sole": [
+      2.8806469440460205,
+      2.052254967566114e-05,
+      -0.4631235897541046
+    ]
+  },
+  "heightMeters": 15.612741470336914
+}

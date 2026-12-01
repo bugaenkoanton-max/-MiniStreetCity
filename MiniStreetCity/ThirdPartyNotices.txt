@@ -45,3 +45,11 @@ Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 Modified for Mini Street City: normalized axes and ground origin, simplified
 meshes and batched materials, exported to USDZ.
+
+Tyrannosaurus Rex Lowpoly by pikabobalex
+https://sketchfab.com/3d-models/tyrannosaurus-rex-lowpoly-516dbe9717554e74b0bfcbb77a431b17
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Adapted for Mini Street City with original dorsal scutes, mobile PBR textures,
+adjusted skeleton and rest markers, and USDZ export. The adapted asset is
+distributed under the same license.

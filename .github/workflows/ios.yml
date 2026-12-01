@@ -95,9 +95,9 @@ jobs:
           from pathlib import Path
           p = Path("MiniStreetCity.xcodeproj/project.pbxproj")
           text = p.read_text()
-          assert text.count("MARKETING_VERSION = 0.8.4;") == 2
-          assert text.count("CURRENT_PROJECT_VERSION = 59;") == 2
-          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 59;", "CURRENT_PROJECT_VERSION = 60;"))
+          assert text.count("MARKETING_VERSION = 0.8.5;") == 2
+          assert text.count("CURRENT_PROJECT_VERSION = 61;") == 2
+          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 61;", "CURRENT_PROJECT_VERSION = 62;"))
           PY
           git diff --exit-code -- MiniStreetCity/mustang-gt-convertible.usdz
 
@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           cd MiniStreetCity
-          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma; do
+          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma boss-reptile; do
             unzip -tq "$asset.usdz"
           done
           for asset in asphalt concrete brick; do
@@ -114,6 +114,7 @@ jobs:
             done
           done
           test -s DowntownDaylight.skybox/DowntownDaylight.hdr
+          python3 -m json.tool boss-reptile-rig.json >/dev/null
 
       - name: Run gameplay tests
         run: swift test --scratch-path "$BUILD_ROOT/core"
@@ -142,6 +143,7 @@ jobs:
           test -x "$executable"
           test -f "$app/Assets.car"
           resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
+                     boss-reptile.usdz boss-reptile-rig.json
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
           if [[ -f MiniStreetCity/character-preview-fit.json ]]; then
             resources+=(character-preview-fit.json)

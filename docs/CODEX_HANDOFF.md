@@ -2,6 +2,10 @@
 
 Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite the engine or start a new project. See AGENTS.md and REALISM_PROGRESS.md.
 
+## Active checkpoint
+
+The [0.8.4 (60) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) completed all eight mandatory simulator scenarios. It is the latest verified iOS baseline. Current source 0.8.5 (61) integrates the skinned reptile asset and uses the existing iOS workflow for the new import/capture gates. See [the checkpoint](REALISM_PROGRESS.md) for local validation and the remaining iOS, visual and device acceptance. Review those gates before moving from boss art to licensed transport art.
+
 ## When to transfer
 
 Continue inexpensive ordinary ChatGPT work on repository code, targeted tests and CI diagnostics while it produces concrete verified improvements. Do not transfer simply because an approximate stage percentage is high. Transfer when:
@@ -9,7 +13,7 @@ Continue inexpensive ordinary ChatGPT work on repository code, targeted tests an
 - A verified unsigned IPA is available; actual iPhone testing/signing must be done on the user's device.
 - The remaining work primarily needs local 3D inspection/editing, rigging, visual iterations or device profiling rather than text-only code changes.
 
-This is a gate, not a release certification. Current 0.7.6 preview (44) is pending verification. Do not claim final quality, 60 FPS or complete photo likeness.
+This is a handoff gate. Release acceptance still requires the checks in CODEX_ACCEPTANCE.md.
 
 ## Prioritized Codex task packets (one task per session)
 
@@ -29,13 +33,13 @@ Read [REALISM_VISUAL_REVIEW.md](REALISM_VISUAL_REVIEW.md) for the seven simulato
 ### Updated evidence and fallback — 0.8.0 (52)
 Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sky in actual screenshots. Preserve those corrections and working seating. The main remaining visual bottlenecks are the original toy-like monster, generic character faces/contact animations, sparse repeated facades, primitive vehicles and destruction effects. The fully verified fallback is now [0.8.0 unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46749203770/artifacts/15542009945), with [actual frames](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46749203770/artifacts/15542855080). Current 0.8.3 includes verified targeted mission tests but release repair is queued; do not treat it as verified. Specialist art work can proceed independently from verified baseline in a separate branch, without changing gameplay. Prefer boss art first given user's explicit dissatisfaction. No claim that Codex alone guarantees high-quality assets.
 
-### Latest fully verified technical baseline: 0.8.3 (58)
+### Earlier verified technical baseline: 0.8.3 (58)
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Boss art first. Candidate 0.8.4 remains unverified; do not alter the active integration branch until its current checks finish.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Boss art first. The 0.8.4 gates passed. The 0.8.5 integration needs actual iOS and gameplay verification.
 
-## Ready-to-run first Codex task (only stage 6 boss art)
-Use the latest fully verified integration commit as base; at this checkpoint 0.8.3 (58), revision 91fd8920ff8ef96192f8cf45dc12998214d37779, remains fallback. Candidate 0.8.4 revision 1993f619a4042eae7dac8a8b4847efc66152fb58 passed core tests, simulator compilation, optimized iPhone compilation and unsigned IPA validation (artifact 15545455384); capture job 143023478339 is still running. Use candidate only after all eight capture gates pass. Create a child branch for the specialist task; do not rewrite main, existing branches or the engine.
+## Stage 6 integration boundary
+The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.
 
-Read AGENTS.md, docs/stages/06-boss-visuals-destruction.md, docs/CODEX_ACCEPTANCE.md section A and current checkpoint only. Existing integration points are MiniStreetCity/BossPreview.swift, CityScene.swift (drawBoss, bossJoints/bossDorsal, debug inspectBoss), GameCore/BossVisualMotion.swift. Preserve GameCore/BossMission.swift and GameState.swift mechanics. Replace the toy-like proxy with an original/licensed textured rigged giant. Current presentation expects 16 named articulated nodes (torso/head/jaw/left and right arms/legs/tail/breath origin plus seven tail joints) and eight dorsal groups. Maintain compatible names/semantics, or adapt the presentation and equally strong validation; do not simply bypass capture checks. Jaw currently rotates positive X although its lower jaw extends toward negative Z; verify actual opening direction and breath origin with new rig. Verify feet/scale, all attacks and defeat, unobstructed boss framing, legal offline asset packaging and relevant regressions. Preserve red Mustang and all unrelated features. One agent by default, no repeated full builds for minor edits. Deliver actual close-up renders and gameplay frames, commit, checks and remaining blockers. No automatic publication or Codex invocation.
+Read AGENTS.md, the stage 6 specification and section A of CODEX_ACCEPTANCE.md. The presentation path is `BossRig.swift`, `CityScene.swift` and `BossVisualMotion.swift`. Keep `BossMission.swift` and `GameState.swift` authoritative for gameplay. The runtime import check requires 16 presentation bindings and eight dorsal groups from the bundled rig. The new open-jaw bind pose uses a closing offset at idle and relaxes toward the bind angle when firing. Review feet, scale, dynamic poses, mouth origin, all attacks, defeat and boss framing in actual gameplay. Preserve the existing checks and wait for release acceptance before tagging.

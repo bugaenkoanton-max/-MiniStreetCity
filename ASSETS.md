@@ -47,3 +47,9 @@ Stage 6 surface refinement and charge cue: project-authored denser cross-section
 0.7.7 Mustang paint correction: runtime red metallic tint #BC172B applied exclusively to recognized single-material body groups, stored as pristine damage baseline; bundled green-source USDZ unchanged. Export script red color updated for future exports. Existing license/attribution unchanged.
 
 0.7.8 clear-day presentation: retained licensed HDR lighting resource, separate blue background, adjusted directional light configuration and coastal palette, original batched decorative flower meshes inside existing palm beds. No new external assets.
+
+## Stage 6 textured boss
+
+`MiniStreetCity/boss-reptile.usdz` adapts [Tyrannosaurus Rex Lowpoly by pikabobalex](https://sketchfab.com/3d-models/tyrannosaurus-rex-lowpoly-516dbe9717554e74b0bfcbb77a431b17) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The adapted mesh adds original dorsal scutes, mobile PBR materials, reduced textures, a canonical skeleton and gameplay markers for the muzzle and feet. Adaptation attribution accompanies the app in `ThirdPartyNotices.txt`.
+
+The [Objaverse source GLB](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-090/516dbe9717554e74b0bfcbb77a431b17.glb) has SHA-256 `e7687aeb38bc13f5bc8a5aeef71c1ff060904c0fdd19e3abe486940ced0f9d47`. The [preparation](Tools/Realism/prepare-boss-reptile.py) and [packaging](Tools/Realism/package-boss-reptile.py) scripts use Blender and OpenUSD. The bundled asset is 2,821,809 bytes, with 14,166 triangles, 41 skin joints, 11 skinned meshes, six authored materials and four embedded PNGs. The hide albedo is 512², its normal map is 1024², and the eye albedo and normal maps are 128² each. Neutral width, height and depth are 7.97 × 15.61 × 22.29 m. The game drives joint poses from `BossVisualMotion` for walking, warning, breath, shove, tail sweep and defeat. The USDZ carries the rig and rest pose.

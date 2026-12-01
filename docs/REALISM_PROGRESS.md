@@ -3,17 +3,17 @@ Updated: 2026-12-01
 
 Documentation modularized; stage 1 gameplay code is now under development. Existing Mustang visual progress was reported by the user; no fresh device verification in this task.
 
-| Stage | Status |
-|---|---|
-| 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
-| 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
-| 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
-| 4 | In progress — 0.6.7 IPA built, blaster and articulated street car previews pending verification |
-| 5 | In progress — stateful crowd, damage system and reversible cosmetic condition stages implemented; cumulative CI/device review pending |
-| 6 | In progress — articulated boss, destruction, roar, higher-density surface and fire charge cue; cumulative CI pending |
-| 7 | In progress — 0.7.6 full automatic integration passed; real-device performance and final visual quality remain open |
+| Stage | Estimate | Remaining work |
+|---|---:|---|
+| 1. Mission | 95% | Human playtest and difficulty on target iPhone |
+| 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
+| 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
+| 4. Transport | 70% | Licensed tank, helicopter and fleet detail, audio and device review |
+| 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
+| 6. Boss visuals and destruction | 75% | In-game gait and attack review, grounded contact, breath and collapse effects |
+| 7. Integration and release | 50% | 0.8.5 iOS validation, real-device performance, signed installation |
 
-Next: verify stage 4 articulated vehicle build; licensed replacement models, sound, weapon variety and device review remain. Stage 3 visual review, stage 2 photos and stage 1 device balance remain open. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
+Equal-weight planning estimate: 74% rounded. The current source is 0.8.5 (61), and the current verified iOS baseline is 0.8.4 (60). Next: review 0.8.5 boss import, attack and collapse captures, then continue with transport art. Append changes, evidence and blockers after each session.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -237,3 +237,11 @@ Run 46751921619 passed 23/23 tests in both Debug and optimized Linux Release wit
 ## 2026-12-02 — 0.8.4 packaging checkpoint and specialist integration boundary
 - Run 46753678518 passed core gameplay tests, simulator build, optimized iPhone build and unsigned IPA validation; artifact 15545455384 exists. Capture job 143023478339 remains in progress. Incomplete job logs returned 404 BlobNotFound, so no new setup metrics, facade receipt results or measured speedup available yet. Latest fully verified fallback remains 0.8.3 (58), artifact 15543500820. No new code or version bump while mandatory capture is running.
 - Updated CODEX_HANDOFF.md with a ready-to-run single boss-art task, exact integration files, articulated node/dorsal group compatibility, jaw-direction check, candidate/fallback revisions and branch protection. Specialist art gate is met on verified fallback; final candidate capture/metrics and actual iPhone validation remain separate. Estimates unchanged 95/70/80/70/75/65/50, overall 72%. Codex 0. Ordinary ChatGPT has completed the planned source-level preparation; no speculative extra changes to reach an arbitrary percentage. Next: compare 0.8.4 receipts once complete, then begin first Codex art task with user approval. No final release claim.
+
+## 0.8.5 — Textured reptile integration
+
+- Verified [0.8.4 run 46753678518](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) on `1993f619a4042eae7dac8a8b4847efc66152fb58`. The capture job passed all eight scenarios, with five textured facade mappings, three red Mustang paint groups, clear sky and verified destruction/collision. Those resources and their appearance settings carry forward into 0.8.5.
+- The commit containing this checkpoint adds an offline CC BY 4.0 reptile adaptation with a continuous skinned mesh, detailed hide and eyes, teeth and claws, and eight dorsal groups for charge cues. The 2.69 MiB USDZ has a 41-joint skeleton and 14,166 triangles. See [ASSETS.md](../ASSETS.md) for provenance, transformations and budgets. RealityKit applies walking, turning, jaw and tail poses from the existing mission, estimates foot contact from sole markers and starts breath at the posed muzzle. Damage, rewards, weapon balance, timing and destruction rules are preserved by keeping the authoritative gameplay code intact.
+- Passed 18 targeted Swift motion and boss mission tests on Linux, Swift iOS-target syntax parsing, shell syntax and 30 OpenUSD validators. Checked jaw, head, leg and tail deformation on the shipped skin offline. Inspected [static front, side and back renders of the exported USDZ](REALISM_BOSS_USDZ.jpg) in Blender. New runtime capture gates require the bundled rig and distinguish it from the emergency fallback. The iOS compile, new gameplay visuals and signed iPhone install remain unverified for 0.8.5. Repository build 61, CI character-preview build 62.
+- Baseline comparison across eight simulator fixtures: median setup was 3,610 ms for 0.8.4 (range 3,286–6,556), versus 3,525.5 ms for 0.8.3 (3,284–6,225). Steady boss callback rates were 38.9 and 42.4 per second respectively. These are simulator measurements. Added a `bossArt` setup phase for the next comparison. No 0.8.5 timing, device FPS or measured speedup yet.
+- Estimates 95/70/80/70/75/75/50, overall 74%. Codex used for this stage. Exact credit accounting was unavailable. Next: verify the rig in gameplay and inspect walking, warning, breath, tail, shove, defeat and collapse before taking up remaining vehicle art.
