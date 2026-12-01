@@ -58,6 +58,7 @@ final class CityScene {
     private var damageSmoke: [DamageSmoke] = []
     private var nextVehicleSmoke: [VehicleID: Float] = [:]
     private var vehicleCondition: [VehicleID: Int] = [:]
+    private var vehicleDamageArt: [VehicleID: VehicleDamageArt] = [:]
     private var time: Float = 0
     private let rex = CityExtras.rex()
     private var walkers: [Figure] = []
@@ -155,6 +156,7 @@ final class CityScene {
                 shadow.position.y = 0.028
                 entity.addChild(shadow)
             }
+            vehicleDamageArt[id] = VehicleDamageArt(root: entity)
             root.addChild(entity)
         }
         for id in CompanionID.allCases {
@@ -371,6 +373,8 @@ final class CityScene {
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
+        let damageParts = vehicleDamageArt[.cityCar]?.partCount ?? 0
+        let damageGroups = vehicleDamageArt.values.filter { $0.hasPaint && $0.hasGlass && $0.hasLight }.count
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
@@ -378,7 +382,14 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) damageGroups=\(damageGroups)"
+    }
+
+    // Capture-only rendering check; never modifies the game economy or health.
+    func inspectDamagePreview() -> Bool {
+        guard let art = vehicleDamageArt[.cityCar], art.hasPaint, art.hasGlass, art.hasLight else { return false }
+        art.apply(condition: 20)
+        return art.level == .severe
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -409,6 +420,7 @@ final class CityScene {
                                      focus: SIMD2<Float>, delta: Float) {
         let previous = vehicleCondition[id] ?? 100
         vehicleCondition[id] = vehicle.condition
+        vehicleDamageArt[id]?.apply(condition: vehicle.condition)
         guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
         if vehicle.condition < previous, effects.count < 28 {
             let front = entity.orientation.act(SIMD3<Float>(0,0,-1.65))
@@ -497,6 +509,7 @@ final class CityScene {
         damageSmoke.removeAll()
         nextVehicleSmoke.removeAll()
         vehicleCondition.removeAll()
+        vehicleDamageArt.values.forEach { $0.apply(condition: 100) }
         lastPlayerPosition = nil
         lastCarPosition = nil
         wheelRoll = 0

@@ -9,7 +9,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
 | 4 | In progress — 0.6.7 IPA built, blaster and articulated street car previews pending verification |
-| 5 | In progress — vehicle condition and stateful crowd/avoidance implemented; integration CI pending |
+| 5 | In progress — stateful crowd, damage system and reversible cosmetic condition stages implemented; cumulative CI/device review pending |
 | 6 | Pending |
 | 7 | Pending |
 
@@ -116,3 +116,8 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - 0.6.9 run 46741726784 passed gameplay tests and simulator compilation; device build underway at inspection. 0.7.0 still queued. No verification claim for 0.7.0 or this change.
 - Added deterministic stateful crowd of up to 20 pedestrians in boss mode, 20 Hz simulation, sidewalk routes, clear spawn checks, building/person/vehicle/player avoidance, projected vehicle approach and boss escape behavior. Traffic slows for people and blocks overlapping movement; player vehicle stops at pedestrian contact and triggers a short non-graphic startled/retreat reaction. Helicopter landing clearance checks pedestrians. Render positions/pace/lean now reflect state rather than decorative looping animation. Legacy GameCore mode unchanged; current pedestrians remain simple procedural figures. No fall animation, full pathfinding, boss collision or final realistic NPC assets yet.
 - Added three crowd tests and capture count check. New source 0.7.1 (33), candidate preview 0.7.1 (34). New code not yet compiled or device verified. Planning estimate 90/70/70/60/50/0/0, overall 49%. Codex 0. Next: verify cumulative tests, improve visible vehicle damage and crowd reactions. Stage 4 licensed models remain outstanding.
+
+## 2026-12-01 — Stage 5 visible damage pass
+- 0.6.9 run 46741726784 passed all gameplay tests, simulator/device build and IPA packaging/upload; capture was running. 0.7.1 run 46742681924 still queued at inspection. No new test success claimed.
+- Added three cosmetic damage bands and reversible runtime material changes: Mustang's named exporter paint/glass/lamp groups are recognized without changing its USDZ, wheels, seats or doors. Original material components and transforms are saved/restored on restart. Procedural Gelandewagen, Lada and Zhiguli receive surface marks, cracked-glass overlays and small bumper displacement; jeep receives scuffs and glass/lamp damage. Imported Mustang uses roughness and lamp dimming rather than projected scratch textures or actual mesh dents. Ferrari/Bentley/tank/helicopter have no guaranteed named cosmetic parts; existing smoke/condition remain. No collision geometry edits.
+- Added appearance-threshold test and sixth debug capture for Mustang cosmetic preview; this deliberately exercises presentation only, not a real collision. Exact imported group matches and visual quality pending CI/device review. Source 0.7.2 (35), preview 0.7.2 (36). Estimates 90/70/70/60/65/0/0, overall 51%. Codex 0. Next: verify cumulative tests (avoid redundant queued builds); stage 6 boss model and destruction. Stage 4 licensed models, actual mesh dents and device review remain open.

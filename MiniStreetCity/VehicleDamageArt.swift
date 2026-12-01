@@ -1,0 +1,147 @@
+import Foundation
+import GameCore
+import RealityKit
+import simd
+import UIKit
+
+/// Restores saved runtime components; never edits the bundled vehicle USDZ.
+/// Cosmetic condition bands are deliberately independent of collision geometry.
+@MainActor
+final class VehicleDamageArt {
+    private enum Kind { case paint, glass, light, bumper, scuff, crack }
+    private struct Part {
+        let entity: Entity
+        let kind: Kind
+        let originalModel: ModelComponent?
+        let originalTransform: Transform
+        let originalEnabled: Bool
+    }
+    private var parts: [Part] = []
+    private(set) var level: VehicleDamage.Appearance = .pristine
+    var partCount: Int { parts.count }
+    var hasPaint: Bool { parts.contains { $0.kind == .paint } }
+    var hasGlass: Bool { parts.contains { $0.kind == .glass } }
+    var hasLight: Bool { parts.contains { $0.kind == .light } }
+
+    init(root: Entity) { collect(root) }
+
+    private func collect(_ entity: Entity) {
+        let name = entity.name.lowercased()
+        let model = entity.components[ModelComponent.self]
+        let kind: Kind?
+        if name.hasPrefix("damage-scuffs") { kind = .scuff }
+        else if name.hasPrefix("damage-cracks") { kind = .crack }
+        else if model != nil && (name.hasPrefix("damage-paint") || name.hasSuffix("_carroserie")) { kind = .paint }
+        else if model != nil && (name.hasPrefix("damage-glass") || name.hasSuffix("_glass")) && !name.hasSuffix("_phare_glass") { kind = .glass }
+        else if model != nil && (name.hasPrefix("damage-lamp") || name.hasSuffix("_white_light") || name.hasSuffix("_red_light") || name.hasSuffix("_phare_glass")) { kind = .light }
+        else if model != nil && name.hasPrefix("damage-bumper") { kind = .bumper }
+        else { kind = nil }
+        if let kind {
+            parts.append(Part(entity: entity, kind: kind, originalModel: model, originalTransform: entity.transform,
+                              originalEnabled: entity.isEnabled))
+        }
+        for child in entity.children { collect(child) }
+    }
+
+    func apply(condition: Int) {
+        let target = VehicleDamage.appearance(condition: condition)
+        guard target != level else { return }
+        level = target
+        let rank = target.rawValue
+        for part in parts {
+            part.entity.transform = part.originalTransform
+            part.entity.isEnabled = part.originalEnabled
+            if let model = part.originalModel { part.entity.components.set(model) }
+            guard rank > 0 else { continue }
+            switch part.kind {
+            case .scuff:
+                part.entity.isEnabled = true
+            case .crack:
+                part.entity.isEnabled = rank >= 2
+            case .paint:
+                guard var model = part.originalModel else { continue }
+                // Preserve original paint hue and textures. Only increase roughness.
+                model.materials = model.materials.map { material -> any Material in
+                    if var pbr = material as? PhysicallyBasedMaterial {
+                        pbr.roughness = .init(floatLiteral: [0.32,0.52,0.70,0.86][rank])
+                        return pbr
+                    }
+                    return material
+                }
+                part.entity.components.set(model)
+            case .glass:
+                guard rank >= 2, var model = part.originalModel else { continue }
+                let fog = CityArt.color(rank == 2 ? 0x78878E : 0x505D65)
+                model.materials = model.materials.map { material -> any Material in
+                    if var pbr = material as? PhysicallyBasedMaterial {
+                        pbr.roughness = .init(floatLiteral: rank == 2 ? 0.68 : 0.91)
+                        return pbr
+                    }
+                    return SimpleMaterial(color: fog, roughness: 0.86, isMetallic: false)
+                }
+                part.entity.components.set(model)
+            case .light:
+                guard rank >= 2, var model = part.originalModel else { continue }
+                // A damaged lamp loses its emissive material, without removing body geometry.
+                let tint = CityArt.color(rank == 2 ? 0x666E70 : 0x30373C)
+                model.materials = model.materials.map { _ in
+                    SimpleMaterial(color: tint, roughness: 0.84, isMetallic: false) as any Material
+                }
+                part.entity.components.set(model)
+            case .bumper:
+                guard rank >= 2 else { continue }
+                let sign: Float = part.originalTransform.translation.z < 0 ? -1 : 1
+                part.entity.position.z -= sign * (rank == 2 ? 0.035 : 0.09)
+                part.entity.position.y -= rank == 2 ? 0.025 : 0.07
+                part.entity.orientation = simd_quatf(angle: sign * (rank == 2 ? 0.035 : 0.10), axis: [1,0,0]) * part.originalTransform.rotation
+            }
+        }
+    }
+
+    static func tag(_ entity: ModelEntity, _ name: String) -> ModelEntity {
+        entity.name = "damage-" + name
+        return entity
+    }
+
+    // Small authored marks on known planar side surfaces, not guessed on imported meshes.
+    static func addScuffs(to car: Entity, x: Float, y: Float) {
+        let group = Entity(); group.name = "damage-scuffs"
+        for side: Float in [-1,1] {
+            for i in 0..<5 {
+                let start = SIMD3<Float>(side * (x + 0.003), y + Float(i) * 0.024, -0.53 + Float(i % 3) * 0.08)
+                let end = start + SIMD3<Float>(0, Float(i % 2) * 0.018 - 0.009, 0.19 + Float(i) * 0.035)
+                addMark(to: group, from: start, to: end, color: i % 2 == 0 ? 0xC1B8AA : 0x525B5B, width: 0.009)
+            }
+        }
+        group.isEnabled = false
+        car.addChild(group)
+    }
+
+    static func addCracks(to car: Entity, lowerLeft: SIMD3<Float>, lowerRight: SIMD3<Float>,
+                          upperLeft: SIMD3<Float>, upperRight: SIMD3<Float>) {
+        let group = Entity(); group.name = "damage-cracks"
+        func point(_ u: Float, _ v: Float) -> SIMD3<Float> {
+            let lower = lowerLeft + (lowerRight - lowerLeft) * u
+            let upper = upperLeft + (upperRight - upperLeft) * u
+            return lower + (upper - lower) * v + SIMD3<Float>(0, 0, -0.006)
+        }
+        let center = point(0.66,0.42)
+        let ends: [SIMD2<Float>] = [[0.22,0.18],[0.31,0.74],[0.61,0.94],[0.94,0.68],[0.91,0.12]]
+        for end in ends {
+            let mid = point((end.x + 0.66) * 0.5 + 0.025, (end.y + 0.42) * 0.5)
+            addMark(to: group, from: center, to: mid, color: 0xCBD5D6, width: 0.006)
+            addMark(to: group, from: mid, to: point(end.x,end.y), color: 0xCBD5D6, width: 0.004)
+        }
+        group.isEnabled = false
+        car.addChild(group)
+    }
+
+    private static func addMark(to group: Entity, from: SIMD3<Float>, to: SIMD3<Float>, color: UInt32, width: Float) {
+        let delta = to - from
+        let size = simd_length(delta)
+        guard size > 0.001 else { return }
+        let mark = CityArt.box([width,size,0.003], at:(from+to)/2, color:color)
+        mark.orientation = simd_quatf(from: [0,1,0], to: delta/size)
+        group.addChild(mark)
+    }
+}

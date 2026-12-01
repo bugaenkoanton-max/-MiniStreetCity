@@ -22,6 +22,17 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertEqual(VehicleDamage.smokeInterval(condition: 10), 0.25)
     }
 
+    func testAppearanceThresholdsAndRestoration() {
+        XCTAssertEqual(VehicleDamage.appearance(condition: 100), .pristine)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 86), .pristine)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 85), .scuffed)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 56), .scuffed)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 55), .damaged)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 26), .damaged)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 25), .severe)
+        XCTAssertEqual(VehicleDamage.appearance(condition: 0), .severe)
+    }
+
     func testBossModeCollisionDamagesOnceWithoutWallPenetration() {
         var game = GameState(bossMissionEnabled: true)
         let lot = game.layout.buildings[10]

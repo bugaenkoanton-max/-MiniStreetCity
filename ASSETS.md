@@ -35,3 +35,5 @@ Stage 4 intermediate special vehicle meshes and motion: project-authored procedu
 Stage 4 audio pass: original generated mono PCM waveforms in MiniStreetCity/GameAudio.swift, no external recordings or music. Runtime synthesis is offline; sound quality requires listening on device.
 
 Stage 4 street vehicle pass: original procedural rim, spoke, steering pivot and side detail geometry in StreetCarArt.swift / CityExtras.swift. Existing source assets unchanged; not final licensed replacements.
+
+Stage 5 cosmetic damage: original procedural scuff and crack marks, reversible runtime material/transform variations in VehicleDamageArt.swift. No original Mustang USDZ modifications or additional external resources.

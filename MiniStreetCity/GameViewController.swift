@@ -29,7 +29,7 @@ final class GameViewController: UIViewController {
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
-        case walking, parked, driving, boarding, alighting
+        case walking, parked, driving, boarding, alighting, damage
     }
 
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
@@ -38,6 +38,7 @@ final class GameViewController: UIViewController {
     private var captureFinished = false
     private var captureEntered = false
     private var captureExited = false
+    private var captureDamageReady = false
 #endif
 
     override var prefersStatusBarHidden: Bool { true }
@@ -186,7 +187,7 @@ final class GameViewController: UIViewController {
             advanceCapture(captureStage, delta: delta)
             switch captureStage {
             case .walking: (renderYaw, renderPitch) = (2.58, 0.25)
-            case .parked: (renderYaw, renderPitch) = (2.30, 0.39)
+            case .parked, .damage: (renderYaw, renderPitch) = (2.30, 0.39)
             case .driving:
                 (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 2.12, 0.53)
             case .boarding, .alighting:
@@ -209,6 +210,7 @@ final class GameViewController: UIViewController {
 #if DEBUG && targetEnvironment(simulator)
         if let captureStage, captureStage != .walking {
             city.inspectPrimaryCar(yaw: renderYaw, pitch: renderPitch)
+            if captureStage == .damage { captureDamageReady = city.inspectDamagePreview() }
         }
 #endif
         refreshCompanionMarkers()
@@ -238,7 +240,7 @@ final class GameViewController: UIViewController {
         switch stage {
         case .walking:
             movement = [0, 0.40]
-        case .parked:
+        case .parked, .damage:
             movement = captureElapsed < 0.6 ? [0.2, 1] : .zero
         case .driving:
             if game.drivenVehicle == .cityCar {
@@ -274,6 +276,8 @@ final class GameViewController: UIViewController {
             message = "ready walking companions=\(game.companions.count)"
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
+        case .damage where captureElapsed >= 0.95 && captureDamageReady:
+            message = "ready damage cosmeticPreview=true"
         case .driving where captureDrivingElapsed >= 0.9 && (game.activeCar?.speed ?? 0) > 2
             && game.occupiedSeats.count == 3 && city.captureSeatedRigCount == 3:
             message = "ready driving speed=\(game.activeCar?.speed ?? 0) occupiedSeats=\(game.occupiedSeats.count)"

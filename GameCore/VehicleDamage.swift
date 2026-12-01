@@ -25,6 +25,15 @@ public enum VehicleDamage {
         return health >= 50 ? 1 : 0.60 + 0.40 * health / 50
     }
 
+    public enum Appearance: Int, Sendable { case pristine, scuffed, damaged, severe }
+
+    public static func appearance(condition: Int) -> Appearance {
+        if condition <= 25 { return .severe }
+        if condition <= 55 { return .damaged }
+        if condition <= 85 { return .scuffed }
+        return .pristine
+    }
+
     public static func smokeInterval(condition: Int) -> Float? {
         if condition <= 20 { return 0.25 }
         if condition <= 45 { return 0.65 }

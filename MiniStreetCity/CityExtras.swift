@@ -5,13 +5,14 @@ import simd
 @MainActor enum CityExtras {
     static func jeep() -> Entity {
         let e = Entity()
-        e.addChild(CityArt.roundedBox([2.55,1.0,3.7], at:[0,1.03,0],color:0x394D3C,radius:0.12))
+        e.addChild(VehicleDamageArt.tag(CityArt.roundedBox([2.55,1.0,3.7], at:[0,1.03,0],color:0x394D3C,radius:0.12), "paint"))
+        VehicleDamageArt.addScuffs(to: e, x: 1.275, y: 1.24)
         e.addChild(CityArt.roundedBox([2.0,0.75,2.0], at:[0,1.82,0.15],color:0x506D7F,radius:0.12))
         e.addChild(CityArt.box([2.1,0.13,2.05], at:[0,2.22,0.15],color:0x394D3C))
         for side: Float in [-1,1] {
             e.addChild(CityArt.roundedBox([0.18,0.62,1.26],at:[side*1.18,1.82,0.18],color:0x394D3C,radius:0.06))
-            e.addChild(CityArt.roundedBox([0.045,0.42,0.92],at:[side*1.281,1.85,0.18],color:0x506D7F,radius:0.02))
-            e.addChild(CityArt.box([0.19,0.14,0.12],at:[side*0.93,1.22,-1.86],color:0xD6E4E3,glow:true))
+            e.addChild(VehicleDamageArt.tag(CityArt.roundedBox([0.045,0.42,0.92],at:[side*1.281,1.85,0.18],color:0x506D7F,radius:0.02), "glass-side"))
+            e.addChild(VehicleDamageArt.tag(CityArt.box([0.19,0.14,0.12],at:[side*0.93,1.22,-1.86],color:0xD6E4E3,glow:true), "lamp-front"))
             e.addChild(CityArt.box([0.18,0.13,0.12],at:[side*0.93,1.20,1.86],color:0xBC4D41))
         }
         StreetCarArt.addWheels(to: e, radius: 0.76, width: 0.78, offset: 1.12, wheelbase: 1.15, hub: 0x92999D)

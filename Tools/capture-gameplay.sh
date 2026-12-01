@@ -47,7 +47,7 @@ container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
 
-for stage in walking parked driving boarding alighting; do
+for stage in walking parked driving boarding alighting damage; do
     rm -f "$receipt"
     launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
     pid=${launch##*: }
@@ -99,6 +99,10 @@ for stage in walking parked driving boarding alighting; do
     fi
     if [[ ! "$receipt_text" =~ pedestrians=([0-9]+) ]] || (( BASH_REMATCH[1] < 12 )); then
         echo "Stateful pedestrian crowd missing" >&2
+        failed=1
+    fi
+    if [[ "$stage" == damage && "$receipt_text" != *"cosmeticPreview=true"* ]]; then
+        echo "Damage preview could not resolve Mustang material groups" >&2
         failed=1
     fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
