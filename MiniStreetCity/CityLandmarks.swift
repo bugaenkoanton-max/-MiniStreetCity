@@ -14,8 +14,9 @@ enum CityLandmarks {
 
     static func make() -> Entity {
         let landmarks = Entity()
-        for lot in CityLayout.downtown.buildings where isLandmarkLot(lot.position) {
+        for (index, lot) in CityLayout.downtown.buildings.enumerated() where isLandmarkLot(lot.position) {
             let building = Entity()
+            building.name = "mission-building-\(index)"
             building.position = [lot.position.x, 0, lot.position.y]
             let isShop = lot.position == shopLot
             building.orientation = simd_quatf(angle: isShop ? -.pi / 2 : .pi / 2, axis: [0, 1, 0])

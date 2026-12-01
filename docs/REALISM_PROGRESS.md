@@ -5,7 +5,7 @@ Documentation modularized; no gameplay code changed in this task. Existing Musta
 
 | Stage | Status |
 |---|---|
-| 1 | In progress — mission core and opt-in GameState/weapon integration committed; scene/HUD pending |
+| 1 | In progress — mission core, scene/HUD and destructible building integration implemented; verification pending |
 | 2 | Pending; user will supply photos |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
@@ -13,7 +13,7 @@ Documentation modularized; no gameplay code changed in this task. Existing Musta
 | 6 | Pending |
 | 7 | Pending |
 
-Next: implement the visible boss and building/HUD presentation, then enable the new mode in the app and validate integration. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
+Next: run full Swift tests and iOS CI; verify mission balance, pursuit, damage effects and rendering; do not treat the temporary boss as final. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -22,3 +22,9 @@ Next: implement the visible boss and building/HUD presentation, then enable the 
 - Opt-in GameState(bossMissionEnabled: true) integration (f8db32e1907041345a4cde4c7711b04ac543b1f2): removes legacy enemy spawns in this mode, advances mission clock, uses existing fire input and weapon purchase upgrade, supports tank/helicopter firing and rewards. Added two integration tests (c4c6fab887a8d8b8b4a3e642e05c5736353b44), not yet executed. Existing GameState() default and actual app behavior remain unchanged so the current playable release is not broken by an invisible boss.
 - Remaining: visually replace old rex with legal boss model or explicitly temporary original proxy, implement pursuit and attack cues, associate independently renderable buildings (CityArt currently batches building geometry; landmark entities need handling), synchronize damage/collapse and collision geometry, HUD countdown/boss health/city percentage/outcome, helicopter fire button, enable boss mode in GameViewController including restart; check mission balance, run full Swift tests and iOS CI. Existing iOS workflow's push filters do not include this branch; manual dispatch or a narrowly scoped CI change is needed. No new IPA, no device FPS verification.
 - Do not redo completed core work. Begin with scene/HUD integration and tests; preserve Mustang and character assets.
+
+## 2026-12-01 — Stage 1 integration checkpoint
+- Enabled boss mode in the app and restart; old enemy spawns and wandering rex are disabled in this mode. Added timer, boss HP, surviving city percentage, mission result and helicopter fire controls.
+- Split existing building material meshes into per-building groups, retaining existing geometry; landmark groups use matching IDs. Destroyed buildings disappear and are removed from GameState collision layout; scene camera uses updated layout. Brief temporary impact/fire visuals added.
+- Added original low-detail BossPreview solely for functional testing, not final realism. Added simple proximity damage when the boss attacks; explicit pursuit, advanced attack animations, debris and final cinematic model remain pending. The existing Mustang and character assets were not edited.
+- New integration has not yet been compiled on iOS or tested on device. Existing version number intentionally unchanged; no IPA or release published. Balance and full regression tests pending. All changes are limited to stage 1.

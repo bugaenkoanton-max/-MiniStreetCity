@@ -7,7 +7,7 @@ final class GameViewController: UIViewController {
     private let arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
     private let hud = CityHUD()
     private let companionMarkers = CompanionMarkersView()
-    private var game = GameState()
+    private var game = GameState(bossMissionEnabled: true)
     private var city: CityScene!
     private var updates: (any Cancellable)?
 
@@ -264,16 +264,25 @@ final class GameViewController: UIViewController {
     private func refreshHUD() {
         hud.setStats(
             cash: game.money, health: game.player.health, fps: fps,
-            hostiles: game.enemies.count, moneyRemaining: game.pickups.count
+            bossHealth: game.bossMission?.healthPercent ?? 0,
+            cityPercent: game.bossMission?.cityPercent ?? 0,
+            seconds: Int(ceil(game.bossMission?.remainingTime ?? 0))
         )
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
-                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank)
+                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
         let selectedVehicle = game.drivenVehicle ?? game.nearbyVehicle
         hud.setVehicleName(selectedVehicle.map { $0 == .cityCar ? city.primaryVehicleName : $0.displayName })
         hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop, canBuy: game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton,
                     message: purchaseMessageTime > 0 ? "Покупка выполнена" : nil, weapon: game.isNearWeaponShop)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
-        hud.setOutcome(outcome)
+        let detail: String
+        switch game.bossMission?.outcome {
+        case .won: detail = "Годзилла побеждена! Награда: $\(game.bossMission?.reward ?? 0)"
+        case .lostCity: detail = "Все здания разрушены."
+        case .lostTime: detail = "Время вышло."
+        default: detail = "Здоровье закончилось."
+        }
+        hud.setOutcome(outcome, detail: detail)
     }
 
     private func refreshCompanionMarkers() {
@@ -286,7 +295,7 @@ final class GameViewController: UIViewController {
     private func restart() {
         hud.resetInput()
         clearInput()
-        game = GameState()
+        game = GameState(bossMissionEnabled: true)
         cameraYaw = 0
         cameraPitch = 0.28
         lookDelay = 0

@@ -57,7 +57,7 @@ public struct GameState: Sendable {
     public static let weaponShopPosition = SIMD2<Float>(-6.5, -84)
     public static let weaponPrice = 100
 
-    public let layout: CityLayout
+    public private(set) var layout: CityLayout
     public internal(set) var player = PlayerState(position: SIMD2(0, 20))
     public internal(set) var car: CarState {
         get { vehicle(.cityCar) }
@@ -205,7 +205,23 @@ public struct GameState: Sendable {
 
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
             if bossMission != nil {
-                _ = bossMission?.advance(deltaTime: step)
+                let impacts = bossMission?.advance(deltaTime: step) ?? []
+                if impacts.contains(where: { $0.destroyed }), let mission = bossMission {
+                    let original = CityLayout.downtown
+                    layout = CityLayout(halfExtent: original.halfExtent, roadCenters: original.roadCenters,
+                                        roadWidth: original.roadWidth,
+                                        buildings: original.buildings.enumerated().compactMap { index, lot in
+                                            mission.buildings[index].health > 0 ? lot : nil
+                                        })
+                }
+                if !impacts.isEmpty, let mission = bossMission, damageCooldown == 0,
+                   length(player.position - mission.position) < 8,
+                   (activeCar?.altitude ?? 0) < 12, mission.outcome == .playing {
+                    let damage = min(player.health, isDriving ? 5 : 10)
+                    player.health -= damage
+                    damageCooldown = 1.5
+                    events.append(.damaged(amount: damage))
+                }
             } else {
                 moveEnemies(deltaTime: step, events: &events)
             }

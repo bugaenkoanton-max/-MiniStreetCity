@@ -209,10 +209,15 @@ enum CityArt {
 
         let facades: [UInt32] = [0xB6AAA0, 0x8E999E, 0xC4B9A2, 0x9A9C92, 0xA98F84]
         let trim: [UInt32] = [0x80766E, 0x58646C, 0x928572, 0x686D65, 0x795F57]
-        for lot in layout.buildings where !CityLandmarks.isLandmarkLot(lot.position) {
+        for (index, lot) in layout.buildings.enumerated() where !CityLandmarks.isLandmarkLot(lot.position) {
             let variant = lot.style % facades.count
-            addBuilding(mesh, position: lot.position, size: lot.size, height: lot.height,
+            let buildingMesh = CityMesh()
+            addBuilding(buildingMesh, position: lot.position, size: lot.size, height: lot.height,
                         facade: facades[variant], trim: trim[variant], variant: variant)
+            let building = Entity()
+            building.name = "mission-building-\(index)"
+            for entity in buildingMesh.entities() { building.addChild(entity) }
+            root.addChild(building)
         }
         for side: Float in [-1, 1] {
             mesh.add([roadEnd, 0.23, 0.31], [0, 0.11, side * edge], 0x50544A)

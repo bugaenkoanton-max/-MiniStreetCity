@@ -23,7 +23,11 @@ final class CityScene {
     private let patrol: PolicePatrol
     private var vehicles: [VehicleID: Entity] = [:]
     private var companions: [CompanionID: Figure] = [:]
-    private let layout: CityLayout
+    private var layout: CityLayout
+    private let boss = BossPreview.make()
+    private var buildingEntities: [Int: Entity] = [:]
+    private var previousBuildingHealth: [Int] = []
+    private var bossAttackPulse: Float = 0
     private var robots: [Int: Figure] = [:]
     private var money: [Int: Entity] = [:]
     private var effects: [ShotEffect] = []
@@ -72,6 +76,11 @@ final class CityScene {
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
+        for index in layout.buildings.indices {
+            buildingEntities[index] = root.findEntity(named: "mission-building-\(index)")
+        }
+        root.addChild(boss)
+        boss.isEnabled = false
         root.addChild(actor.root)
         buildCar()
         vehicles = [
@@ -115,7 +124,15 @@ final class CityScene {
     func draw(_ game: GameState, yaw: Float, pitch: Float, delta: Float) {
         time += delta
         recoil = max(0, recoil - delta * 8)
-        CityExtras.animateRex(rex, time: time)
+        layout = game.layout
+        if let mission = game.bossMission {
+            rex.isEnabled = false
+            drawBoss(mission, delta: delta)
+        } else {
+            boss.isEnabled = false
+            rex.isEnabled = true
+            CityExtras.animateRex(rex, time: time)
+        }
         for (i, figure) in walkers.enumerated() {
             let road = layout.roadCenters[i % layout.roadCenters.count]
             let span = layout.halfExtent - 8
@@ -285,6 +302,9 @@ final class CityScene {
     }
 
     func reset() {
+        previousBuildingHealth.removeAll()
+        bossAttackPulse = 0
+        buildingEntities.values.forEach { $0.isEnabled = true }
         patrol.reset()
         robots.values.forEach { $0.root.removeFromParent() }
         money.values.forEach { $0.removeFromParent() }
@@ -300,6 +320,41 @@ final class CityScene {
         cameraFocus = nil
         walkPhase = 0
         time = 0
+    }
+
+    // The original low-detail boss is an explicitly temporary gameplay proxy.
+    private func drawBoss(_ mission: BossMission, delta: Float) {
+        boss.isEnabled = mission.health > 0
+        boss.position = world(mission.position)
+        boss.orientation = orientation(mission.yaw)
+        bossAttackPulse = max(0, bossAttackPulse - delta * 3)
+        for (index, building) in mission.buildings.enumerated() {
+            buildingEntities[index]?.isEnabled = building.health > 0
+            if index < previousBuildingHealth.count, previousBuildingHealth[index] > building.health {
+                bossAttackPulse = 1
+                let lot = CityLayout.downtown.buildings[index]
+                let flash = CityArt.sphere(radius: building.health == 0 ? 2.6 : 1.2,
+                                           color: mission.lastAttack == .fire ? 0xFF9843 : 0x8E8274)
+                flash.position = world(lot.position, y: building.health == 0 ? 1.5 : lot.height * 0.65)
+                addEffect(flash, for: 0.45)
+                if mission.lastAttack == .fire {
+                    let start = world(mission.position, y: 12)
+                    let end = world(lot.position, y: min(lot.height, 8))
+                    for i in 1...6 {
+                        let flame = CityArt.sphere(radius: 0.65 + Float(i) * 0.1, color: 0xFFAD47)
+                        flame.position = start + (end - start) * (Float(i) / 7)
+                        addEffect(flame, for: 0.3)
+                    }
+                }
+            }
+        }
+        previousBuildingHealth = mission.buildings.map(\.health)
+        let stride: Float = bossAttackPulse > 0 ? 0 : sin(time * 4) * 0.16
+        boss.findEntity(named: "boss-left-leg")?.orientation = simd_quatf(angle: stride, axis: [1,0,0])
+        boss.findEntity(named: "boss-right-leg")?.orientation = simd_quatf(angle: -stride, axis: [1,0,0])
+        boss.findEntity(named: "boss-tail")?.orientation = simd_quatf(
+            angle: sin(time * 2) * 0.14 + (mission.lastAttack == .tail ? bossAttackPulse * 0.8 : 0),
+            axis: [0,1,0])
     }
 
     private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {

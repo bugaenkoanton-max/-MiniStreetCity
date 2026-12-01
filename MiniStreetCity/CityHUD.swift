@@ -36,9 +36,10 @@ final class CityHUD: UIView {
     private let cashReadout = HUDReadout(title: "Деньги", icon: "banknote.fill", tint: HUDPalette.gold)
     private let healthReadout = HUDReadout(title: "Здоровье", icon: "heart.fill", tint: HUDPalette.mint)
     private let dronesReadout = HUDReadout(
-        title: "Осталось дронов", icon: "antenna.radiowaves.left.and.right", suffix: "ДРОНЫ", tint: HUDPalette.coral)
+        title: "Здоровье Годзиллы", icon: "heart.fill", suffix: "ГОДЗИЛЛА", tint: HUDPalette.coral)
     private let pickupsReadout = HUDReadout(
-        title: "Осталось купюр", icon: "tray.full", suffix: "КУПЮРЫ", tint: HUDPalette.gold)
+        title: "Уцелевшие здания", icon: "building.2.fill", suffix: "ГОРОД", tint: HUDPalette.gold)
+    private let timerReadout = HUDReadout(title: "До конца миссии", icon: "clock.fill", tint: HUDPalette.gold)
     private let fpsReadout = HUDReadout(title: "Кадров в секунду", suffix: "FPS", tint: HUDPalette.text)
 
     private let fireButton = HUDButton(title: "Огонь", icon: "scope", tint: HUDPalette.coral, prominent: true)
@@ -75,12 +76,14 @@ final class CityHUD: UIView {
         return hit === self ? nil : hit
     }
 
-    func setStats(cash: Int, health: Int, fps: Int, hostiles: Int, moneyRemaining: Int) {
+    func setStats(cash: Int, health: Int, fps: Int, bossHealth: Int, cityPercent: Int, seconds: Int) {
         cashReadout.update("$\(cash)")
         healthReadout.update("\(health)%")
         healthReadout.setTint(health > 25 ? HUDPalette.mint : HUDPalette.coral)
-        dronesReadout.update(String(hostiles))
-        pickupsReadout.update(String(moneyRemaining))
+        dronesReadout.update("\(bossHealth)%")
+        pickupsReadout.update("\(cityPercent)%")
+        timerReadout.update(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+        timerReadout.setTint(seconds <= 60 ? HUDPalette.coral : HUDPalette.gold)
         fpsReadout.update(fps > 0 ? String(fps) : "—")
     }
 
@@ -111,7 +114,7 @@ final class CityHUD: UIView {
         if let name { vehicleCaption.setTitle(name) }
     }
 
-    func setOutcome(_ outcome: Outcome) {
+    func setOutcome(_ outcome: Outcome, detail: String = "") {
         guard displayedOutcome != outcome else { return }
         displayedOutcome = outcome
         let isPlaying = outcome == .playing
@@ -122,11 +125,11 @@ final class CityHUD: UIView {
         case .won:
             outcomeTitle.text = "Задание выполнено"
             outcomeTitle.textColor = HUDPalette.mint
-            outcomeDetail.text = "Все дроны выключены, деньги собраны."
+            outcomeDetail.text = detail
         case .lost:
             outcomeTitle.text = "Игра окончена"
             outcomeTitle.textColor = HUDPalette.coral
-            outcomeDetail.text = "Здоровье закончилось."
+            outcomeDetail.text = detail
         }
 
         if !isPlaying {
@@ -164,7 +167,7 @@ final class CityHUD: UIView {
 
     private func buildLayout() {
         let leftReadouts = UIStackView(arrangedSubviews: [cashReadout, healthReadout])
-        let rightReadouts = UIStackView(arrangedSubviews: [dronesReadout, pickupsReadout, fpsReadout])
+        let rightReadouts = UIStackView(arrangedSubviews: [dronesReadout, pickupsReadout, timerReadout, fpsReadout])
         let actions = UIStackView(arrangedSubviews: [carButton, fireButton])
         for stack in [leftReadouts, rightReadouts, actions] {
             stack.spacing = 7
