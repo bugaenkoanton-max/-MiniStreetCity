@@ -83,6 +83,13 @@ final class CityScene {
     private var lastPedestrianCount = 0
     private var recoil: Float = 0
     private var trackTravel: Float = 0
+    private var renderedTrackTravel: Float?
+    private var tankTracks: [[Entity]] = []
+    private var tankTurret: Entity?
+    private var tankBarrel: Entity?
+    private var helicopterRotor: Entity?
+    private var helicopterTailRotor: Entity?
+    private var renderedRotorAngle: Float?
     private var rotorAngle: Float = 0
     private var rotorSpeed: Float = 0
     private var flightPitch: Float = 0
@@ -158,6 +165,15 @@ final class CityScene {
             .tank: CityExtras.tank(),
             .helicopter: CityExtras.helicopter(),
         ]
+        if let tank = vehicles[.tank] {
+            tankTracks = ["tank-track-left", "tank-track-right"].compactMap { name in
+                tank.findEntity(named:name).map { Array($0.children) }
+            }
+            tankTurret = tank.findEntity(named:"tank-turret")
+            tankBarrel = tank.findEntity(named:"tank-barrel")
+        }
+        helicopterRotor = vehicles[.helicopter]?.findEntity(named:"rotor")
+        helicopterTailRotor = vehicles[.helicopter]?.findEntity(named:"tail-rotor")
         for (id, entity) in vehicles {
             if streetWheelRadii[id] != nil {
                 var wheels: [StreetWheel] = []
@@ -242,9 +258,15 @@ final class CityScene {
                     usesDriverSteering: game.drivenVehicle == id)
                 streetPreviousPose[id] = vehicle
                 streetWheelRoll[id] = motion.roll
-                for wheel in wheels {
-                    wheel.steering.orientation = orientation(wheel.front ? motion.steering : 0)
-                    wheel.spin.orientation = simd_quatf(angle: motion.roll, axis: [1,0,0])
+                // The driver's steering and wheel roll can remain unchanged for
+                // long periods while parked. Skip redundant component writes.
+                if prior == nil || prior?.position != vehicle.position ||
+                    prior?.yaw != vehicle.yaw || prior?.steeringAngle != vehicle.steeringAngle ||
+                    abs(vehicle.speed) > 0.001 || abs(prior?.speed ?? 0) > 0.001 {
+                    for wheel in wheels {
+                        wheel.steering.orientation = orientation(wheel.front ? motion.steering : 0)
+                        wheel.spin.orientation = simd_quatf(angle: motion.roll, axis: [1,0,0])
+                    }
                 }
             }
             if id == .tank {
@@ -252,14 +274,16 @@ final class CityScene {
                 tankKick = max(0, tankKick - delta * 5)
                 tankYaw = vehicle.yaw
                 let relativeYaw = game.drivenVehicle == .tank ? yaw - vehicle.yaw : 0
-                entity.findEntity(named: "tank-turret")?.orientation = orientation(relativeYaw)
-                entity.findEntity(named: "tank-barrel")?.position.z = tankKick * 0.19
-                for name in ["tank-track-left", "tank-track-right"] {
-                    guard let track = entity.findEntity(named: name) else { continue }
-                    for (index, tread) in track.children.enumerated() {
-                        let pose = VehicleVisualMotion.trackPose(travel: trackTravel, index: index, count: track.children.count)
-                        tread.position = [0, pose.y, pose.z]
-                        tread.orientation = simd_quatf(angle: pose.pitch, axis: [1,0,0])
+                tankTurret?.orientation = orientation(relativeYaw)
+                tankBarrel?.position.z = tankKick * 0.19
+                if renderedTrackTravel != trackTravel {
+                    renderedTrackTravel = trackTravel
+                    for track in tankTracks {
+                        for (index,tread) in track.enumerated() {
+                            let pose = VehicleVisualMotion.trackPose(travel:trackTravel,index:index,count:track.count)
+                            tread.position = [0,pose.y,pose.z]
+                            tread.orientation = simd_quatf(angle:pose.pitch,axis:[1,0,0])
+                        }
                     }
                 }
             } else if id == .helicopter {
@@ -269,8 +293,11 @@ final class CityScene {
                 entity.orientation = orientation(vehicle.yaw) * simd_quatf(angle: -flightPitch, axis: [1,0,0])
                 rotorSpeed = VehicleVisualMotion.rotorSpeed(previous: rotorSpeed, running: running, delta: delta)
                 rotorAngle = (rotorAngle + rotorSpeed * delta).truncatingRemainder(dividingBy: 2 * .pi)
-                entity.findEntity(named: "rotor")?.orientation = simd_quatf(angle: rotorAngle, axis: [0,1,0])
-                entity.findEntity(named: "tail-rotor")?.orientation = simd_quatf(angle: rotorAngle * 3, axis: [1,0,0])
+                if renderedRotorAngle != rotorAngle {
+                    renderedRotorAngle = rotorAngle
+                    helicopterRotor?.orientation = simd_quatf(angle:rotorAngle,axis:[0,1,0])
+                    helicopterTailRotor?.orientation = simd_quatf(angle:rotorAngle*3,axis:[1,0,0])
+                }
             }
         }
         let primaryCar = game.vehicle(.cityCar)
@@ -574,6 +601,8 @@ final class CityScene {
         streetPreviousPose.removeAll()
         streetWheelRoll.removeAll()
         trackTravel = 0
+        renderedTrackTravel = nil
+        renderedRotorAngle = nil
         rotorAngle = 0
         rotorSpeed = 0
         flightPitch = 0

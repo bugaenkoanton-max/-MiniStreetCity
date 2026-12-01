@@ -30,3 +30,18 @@ public struct FrameTiming: Sendable {
         histogram[min(100,Int(ms / 5))] += 1
     }
 }
+
+/// Separates the first wall-clock second of callbacks from subsequent samples.
+/// The crossing interval stays in startup; later stalls are never discarded.
+public struct SessionFrameTiming: Sendable {
+    public private(set) var startup = FrameTiming()
+    public private(set) var steady = FrameTiming()
+    public private(set) var total = FrameTiming()
+    public init() {}
+    public mutating func record(seconds interval: Double) {
+        guard interval.isFinite, interval > 0, interval <= 60 else { return }
+        if startup.seconds < 1 { startup.record(seconds:interval) }
+        else { steady.record(seconds:interval) }
+        total.record(seconds:interval)
+    }
+}

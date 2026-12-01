@@ -24,7 +24,7 @@ final class GameViewController: UIViewController {
     private var statsTime: Double = 0
     private var statsFrames = 0
     private var fps = 0
-    private var frameTiming = FrameTiming()
+    private var frameTiming = SessionFrameTiming()
     private var purchaseMessageTime: Float = 0
     private var blasterMenuOpen = false
 
@@ -171,7 +171,7 @@ final class GameViewController: UIViewController {
             resetClock = false
             statsTime = 0
             statsFrames = 0
-            frameTiming = FrameTiming()
+            frameTiming = SessionFrameTiming()
             return
         }
 
@@ -339,8 +339,10 @@ final class GameViewController: UIViewController {
         do {
             try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
             let receipt = documents.appendingPathComponent("ministreet-capture-ready.txt")
-            let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f",
-                frameTiming.count,frameTiming.averageFPS,frameTiming.p95UpperMilliseconds,frameTiming.maximumMilliseconds)
+            let total=frameTiming.total, startup=frameTiming.startup, steady=frameTiming.steady
+            let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f startupSamples=%d startupMaxMs=%.1f steadySamples=%d steadyFPS=%.1f steadyP95msUpper=%d steadyMaxMs=%.1f",
+                total.count,total.averageFPS,total.p95UpperMilliseconds,total.maximumMilliseconds,
+                startup.count,startup.maximumMilliseconds,steady.count,steady.averageFPS,steady.p95UpperMilliseconds,steady.maximumMilliseconds)
             try (message + " " + city.captureAssetReport + timing).write(to: receipt, atomically: true, encoding: .utf8)
             captureFinished = true
         } catch {

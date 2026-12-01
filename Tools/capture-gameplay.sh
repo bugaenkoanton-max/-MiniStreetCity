@@ -119,6 +119,10 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
         echo "Frame callback metrics missing" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"startupSamples="* || "$receipt_text" != *"steadySamples="* ]]; then
+        echo "Separate startup and steady-state timing missing" >&2
+        failed=1
+    fi
     if [[ "$stage" == collapse && "$receipt_text" != *"collisionRemoved=true rubbleVisible=true"* ]]; then
         echo "Full destruction fixture did not finish" >&2
         failed=1
