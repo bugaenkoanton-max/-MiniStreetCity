@@ -72,7 +72,7 @@ public enum BossBlaster: String, CaseIterable, Hashable, Sendable {
     var damage: Int {
         switch self {
         case .pulse: 1
-        case .rapid: 3
+        case .rapid: 1
         case .charged: 6
         }
     }
@@ -81,7 +81,7 @@ public enum BossBlaster: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .pulse: 0.23
         case .rapid: 0.15
-        case .charged: 0.65
+        case .charged: 0.95
         }
     }
 }

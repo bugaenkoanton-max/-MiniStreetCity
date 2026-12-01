@@ -172,6 +172,19 @@ final class BossMissionIntegrationTests: XCTestCase {
     // Controlled full-health encounters with perfect automatic aim, not a human
     // playtest or a traversal from the normal spawn. Report balance evidence
     // without forcing every stationary strategy to win.
+    func testBossBlasterSustainedDamageIsBalanced() {
+        let starter = Float(BossBlaster.pulse.damage) / BossBlaster.pulse.cooldown
+        for weapon in [BossBlaster.rapid,.charged] {
+            let rate = Float(weapon.damage)/weapon.cooldown
+            XCTAssertGreaterThan(rate,starter)
+            XCTAssertLessThanOrEqual(rate,starter*1.6)
+            let shots = Int(ceil(100.0/Double(weapon.damage)))
+            XCTAssertGreaterThanOrEqual(Float(shots-1)*weapon.cooldown,14)
+        }
+        XCTAssertLessThan(BossBlaster.rapid.cooldown,BossBlaster.pulse.cooldown)
+        XCTAssertGreaterThan(BossBlaster.charged.damage,BossBlaster.rapid.damage)
+    }
+
     func testFullHealthCombatReportsBalanceAndConservesDamage() {
         for weapon in BossBlaster.allCases {
             var game = GameState(bossMissionEnabled:true)
@@ -200,6 +213,12 @@ final class BossMissionIntegrationTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(shots,hits)
             XCTAssertEqual(boss.health,max(0,100-hits*weapon.damage))
             XCTAssertEqual(game.money,game.isVictory ? boss.reward : 0)
+            // Keep the proven starter encounter winnable. Upgrades must not
+            // restore the previous five-second full-health victory.
+            if weapon == .pulse { XCTAssertTrue(game.isVictory) }
+            if game.isVictory && weapon != .pulse {
+                XCTAssertGreaterThanOrEqual(elapsed,14)
+            }
             let outcome = game.isVictory ? "win" : (game.isGameOver ? "loss" : "unfinished")
             print("BALANCE weapon=\(weapon.rawValue) outcome=\(outcome) elapsed=\(elapsed) shots=\(shots) hits=\(hits) bossHP=\(boss.health) playerHP=\(game.player.health) buildings=\(boss.standingCount)/\(boss.buildings.count) reward=\(game.money)")
         }
