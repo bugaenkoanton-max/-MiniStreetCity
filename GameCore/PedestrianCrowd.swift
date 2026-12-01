@@ -12,6 +12,8 @@ public struct PedestrianState: Identifiable, Sendable {
     var direction: Float = 1
     var alarm: Float = 0
     var startled: Float = 0
+    var escapeDirection: SIMD2<Float> = .zero
+    var avoidanceSide: Float = 0
 }
 
 /// Small deterministic crowd, stepped at 20 Hz independently of the render rate.
@@ -66,6 +68,26 @@ struct PedestrianCrowd: Sendable {
         }
     }
 
+    /// Moving traffic is threatening only when its predicted path approaches
+    /// the pedestrian. A parked vehicle remains a solid obstacle, not a panic source.
+    static func trafficThreat(person: SIMD2<Float>, car: CarState) -> SIMD2<Float>? {
+        guard car.altitude < 3, abs(car.speed) > 1 else { return nil }
+        let velocity = forward(car.yaw) * car.speed
+        let relative = person - car.position
+        let speedSquared = dot(velocity, velocity)
+        let approach = dot(relative, velocity) / max(0.001, speedSquared)
+        guard approach > 0 else { return nil }
+        let future = car.position + velocity * min(0.8, approach)
+        let separation = person - future
+        let distance = length(separation)
+        let clearance: Float = 2.8
+        guard distance < clearance, length(relative) < 4 + abs(car.speed)*0.8 else { return nil }
+        if distance > 0.01 { return separation / distance * (1 + (clearance-distance)/clearance) }
+        // Exact path intersection: choose a stable lateral direction.
+        let side = SIMD2<Float>(-velocity.y, velocity.x)
+        return side / max(0.001, length(side))
+    }
+
     mutating func alertContact(at position: SIMD2<Float>, yaw: Float, primary: Bool) {
         for i in members.indices {
             let point = members[i].position
@@ -77,7 +99,11 @@ struct PedestrianCrowd: Sendable {
                 members[i].activity = .startled
                 members[i].speed = 0
                 // Face away from the stopped vehicle, then retreat.
-                if length(point - position) > 0.01 { members[i].yaw = heading(point - position) }
+                let offset = point - position
+                if length(offset) > 0.01 {
+                    members[i].escapeDirection = offset / length(offset)
+                    members[i].yaw = heading(offset)
+                }
             }
         }
     }
@@ -88,6 +114,9 @@ struct PedestrianCrowd: Sendable {
         accumulated += min(delta, 0.1)
         while accumulated >= 0.05 {
             accumulated -= 0.05
+            // Snapshot only actual contact reactions; indirect alarms do not
+            // propagate recursively and cannot keep the whole crowd in panic.
+            let startledNeighbors = members.filter { $0.startled > 0 }
             for index in members.indices {
                 var person = members[index]
                 person.alarm = max(0, person.alarm - 0.05)
@@ -102,15 +131,20 @@ struct PedestrianCrowd: Sendable {
                     }
                 }
                 for key in VehicleID.allCases {
-                    guard let car = fleet[key], car.altitude < 3 else { continue }
-                    let projected = car.position + forward(car.yaw) * (car.speed * 0.55)
-                    let offset = person.position - projected
+                    guard let car = fleet[key],
+                          let threat = Self.trafficThreat(person:person.position,car:car) else { continue }
+                    away += threat
+                    person.alarm = max(person.alarm, 1.3)
+                }
+                for neighbor in startledNeighbors where neighbor.id != person.id {
+                    let offset = person.position - neighbor.position
                     let distance = length(offset)
-                    if distance > 0.01 && distance < (abs(car.speed) > 1 ? 5.5 : 2.8) {
-                        away += offset / distance * (1 + max(0, 5 - distance) / 5)
-                        person.alarm = max(person.alarm, 1.3)
+                    if distance > 0.01 && distance < 4 {
+                        away += offset / distance * 0.6
+                        person.alarm = max(person.alarm, 0.9)
                     }
                 }
+                if length(away) > 0.05 { person.escapeDirection = away / length(away) }
                 if person.startled > 0 {
                     person.activity = .startled; person.speed = 0
                     members[index] = person
@@ -119,7 +153,7 @@ struct PedestrianCrowd: Sendable {
                 let fleeing = person.alarm > 0
                 var desired = SIMD2<Float>.zero
                 if fleeing {
-                    desired = length(away) > 0.05 ? away / length(away) : forward(person.yaw)
+                    desired = length(person.escapeDirection) > 0.05 ? person.escapeDirection : forward(person.yaw)
                 } else {
                     if abs(person.position[person.routeAxis]) >= layout.halfExtent - 9 {
                         person.direction = person.position[person.routeAxis] > 0 ? -1 : 1
@@ -128,14 +162,20 @@ struct PedestrianCrowd: Sendable {
                     desired[1 - person.routeAxis] = max(-1, min(1, person.lane - person.position[1 - person.routeAxis]))
                     desired /= max(1, length(desired))
                 }
-                let speed: Float = fleeing ? 3.25 : 1.0 + Float(person.id % 4) * 0.14
+                let targetSpeed: Float = fleeing ? 3.25 : 1.0 + Float(person.id % 4) * 0.14
+                // Accelerate progressively; stop immediately if no clear step.
+                let speed = min(targetSpeed, person.speed + (fleeing ? 0.55 : 0.20))
                 let side = SIMD2(-desired.y, desired.x)
-                let candidates = [desired, (desired + side) * 0.7071, (desired - side) * 0.7071, side, -side]
+                let preference: Float = person.avoidanceSide == 0 ? (person.id%2 == 0 ? 1 : -1) : person.avoidanceSide
+                let preferred = side * preference
+                let candidates: [SIMD2<Float>] = [desired, (desired + preferred) * 0.7071,
+                    (desired - preferred) * 0.7071, preferred, -preferred]
                 var moved = false
-                for direction in candidates {
+                for (choice,direction) in candidates.enumerated() {
                     let next = person.position + direction * (speed * 0.05)
                     if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
                         person.position = next; person.yaw = heading(direction)
+                        person.avoidanceSide = choice == 0 ? 0 : (choice == 1 || choice == 3 ? preference : -preference)
                         person.activity = fleeing ? .fleeing : .walking
                         person.speed = speed; moved = true; break
                     }

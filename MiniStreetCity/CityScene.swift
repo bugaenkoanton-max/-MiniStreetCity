@@ -58,6 +58,7 @@ final class CityScene {
     private var buildingDetails: [BuildingDetail] = []
     private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
+    private var pedestrianRenderYaw: [Int:Float] = [:]
     private let destructionArt = BuildingDestructionArt()
     private var bossAttackPulse: Float = 0
     private var bossVisualAttack: BossMission.Attack?
@@ -241,8 +242,12 @@ final class CityScene {
             figure.root.position = world(person.position)
             let startled = person.activity == .startled
             let lean: Float = startled ? -0.26 : (person.activity == .fleeing ? 0.14 : 0)
-            figure.root.orientation = orientation(person.yaw) * simd_quatf(angle: lean, axis: [1,0,0])
-            let stride = person.speed == 0 ? Float(0) : (person.activity == .fleeing ? 0.64 : 0.27)
+            let oldYaw = pedestrianRenderYaw[i] ?? person.yaw
+            let turn = (person.yaw-oldYaw).remainder(dividingBy:2 * .pi)
+            let visualYaw = oldYaw + turn * min(1,delta*12)
+            pedestrianRenderYaw[i] = visualYaw
+            figure.root.orientation = orientation(visualYaw) * simd_quatf(angle:lean,axis:[1,0,0])
+            let stride = min(0.64,person.speed*0.20)
             figure.pose(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i), stride: stride, lift: startled ? -0.08 : 0)
         }
         activeVisualVehicle = game.drivenVehicle
@@ -590,6 +595,7 @@ final class CityScene {
     func reset() {
         lastDetailFocus = nil
         previousBuildingHealth.removeAll()
+        pedestrianRenderYaw.removeAll()
         destructionArt.reset()
         bossAttackPulse = 0
         bossVisualAttack = nil

@@ -24,6 +24,37 @@ final class PedestrianCrowdTests: XCTestCase {
         XCTAssertTrue(layout.isClear(at: crowd.members[0].position, radius: PedestrianCrowd.radius))
     }
 
+    func testMovingTrafficThreatIsDirectionalAndParkedCarDoesNotScare() {
+        guard var car = Traffic.initialFleet[.cityCar] else { return XCTFail("Missing primary car") }
+        car.position = .zero
+        car.yaw = 0
+        car.speed = 0
+        XCTAssertNil(PedestrianCrowd.trafficThreat(person:[0,-5],car:car))
+        car.speed = 10
+        XCTAssertNotNil(PedestrianCrowd.trafficThreat(person:[0,-5],car:car))
+        XCTAssertNil(PedestrianCrowd.trafficThreat(person:[0,5],car:car))
+        XCTAssertNil(PedestrianCrowd.trafficThreat(person:[8,-5],car:car))
+        car.speed = -10
+        XCTAssertNotNil(PedestrianCrowd.trafficThreat(person:[0,5],car:car))
+        car.altitude = 4
+        XCTAssertNil(PedestrianCrowd.trafficThreat(person:[0,5],car:car))
+    }
+
+    func testContactAlertsNearbyPeopleButNotDistantCrowd() {
+        var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
+        crowd.members = [
+            PedestrianState(id:0,position:[0,-2.5]),
+            PedestrianState(id:1,position:[3,-2.5]),
+            PedestrianState(id:2,position:[10,0])
+        ]
+        crowd.alertContact(at:.zero,yaw:0,primary:true)
+        crowd.update(delta:0.05,layout:layout,fleet:[:],player:nil,boss:nil)
+        XCTAssertEqual(crowd.members[1].activity,.fleeing)
+        XCTAssertEqual(crowd.members[2].activity,.walking)
+        for _ in 0..<80 { crowd.update(delta:0.05,layout:layout,fleet:[:],player:nil,boss:nil) }
+        XCTAssertNotEqual(crowd.members[1].activity,.fleeing)
+    }
+
     func testContactBlocksVehicleAndTriggersBriefNonGraphicReaction() {
         var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
         crowd.members = [PedestrianState(id: 0, position: SIMD2(0,-2.5))]
