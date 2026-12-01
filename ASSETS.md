@@ -39,3 +39,5 @@ Stage 4 street vehicle pass: original procedural rim, spoke, steering pivot and 
 Stage 5 cosmetic damage: original procedural scuff and crack marks, reversible runtime material/transform variations in VehicleDamageArt.swift. No original Mustang USDZ modifications or additional external resources.
 
 Stage 6 intermediate kaiju: original cross-section body geometry, dorsal plates and articulated tail/limb/head shapes in BossPreview.swift, original procedural animation policy in BossVisualMotion.swift. No downloaded monster meshes or movie assets; not a final cinematic model.
+
+Stage 6 destruction/audio: original procedural facade marks, decorative rubble and bounded debris/dust in BuildingDestructionArt.swift; synthesized original roar and collapse effects in GameAudio.swift. No third-party movie sounds or assets.

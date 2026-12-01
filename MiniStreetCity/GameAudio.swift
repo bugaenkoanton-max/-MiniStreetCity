@@ -5,10 +5,14 @@ import GameCore
 /// Small original, synthesized offline effects. No recordings, network, or third-party audio.
 @MainActor
 final class GameAudio {
-    private enum Voice: CaseIterable { case road, heavy, rotor, pulse, impact }
+    private enum Voice: CaseIterable { case road, heavy, rotor, pulse, impact, roar, collapse }
     private var players: [Voice: AVAudioPlayer] = [:]
     private var prepared = false
     private var current: Voice?
+    private var bossSerial=0
+    private var playerStrikeSerial=0
+    private var standingCount:Int?
+    private var roarCooldown:Float=0
 
     private func prepare() {
         guard !prepared else { return }
@@ -62,6 +66,32 @@ final class GameAudio {
         }
     }
 
+    func updateBoss(_ mission:BossMission?, listener:SIMD2<Float>, delta:Float) {
+        guard let mission else { return }
+        roarCooldown=max(0,roarCooldown-delta)
+        let attack=mission.attackSerial != bossSerial || mission.playerAttackSerial != playerStrikeSerial
+        let destroyed=standingCount.map { mission.standingCount < $0 } ?? false
+        bossSerial=mission.attackSerial;playerStrikeSerial=mission.playerAttackSerial;standingCount=mission.standingCount
+        let offset=mission.position-listener
+        let distance=sqrt(offset.x*offset.x+offset.y*offset.y)
+        let attenuation=max(0,1-distance/95)
+        guard attenuation>0.02 else { return }
+        if destroyed {
+            prepare()
+            if let p=players[.collapse] { p.stop();p.currentTime=0;p.rate=1;p.volume=0.28*attenuation;p.play() }
+        }
+        if (attack || mission.warningPosition != nil),roarCooldown<=0 {
+            roarCooldown=3.2
+            prepare()
+            if let p=players[.roar] { p.stop();p.currentTime=0;p.rate=0.95;p.volume=0.35*attenuation;p.play() }
+        }
+    }
+
+    func resetMission() {
+        stop()
+        bossSerial=0;playerStrikeSerial=0;standingCount=nil;roarCooldown=0
+    }
+
     private func stopLoop() {
         if let current { players[current]?.stop(); players[current]?.currentTime = 0 }
         current = nil
@@ -74,7 +104,7 @@ final class GameAudio {
 
     private static func wave(_ voice: Voice) -> Data {
         let rate = 22050
-        let seconds: Double = voice == .pulse ? 0.22 : (voice == .impact ? 0.35 : 1.0)
+        let seconds: Double = voice == .roar ? 1.7 : (voice == .collapse ? 0.95 : (voice == .pulse ? 0.22 : (voice == .impact ? 0.35 : 1.0)))
         let count = Int(Double(rate) * seconds)
         var seed: UInt32 = 42
         var filtered = 0.0
@@ -102,6 +132,14 @@ final class GameAudio {
                 value = (noise*0.30 + 0.38*sin(phase*75)) * exp(-t*27) * min(1,t*500)
             case .impact:
                 value = (filtered*0.65 + 0.22*sin(phase*39)) * exp(-t*15) * min(1,t*300)
+            case .roar:
+                let envelope=min(1,t*8,(seconds-t)*2.5)
+                let bend=2*Double.pi*(72*t-12*t*t)
+                let rasp=0.5+0.5*sin(phase*18)
+                value=envelope*(0.25*sin(bend)+0.13*sin(bend*2.03)+0.08*sin(bend*3.1)+filtered*0.55*rasp)
+            case .collapse:
+                let envelope=min(1,t*80)*exp(-t*3.8)
+                value=envelope*(filtered*0.82+0.27*sin(phase*34)+0.10*sin(phase*61))
             }
             let clipped = max(-0.95, min(0.95, value))
             var sample = Int16(clipped * 32767).littleEndian

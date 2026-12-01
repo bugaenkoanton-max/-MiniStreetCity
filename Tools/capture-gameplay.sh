@@ -47,7 +47,7 @@ container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
 
-for stage in walking parked driving boarding alighting damage; do
+for stage in walking parked driving boarding alighting damage boss; do
     rm -f "$receipt"
     launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
     pid=${launch##*: }

@@ -43,6 +43,7 @@ final class CityScene {
     private var buildingDetails: [BuildingDetail] = []
     private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
+    private let destructionArt = BuildingDestructionArt()
     private var bossAttackPulse: Float = 0
     private var bossVisualAttack: BossMission.Attack?
     private var bossDefeatProgress: Float = 0
@@ -317,6 +318,7 @@ final class CityScene {
             entity.orientation = orientation(time * 1.9 + Float(pickup.id))
         }
 
+        destructionArt.step(delta:delta)
         for index in damageSmoke.indices {
             damageSmoke[index].age += delta
             let age = damageSmoke[index].age
@@ -386,7 +388,7 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) damageGroups=\(damageGroups) bossRig=\(bossRigOK)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) damageGroups=\(damageGroups) bossRig=\(bossRigOK) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
@@ -394,6 +396,13 @@ final class CityScene {
         guard let art = vehicleDamageArt[.cityCar], art.hasPaint, art.hasGlass, art.hasLight else { return false }
         art.apply(condition: 20)
         return art.level == .severe
+    }
+
+    func inspectBoss() {
+        let target=boss.position+[0,7.2,0]
+        let facing=boss.orientation.act(SIMD3<Float>(0,0,-1))
+        let eye=target+facing*24+[12,5,0]
+        camera.look(at:target,from:eye,relativeTo:root)
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -498,6 +507,7 @@ final class CityScene {
     func reset() {
         lastDetailFocus = nil
         previousBuildingHealth.removeAll()
+        destructionArt.reset()
         bossAttackPulse = 0
         bossVisualAttack = nil
         bossDefeatProgress = 0
@@ -560,8 +570,12 @@ final class CityScene {
             }
         }
         for (index, building) in mission.buildings.enumerated() {
-            buildingEntities[index]?.isEnabled = building.health > 0
-            if index < previousBuildingHealth.count, previousBuildingHealth[index] > building.health {
+            let hit = index < previousBuildingHealth.count && previousBuildingHealth[index] > building.health
+            if let entity = buildingEntities[index], CityLayout.downtown.buildings.indices.contains(index) {
+                destructionArt.update(index:index,lot:CityLayout.downtown.buildings[index],
+                    health:building.health,maximum:building.maximumHealth,hit:hit,building:entity,root:root)
+            }
+            if hit {
                 bossAttackPulse = 1
                 bossVisualAttack = mission.lastAttack
                 let lot = CityLayout.downtown.buildings[index]
@@ -572,10 +586,14 @@ final class CityScene {
                 if mission.lastAttack == .fire {
                     let start = boss.findEntity(named: "boss-breath-origin")?.position(relativeTo: root) ?? world(mission.position, y: 12)
                     let end = world(lot.position, y: min(lot.height, 8))
-                    for i in 1...6 {
-                        let flame = CityArt.sphere(radius: 0.65 + Float(i) * 0.1, color: 0xFFAD47)
-                        flame.position = start + (end - start) * (Float(i) / 7)
-                        addEffect(flame, for: 0.3)
+                    for i in 1...8 where effects.count < 48 {
+                        let f=Float(i)/9
+                        let radius:Float=0.44+f*0.75
+                        let flame=CityArt.roundedBox([radius,radius,1.5],at:start+(end-start)*f,
+                            color:i%2==0 ? 0xFFD16A:0xFF8A32,radius:radius*0.35)
+                        let axis=end-start
+                        if simd_length_squared(axis)>0.001 { flame.orientation=simd_quatf(from:[0,0,1],to:simd_normalize(axis)) }
+                        addEffect(flame,for:0.24+f*0.18)
                     }
                 }
             }
