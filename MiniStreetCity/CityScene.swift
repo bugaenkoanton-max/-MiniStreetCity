@@ -280,7 +280,9 @@ final class CityScene {
         let farCount = buildingDetails.filter { $0.far.isEnabled }.count
         let lodOK = nearCount > 0 && farCount > 0 &&
             buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount)"
+        let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
+        let greeneryOK = landscapeCount >= 10
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {

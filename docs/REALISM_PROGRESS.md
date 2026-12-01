@@ -7,7 +7,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
-| 3 | In progress — coastal palette, street details, facade variation and tested-policy LOD implementation; final CI and device visual review pending |
+| 3 | In progress — 0.6.4 tested LOD, new storefront/vegetation pass pending CI and visual review |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
 | 6 | Pending |
@@ -73,3 +73,8 @@ Next: validate stage 3 graphics build and captures; stage 2 photos/device visual
 - Refined the distant building meshes to match near facade window positions using batched quads rather than full glazing strips; keeps original building positions, size, collision and destruction parent IDs. Added approach stop bars, sidewalk paving edges and symmetric street drains. No new exterior obstacles or vehicle/character asset edits.
 - Moved LOD selection to testable CityVisualPolicy: measures distance to building volume, refreshes after vertical or horizontal travel, retains 70/82 m hysteresis, avoids redundant entity writes. Added two unit tests and simulator capture assertions for mutually exclusive near/far groups. New tests not yet run at this checkpoint.
 - Development 0.6.4 (19), candidate preview 0.6.4 (20). CI requested. Device visual quality/FPS and photo likeness remain unverified. Planning estimate 90/70/55/0/0/0/0, equal-weight overall 31%. Codex credits 0. Next: verify city build, review captures if accessible, then proceed with remaining city polish or stage 4 if appropriate.
+
+## 2026-12-01 — Stage 3 storefront and greenery pass
+- Run 46732132396 completed successfully: full gameplay tests including both new CityVisualPolicy tests, simulator/iPhone compilation, verified IPA (15531619980) and five simulator capture receipts (15533209801). Driving receipt: cityLOD=true, 12 near and 22 far buildings; 3 seated candidate rigs. This confirms runtime switching, not measured phone performance or visual quality.
+- Added variable palm height and spread using the existing licensed palm asset, with original curved two-sided ornamental leaf meshes inside the existing beds; batch foliage by three colors. Ground-level windows are wider on three facade styles, with lintel bands; matching distant openings preserve the facade silhouette. Navigation, collision map, destruction parent IDs, character models and Mustang unchanged.
+- Added capture receipt for landscaping presence and a mandatory CI assertion. No new external assets; original geometry recorded in ASSETS.md. New changes not yet compiled or visually inspected at checkpoint. Development version 0.6.5 (21), candidate preview 0.6.5 (22), CI requested. Estimate 90/70/70/0/0/0/0, equal-weight overall 33%. Codex credits used 0. Next: verify new build, assess city appearance on device; if acceptable proceed to stage 4 without waiting for photo likeness.

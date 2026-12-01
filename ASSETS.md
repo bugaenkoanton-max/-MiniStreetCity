@@ -27,3 +27,5 @@
 
 ## Stage 2 provisional age-12 preview assets
 The 0.6.2 (16) CI-only preview replaces the three existing character USDZs in the isolated build checkout with candidates generated using the same pinned Ara/MakeHuman/CMU pipeline and source attribution above. Original authored yellow bucket hat and seam: Tools/Realism/ministreet-bucket-hat.ts, project-authored geometry. Generated clothing uses the pinned Ara procedural material tools; no facial photographs or external face assets were used. GLB generation run 46725526238, USDZ conversion run 46726404192, preview packaging run 46728401309. Original bundled assets in Git are unchanged; candidate likeness and visual seating remain unverified.
+
+Stage 3 landscape addition: project-authored procedural ornamental leaf geometry and storefront variations in MiniStreetCity/CityArt.swift. Existing CC0 palm asset and PBR maps retain the attribution above; no new third-party assets.

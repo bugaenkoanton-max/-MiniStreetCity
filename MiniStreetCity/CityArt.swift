@@ -168,6 +168,9 @@ enum CityArt {
         let root = Entity()
         let mesh = CityMesh()
         let treeTemplate = imported("street-tree", height: 5.1)
+        let planting = Entity()
+        planting.name = "city-landscaping"
+        let foliageMesh = CityMesh()
         let edge = layout.halfExtent
         let width = layout.roadWidth
         let roadEnd = edge * 2
@@ -214,14 +217,20 @@ enum CityArt {
                         tree.position = [tx, 0, tz]
                         let variation = tx * 0.13 + tz * 0.07
                         tree.orientation = simd_quatf(angle: variation, axis: [0, 1, 0])
-                        tree.scale *= 1 + 0.13 * sin(variation)
-                        root.addChild(tree)
+                        let spread = 1 + 0.12 * cos(variation * 1.7)
+                        let stature = 1 + 0.20 * sin(variation)
+                        tree.scale *= SIMD3<Float>(spread, stature, spread)
+                        planting.addChild(tree)
+                        addPlanterFoliage(foliageMesh, x: tx, z: tz, variation: variation)
                     } else {
                         addTree(mesh, x: tx, z: tz)
                     }
                 }
             }
         }
+
+        for entity in foliageMesh.entities() { planting.addChild(entity) }
+        root.addChild(planting)
 
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
         let facades: [UInt32] = [0xE6C9A7, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD, 0xF2D5BA]
@@ -344,6 +353,33 @@ enum CityArt {
         mesh.add([0.25, 0.05, 0.15], [x - 0.3, 3.09, z], 0xFFF1BD, glow: true)
     }
 
+    // Original low ornamental plants within the existing 1.45-metre palm beds.
+    // Curved leaf geometry is batched across the city rather than separate entities.
+    private static func addPlanterFoliage(_ mesh: CityMesh, x: Float, z: Float, variation: Float) {
+        let palette: [UInt32] = [0x416B3F, 0x638A4D, 0x78984D]
+        for cluster in 0..<4 {
+            let angle = variation + Float(cluster) * .pi / 2
+            let base = SIMD3<Float>(x + 0.43 * cos(angle), 0.035, z + 0.43 * sin(angle))
+            for index in 0..<7 {
+                let azimuth = angle + Float(index) * 2.39996
+                let direction = SIMD3<Float>(cos(azimuth), 0, sin(azimuth))
+                let cross = SIMD3<Float>(-direction.z, 0, direction.x)
+                let length: Float = 0.13 + 0.025 * Float(index % 4)
+                let height: Float = 0.19 + 0.04 * Float((cluster + index) % 3)
+                let center = base + direction * (length * 0.44) + [0, height * 0.75, 0]
+                let tip = base + direction * length + [0, height, 0]
+                let left = center + cross * 0.041
+                let right = center - cross * 0.041
+                let ridge = center + [0, 0.018, 0]
+                let tint = palette[(cluster + index) % palette.count]
+                mesh.addTriangle(base, left, ridge, color: tint, twoSided: true)
+                mesh.addTriangle(left, tip, ridge, color: tint, twoSided: true)
+                mesh.addTriangle(base, ridge, right, color: tint, twoSided: true)
+                mesh.addTriangle(ridge, tip, right, color: tint, twoSided: true)
+            }
+        }
+    }
+
     private static func addTree(_ mesh: CityMesh, x: Float, z: Float) {
         mesh.add([1.55, 0.09, 1.55], [x, 0.02, z], 0x555D40)
         mesh.add([0.20, 2.45, 0.20], [x, 1.20, z], 0x64523D)
@@ -377,8 +413,11 @@ enum CityArt {
             for column in 0..<columns {
                 let offset = ((Float(column) + 0.5) / Float(columns) - 0.5) * (size.x - 0.45)
                 for side: Float in [-1, 1] {
-                    if level == 0 && side < 0 && abs(offset) < 0.9 + windowWidth / 2 { continue }
-                    mesh.addPanel([windowWidth + 0.08, windowHeight + 0.08],
+                    let storefront = level == 0 && (variant == 0 || variant == 2 || variant == 4)
+                    let openingWidth = storefront ? windowWidth + 0.60 : windowWidth
+                    let openingHeight = storefront ? windowHeight + 0.24 : windowHeight
+                    if level == 0 && side < 0 && abs(offset) < 0.9 + openingWidth / 2 { continue }
+                    mesh.addPanel([openingWidth + 0.08, openingHeight + 0.08],
                                   [x + offset, y, z + side * (size.y / 2 + 0.04)],
                                   facing: [0,0,side], color: 0x567D91)
                 }
@@ -453,11 +492,21 @@ enum CityArt {
             for column in 0..<columns {
                 let offset = ((Float(column) + 0.5) / Float(columns) - 0.5) * (size.x - 0.45)
                 for side: Float in [-1, 1] {
-                    if level == 0 && side < 0 && abs(offset) < 0.9 + windowWidth / 2 { continue }
+                    let storefront = level == 0 && (variant == 0 || variant == 2 || variant == 4)
+                    let openingWidth = storefront ? windowWidth + 0.60 : windowWidth
+                    let openingHeight = storefront ? windowHeight + 0.24 : windowHeight
+                    if level == 0 && side < 0 && abs(offset) < 0.9 + openingWidth / 2 { continue }
                     let lit = (level + column * 3 + variant + (side < 0 ? 2 : 0)) % 5
                     let glass: UInt32 = lit == 0 ? 0x8CB9CC : (lit == 1 ? 0x657D89 : 0x567D91)
-                    addWindow(mesh, at: [x + offset, y, z + side * size.y / 2], facing: [0, 0, side],
-                              size: [windowWidth, windowHeight], trim: trim, glass: glass)
+                    let wall = SIMD3<Float>(x + offset, y, z + side * size.y / 2)
+                    let normal = SIMD3<Float>(0, 0, side)
+                    addWindow(mesh, at: wall, facing: normal,
+                              size: [openingWidth, openingHeight], trim: trim, glass: glass)
+                    if storefront {
+                        mesh.addPanel([openingWidth + 0.18, 0.18],
+                            wall + normal * 0.052 + [0, openingHeight / 2 + 0.24, 0],
+                            facing: normal, color: trim)
+                    }
                 }
             }
             for row in 0..<rows {
@@ -514,6 +563,23 @@ enum CityArt {
                 indices += [start, start + 1, start + 2, start, start + 2, start + 3]
             }
 
+            mutating func triangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, twoSided: Bool) {
+                let cross = simd_cross(b - a, c - a)
+                guard simd_length_squared(cross) > 0.000000001 else { return }
+                let n = simd_normalize(cross)
+                let start = UInt32(positions.count)
+                positions += [a, b, c]
+                normals += [n, n, n]
+                uvs += [[0,0], [0,1], [1,1]]
+                indices += [start, start + 1, start + 2]
+                if twoSided {
+                    positions += [a, c, b]
+                    normals += [-n, -n, -n]
+                    uvs += [[0,0], [1,1], [0,1]]
+                    indices += [start + 3, start + 4, start + 5]
+                }
+            }
+
             mutating func box(size: SIMD3<Float>, center: SIMD3<Float>) {
                 let x = SIMD3<Float>(size.x * 0.5, 0, 0)
                 let y = SIMD3<Float>(0, size.y * 0.5, 0)
@@ -537,6 +603,10 @@ enum CityArt {
             batches[Surface(tint: tint, glow: false), default: Geometry()].face(
                 center: center, u: [0, 0, size.y / 2], v: [size.x / 2, 0, 0], normal: [0, 1, 0]
             )
+        }
+
+        func addTriangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, color: UInt32, twoSided: Bool) {
+            batches[Surface(tint: color, glow: false), default: Geometry()].triangle(a, b, c, twoSided: twoSided)
         }
 
         func addPanel(_ size: SIMD2<Float>, _ center: SIMD3<Float>, facing: SIMD3<Float>, color: UInt32) {
