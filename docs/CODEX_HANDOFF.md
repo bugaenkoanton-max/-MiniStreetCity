@@ -22,3 +22,6 @@ Read only the relevant stage specification plus current checkpoint. Default one 
 
 ## Evidence from actual visual review
 Read [REALISM_VISUAL_REVIEW.md](REALISM_VISUAL_REVIEW.md) for the seven simulator frames from 0.7.5. The Mustang is visibly green, not red; correct only its verified paint slots without replacing its geometry. City lighting/facades and the original kaiju remain noticeably simplified. Prioritize these concrete defects over further arbitrary procedural detail. The specialist art handoff is justified by this evidence once current integration verification is resolved.
+
+### Baseline gate reached; specialist art is appropriate now
+0.7.6 (44) passed 59 tests and all eight simulator checks, including Mustang material resolution and full building collapse. Ordinary ChatGPT may continue independent fixes requested by the user, but do not use more procedural placeholder passes for the final monster. The red paint runtime correction is in 0.7.7 pending CI and image review. Keep unsigned 0.7.6 as the verified fallback.

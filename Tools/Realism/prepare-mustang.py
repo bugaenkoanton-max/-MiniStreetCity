@@ -121,7 +121,7 @@ def split_door_parts(obj, doors):
 
 
 def usd_compatible_materials():
-    set_material("carroserie", **{"Base Color": (0.009, 0.235, 0.068, 1), "Metallic": 0.36, "Roughness": 0.32})
+    set_material("carroserie", **{"Base Color": (0.503, 0.009, 0.024, 1), "Metallic": 0.36, "Roughness": 0.32})
     set_material("gray", **{"Base Color": (0.031, 0.033, 0.039, 1), "Roughness": 0.71})
     set_material("chrome", **{"Base Color": (0.61, 0.62, 0.65, 1), "Metallic": 0.83, "Roughness": 0.26})
     set_material("black_mat", **{"Base Color": (0.029, 0.031, 0.034, 1), "Metallic": 0.26, "Roughness": 0.5})

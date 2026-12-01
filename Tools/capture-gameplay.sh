@@ -103,6 +103,10 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
         echo "Stateful pedestrian crowd missing" >&2
         failed=1
     fi
+    if [[ ! "$receipt_text" =~ redPaintParts=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then
+        echo "Mustang red body paint did not resolve to a verified single-material part" >&2
+        failed=1
+    fi
     if [[ "$receipt_text" != *"bossRig=true"* ]]; then
         echo "Articulated boss nodes missing" >&2
         failed=1

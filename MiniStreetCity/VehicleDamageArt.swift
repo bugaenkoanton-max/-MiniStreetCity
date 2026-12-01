@@ -18,6 +18,8 @@ final class VehicleDamageArt {
     }
     private var parts: [Part] = []
     private var modelPaths: [String] = []
+    private let paintOverride: UIColor?
+    private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
     private(set) var level: VehicleDamage.Appearance = .pristine
     var partCount: Int { parts.count }
@@ -25,14 +27,17 @@ final class VehicleDamageArt {
     var hasGlass: Bool { parts.contains { $0.kind == .glass } }
     var hasLight: Bool { parts.contains { $0.kind == .light } }
 
-    init(root: Entity) { collect(root, inherited: nil, path: "") }
+    init(root: Entity, paintOverride: UIColor? = nil) {
+        self.paintOverride = paintOverride
+        collect(root, inherited: nil, path: "")
+    }
 
     private func collect(_ entity: Entity, inherited: Kind?, path: String) {
         let name = entity.name.lowercased()
         // Never assign imported damage to wheel assemblies or seat anchors.
         guard !name.hasPrefix("wheel_"), !name.hasPrefix("seat_") else { return }
         let currentPath = path + "/" + (name.isEmpty ? "_" : name.replacingOccurrences(of:" ",with:"_"))
-        let model = entity.components[ModelComponent.self]
+        var model = entity.components[ModelComponent.self]
         if model != nil { modelPaths.append(currentPath) }
         let declared: Kind?
         if name.hasPrefix("damage-scuffs") { declared = .scuff }
@@ -52,7 +57,23 @@ final class VehicleDamageArt {
         let resolved = declared ?? inherited
         if let kind = resolved {
             let overlay = kind == .scuff || kind == .crack
+            if kind == .paint, let paintOverride, var painted = model,
+               painted.materials.count == 1 {
+                // The exporter batches by material. Never recolor a mixed-material
+                // component or any glass/trim/wheel/seat group.
+                painted.materials = painted.materials.map { material -> any Material in
+                    var pbr = (material as? PhysicallyBasedMaterial) ?? PhysicallyBasedMaterial()
+                    pbr.baseColor = .init(tint: paintOverride)
+                    pbr.metallic = .init(floatLiteral: 0.36)
+                    pbr.roughness = .init(floatLiteral: 0.32)
+                    return pbr
+                }
+                entity.components.set(painted)
+                model = painted
+                recoloredPaintCount += 1
+            }
             if (overlay && declared != nil) || (!overlay && model != nil) {
+                // Save the red paint as the pristine baseline for damage/restart.
                 parts.append(Part(entity:entity,kind:kind,originalModel:model,
                                   originalTransform:entity.transform,originalEnabled:entity.isEnabled))
             }

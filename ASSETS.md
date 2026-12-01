@@ -43,3 +43,5 @@ Stage 6 intermediate kaiju: original cross-section body geometry, dorsal plates 
 Stage 6 destruction/audio: original procedural facade marks, decorative rubble and bounded debris/dust in BuildingDestructionArt.swift; synthesized original roar and collapse effects in GameAudio.swift. No third-party movie sounds or assets.
 
 Stage 6 surface refinement and charge cue: project-authored denser cross-section mesh relief and runtime dorsal plate material switching. No new textures or third-party assets.
+
+0.7.7 Mustang paint correction: runtime red metallic tint #BC172B applied exclusively to recognized single-material body groups, stored as pristine damage baseline; bundled green-source USDZ unchanged. Export script red color updated for future exports. Existing license/attribution unchanged.
