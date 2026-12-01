@@ -7,7 +7,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
-| 3 | In progress — coastal palette, HDR/sun tuning, facade variation and building LOD implemented; CI pending |
+| 3 | In progress — coastal palette, street details, facade variation and tested-policy LOD implementation; final CI and device visual review pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
 | 6 | Pending |
@@ -67,3 +67,9 @@ Next: validate stage 3 graphics build and captures; stage 2 photos/device visual
 - Added brighter coastal facade palette with existing CC0 texture maps and tinted reflective window materials, Art Deco facade bands/pilasters, subtle palm-bed greenery, a brighter HDR ambient and warmer neutral high sun. No new downloaded assets, no changed collision footprints, no Mustang or character USDZ edits.
 - Added near/far building geometry switching at approximately 70/82 m with hysteresis and movement-based refresh, preserving each mission building parent ID and destruction state. Landmarks remain full detail. Both representations remain allocated; measured FPS/memory benefit and visual quality are not yet established.
 - Development version 0.6.3 (17), preview candidate build 0.6.3 (18), CI requested. Stage 3 visual review and further improvement pending. All seven stage percentages are approximate equal-weight planning estimates: 90/70/35/0/0/0/0, overall 28%. Codex used 0. Required end-of-task report recorded in AGENTS.md.
+
+## 2026-12-01 — Stage 3 street detail and LOD refinement
+- Run 46731547464 had passed Swift tests and simulator compilation at inspection; device compile was underway. No visual screenshot review or device FPS claimed.
+- Refined the distant building meshes to match near facade window positions using batched quads rather than full glazing strips; keeps original building positions, size, collision and destruction parent IDs. Added approach stop bars, sidewalk paving edges and symmetric street drains. No new exterior obstacles or vehicle/character asset edits.
+- Moved LOD selection to testable CityVisualPolicy: measures distance to building volume, refreshes after vertical or horizontal travel, retains 70/82 m hysteresis, avoids redundant entity writes. Added two unit tests and simulator capture assertions for mutually exclusive near/far groups. New tests not yet run at this checkpoint.
+- Development 0.6.4 (19), candidate preview 0.6.4 (20). CI requested. Device visual quality/FPS and photo likeness remain unverified. Planning estimate 90/70/55/0/0/0/0, equal-weight overall 31%. Codex credits 0. Next: verify city build, review captures if accessible, then proceed with remaining city polish or stage 4 if appropriate.

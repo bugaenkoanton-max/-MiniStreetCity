@@ -27,12 +27,12 @@ final class CityScene {
     private let boss = BossPreview.make()
     private var buildingEntities: [Int: Entity] = [:]
     private struct BuildingDetail {
-        let position: SIMD2<Float>
+        let lot: BuildingLot
         let near: Entity
         let far: Entity
     }
     private var buildingDetails: [BuildingDetail] = []
-    private var lastDetailFocus: SIMD2<Float>?
+    private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
     private var bossAttackPulse: Float = 0
     private var lastBossPlayerStrike = 0
@@ -90,7 +90,7 @@ final class CityScene {
             if let building = buildingEntities[index],
                let near = building.findEntity(named: "city-near-\(index)"),
                let far = building.findEntity(named: "city-far-\(index)") {
-                buildingDetails.append(BuildingDetail(position: layout.buildings[index].position, near: near, far: far))
+                buildingDetails.append(BuildingDetail(lot: layout.buildings[index], near: near, far: far))
             }
         }
         root.addChild(boss)
@@ -276,7 +276,11 @@ final class CityScene {
         let riggedCount = models.filter(\.isRigged).count
         let seatedCount = models.filter(\.isRenderedSeated).count
         let previewCount = models.filter(\.usesCandidateFit).count
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount)"
+        let nearCount = buildingDetails.filter { $0.near.isEnabled }.count
+        let farCount = buildingDetails.filter { $0.far.isEnabled }.count
+        let lodOK = nearCount > 0 && farCount > 0 &&
+            buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -325,14 +329,14 @@ final class CityScene {
     // Update only after moving several metres; hysteresis avoids visible
     // oscillation near the threshold. Parent destruction state controls both LODs.
     private func updateBuildingDetail(focus: SIMD2<Float>, altitude: Float) {
-        if let last = lastDetailFocus, simd_length_squared(last - focus) < 16 { return }
-        lastDetailFocus = focus
+        let viewpoint = SIMD3<Float>(focus.x, max(0, altitude), focus.y)
+        guard CityVisualPolicy.shouldRefresh(previous: lastDetailFocus, current: viewpoint) else { return }
+        lastDetailFocus = viewpoint
         for building in buildingDetails {
-            let distanceSquared = simd_length_squared(building.position - focus)
-            let radius: Float = building.near.isEnabled ? 82 : 70
-            let detailed = distanceSquared + altitude * altitude < radius * radius
-            building.near.isEnabled = detailed
-            building.far.isEnabled = !detailed
+            let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,
+                                                          wasNear: building.near.isEnabled)
+            if building.near.isEnabled != detailed { building.near.isEnabled = detailed }
+            if building.far.isEnabled == detailed { building.far.isEnabled = !detailed }
         }
     }
 

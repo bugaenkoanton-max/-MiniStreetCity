@@ -81,6 +81,10 @@ for stage in walking parked driving boarding alighting; do
         echo "Not all three candidate character profiles loaded" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"cityLOD=true"* ]]; then
+        echo "City near/far detail groups did not pass capture verification" >&2
+        failed=1
+    fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         failed=1

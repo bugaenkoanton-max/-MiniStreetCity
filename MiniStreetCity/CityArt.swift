@@ -194,6 +194,12 @@ enum CityArt {
                         mesh.addPavement([0.46, 1.25], [center + offset, 0.021, crossing + side * stripeOffset], 0xD6D6D0)
                         mesh.addPavement([1.25, 0.46], [center + side * stripeOffset, 0.021, crossing + offset], 0xD6D6D0)
                     }
+                    // Stop bars before the crossing, on the approaching right-hand lanes.
+                    let stop = width / 2 + 1.52
+                    mesh.addPavement([width / 2 - 0.48, 0.24],
+                        [center + side * width / 4, 0.023, crossing + side * stop], 0xE3E1D7)
+                    mesh.addPavement([0.24, width / 2 - 0.48],
+                        [center + side * stop, 0.023, crossing - side * width / 4], 0xE3E1D7)
                     addLamp(mesh, x: center + side * (width / 2 + 0.62), z: crossing + width / 2 + 1.5)
                     let tx = center + side * (width / 2 + 2.5)
                     let tz = crossing - width / 2 - 3.3
@@ -292,6 +298,10 @@ enum CityArt {
                     mesh.addPavement([1.66, 0.026], [sidewalk, 0.061, offset], 0x858582)
                     mesh.addPavement([0.026, 1.66], [offset, 0.061, sidewalk], 0x858582)
                 }
+                // Subtle contrasting paving edge; flush with the sidewalk.
+                let pavingEdge = center + side * (half + 1.68)
+                mesh.addPavement([0.19, span], [pavingEdge, 0.062, mid], 0xC7B9A0)
+                mesh.addPavement([span, 0.19], [mid, 0.060, pavingEdge], 0xC7B9A0)
                 let track = center + side * half * 0.55
                 mesh.addPavement([0.58, span], [track, 0.003, mid], 0x30363A)
                 mesh.addPavement([span, 0.58], [mid, 0.003, track], 0x30363A)
@@ -319,8 +329,10 @@ enum CityArt {
             guard layout.roadCenters.allSatisfy({ abs($0 - along) > half + 2 }) else { continue }
             let gutter = center + half - 0.55
             mesh.add([0.28, 0.006, 0.55], [gutter, 0.003, along], 0x25292B)
+            mesh.add([0.55, 0.006, 0.28], [along, 0.003, gutter], 0x25292B)
             for bar in -2...2 {
                 mesh.add([0.25, 0.007, 0.025], [gutter, 0.007, along + Float(bar) * 0.085], 0x646565)
+                mesh.add([0.025, 0.007, 0.25], [along + Float(bar) * 0.085, 0.007, gutter], 0x646565)
             }
         }
     }
@@ -341,7 +353,8 @@ enum CityArt {
     }
 
     // Preserve the same footprint and roof silhouette in both levels of detail.
-    // Distant buildings retain large glazing strips, not individual mullions.
+    // Distant buildings keep matching window openings as simple batched quads,
+    // without separate frames, mullions or sill boxes.
     private static func addDistantBuilding(
         _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
         facade: UInt32, trim: UInt32, variant: Int
@@ -354,15 +367,33 @@ enum CityArt {
         let modern = variant == 1 || variant == 3
         let floorHeight: Float = modern ? 3.05 : 2.75
         let floorCount = max(1, Int((height - 2.65) / floorHeight) + 1)
+        let windowWidth: Float = modern ? 1.48 : 1.04
+        let windowHeight: Float = modern ? 1.53 : 1.32
+        let spacing: Float = modern ? 2.75 : 2.33
+        let columns = max(2, Int(size.x / spacing))
+        let rows = max(2, Int(size.y / spacing))
         for level in 0..<floorCount {
             let y = 1.65 + Float(level) * floorHeight
-            for side: Float in [-1, 1] {
-                mesh.addPanel([size.x * 0.76, 0.95], [x, y, z + side * (size.y / 2 + 0.04)],
-                              facing: [0,0,side], color: 0x567D91)
-                mesh.addPanel([size.y * 0.76, 0.95], [x + side * (size.x / 2 + 0.04), y, z],
-                              facing: [side,0,0], color: 0x567D91)
+            for column in 0..<columns {
+                let offset = ((Float(column) + 0.5) / Float(columns) - 0.5) * (size.x - 0.45)
+                for side: Float in [-1, 1] {
+                    if level == 0 && side < 0 && abs(offset) < 0.9 + windowWidth / 2 { continue }
+                    mesh.addPanel([windowWidth + 0.08, windowHeight + 0.08],
+                                  [x + offset, y, z + side * (size.y / 2 + 0.04)],
+                                  facing: [0,0,side], color: 0x567D91)
+                }
+            }
+            for row in 0..<rows {
+                let offset = ((Float(row) + 0.5) / Float(rows) - 0.5) * (size.y - 0.45)
+                for side: Float in [-1, 1] {
+                    mesh.addPanel([windowWidth + 0.08, windowHeight + 0.08],
+                                  [x + side * (size.x / 2 + 0.04), y, z + offset],
+                                  facing: [side,0,0], color: 0x567D91)
+                }
             }
         }
+        mesh.addPanel([1.37, 2.14], [x, 1.21, z - size.y / 2 - 0.04],
+                      facing: [0,0,-1], color: 0x567D91)
     }
 
     private static func addBuilding(
