@@ -46,3 +46,26 @@ final class BossMissionTests: XCTestCase {
         XCTAssertEqual(m.outcome, .playing); XCTAssertEqual(m.health, 100); XCTAssertEqual(m.remainingTime, 600)
     }
 }
+
+final class BossMissionIntegrationTests: XCTestCase {
+    func testOptInStartsBossInsteadOfLegacyEnemies() {
+        var game = GameState(bossMissionEnabled: true)
+        XCTAssertTrue(game.enemies.isEmpty)
+        XCTAssertEqual(game.bossMission?.buildings.count, game.layout.buildings.count)
+        XCTAssertFalse(game.isVictory)
+        XCTAssertFalse(game.isGameOver)
+        game.update(deltaTime: 0.1, movement: .zero, cameraYaw: 0)
+        XCTAssertLessThan(game.bossMission?.remainingTime ?? 600, 600)
+        XCTAssertNil(GameState().bossMission)
+    }
+
+    func testExistingFireInputDamagesBoss() {
+        var game = GameState(bossMissionEnabled: true)
+        game.player.position = SIMD2(0, -25)
+        let events = game.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, fire: true)
+        XCTAssertEqual(game.bossMission?.health, 99)
+        guard case .shot(_, _, true) = events.first else {
+            return XCTFail("Expected boss hit using existing fire input")
+        }
+    }
+}
