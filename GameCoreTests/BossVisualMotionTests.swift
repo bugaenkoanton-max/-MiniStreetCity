@@ -12,6 +12,27 @@ final class BossVisualMotionTests: XCTestCase {
         let tail = BossVisualMotion.pose(time: 1,moving:false,warning:false,attack:.tail,pulse:1,healthPercent:100)
         XCTAssertGreaterThan(tail.tail,rest.tail)
     }
+    func testFireChargeBands() {
+        XCTAssertEqual(BossVisualMotion.chargeBand(impending:.fire,active:nil,pulse:0,defeated:false),1)
+        XCTAssertEqual(BossVisualMotion.chargeBand(impending:nil,active:.fire,pulse:1,defeated:false),2)
+        XCTAssertEqual(BossVisualMotion.chargeBand(impending:.tail,active:.fire,pulse:0,defeated:false),0)
+        XCTAssertEqual(BossVisualMotion.chargeBand(impending:.fire,active:.fire,pulse:1,defeated:true),0)
+    }
+
+    func testImpendingAttackDoesNotChangeDamageCadence() {
+        var mission=BossMission(buildings:[.init(position:SIMD2(0,-5))],position:.zero)
+        var sawTail=false, sawFire=false
+        for _ in 0..<40 {
+            _=mission.advance(deltaTime:0.1)
+            sawTail = sawTail || mission.impendingAttack == .tail
+            sawFire = sawFire || mission.impendingAttack == .fire
+        }
+        XCTAssertTrue(sawTail)
+        XCTAssertTrue(sawFire)
+        XCTAssertEqual(mission.attackSerial,2)
+        XCTAssertEqual(mission.buildings[0].health,80)
+    }
+
     func testDefeatAndFiniteMotion() {
         let pose = BossVisualMotion.pose(time: 1,moving:true,warning:false,attack:nil,pulse:0,healthPercent:0,defeated:1)
         XCTAssertEqual(pose.stride,0)

@@ -29,6 +29,13 @@ public enum BossVisualMotion {
                     tail: sin(t*1.75)*0.14 + tail*0.75)
     }
 
+    public static func chargeBand(impending: BossMission.Attack?, active: BossMission.Attack?,
+                                  pulse: Float, defeated: Bool) -> Int {
+        guard !defeated else { return 0 }
+        if active == .fire, pulse.isFinite, pulse > 0.25 { return 2 }
+        return impending == .fire ? 1 : 0
+    }
+
     public static func tailJoint(time: Float, index: Int, attack: Float) -> Float {
         let t=time.isFinite ? time : 0
         let p=attack.isFinite ? max(-1,min(1,attack)) : 0

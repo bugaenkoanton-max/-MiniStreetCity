@@ -41,3 +41,5 @@ Stage 5 cosmetic damage: original procedural scuff and crack marks, reversible r
 Stage 6 intermediate kaiju: original cross-section body geometry, dorsal plates and articulated tail/limb/head shapes in BossPreview.swift, original procedural animation policy in BossVisualMotion.swift. No downloaded monster meshes or movie assets; not a final cinematic model.
 
 Stage 6 destruction/audio: original procedural facade marks, decorative rubble and bounded debris/dust in BuildingDestructionArt.swift; synthesized original roar and collapse effects in GameAudio.swift. No third-party movie sounds or assets.
+
+Stage 6 surface refinement and charge cue: project-authored denser cross-section mesh relief and runtime dorsal plate material switching. No new textures or third-party assets.

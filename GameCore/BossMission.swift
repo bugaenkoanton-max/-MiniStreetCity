@@ -43,6 +43,13 @@ public struct BossMission: Sendable {
     public let loseAtTimeout: Bool
     private var attackClock: Float = 0
     private var attackIndex = 0
+    /// Read-only cue for rendering an imminent building attack. Does not change cadence.
+    public var impendingAttack: Attack? {
+        guard outcome == .playing, !isPursuing, !isMoving, targetIndex != nil else { return nil }
+        let interval: Float = healthPercent <= 30 ? 1.15 : 1.5
+        guard attackClock >= interval - 0.48 else { return nil }
+        return Attack.allCases[attackIndex % Attack.allCases.count]
+    }
     public var standingCount: Int { buildings.filter { $0.health > 0 }.count }
     public var cityPercent: Int { buildings.isEmpty ? 0 : standingCount * 100 / buildings.count }
     public var healthPercent: Int { health * 100 / maximumHealth }

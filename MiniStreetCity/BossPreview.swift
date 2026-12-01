@@ -8,6 +8,7 @@ import Foundation
     private static let hide: UInt32 = 0x3B4847
     private static let belly: UInt32 = 0x687165
     private static let horn: UInt32 = 0x89918A
+    private static let unitSphere = MeshResource.generateSphere(radius: 1)
 
     private struct Ring {
         let y: Float
@@ -25,19 +26,34 @@ import Foundation
 
     // Smooth continuous cross sections, with deterministic shallow surface relief.
     private static func bodyMesh(_ rings: [Ring], color: UInt32, relief: Float = 0.035) -> Entity {
-        let sides = 32
+        let sides = 64
+        var dense: [Ring] = []
+        // Four subdivisions between each sculpted control section, avoiding sharp
+        // transitions between torso and neck. Geometry remains a small fixed mesh.
+        for row in 0..<(rings.count-1) {
+            let a=rings[row], b=rings[row+1]
+            for step in 0..<5 {
+                let f=Float(step)/5
+                let k=f*f*(3-2*f)
+                dense.append(Ring(y:a.y+(b.y-a.y)*f,centerZ:a.centerZ+(b.centerZ-a.centerZ)*k,
+                                  rx:a.rx+(b.rx-a.rx)*k,rz:a.rz+(b.rz-a.rz)*k))
+            }
+        }
+        dense.append(rings[rings.count-1])
         var positions: [SIMD3<Float>] = []
         var indices: [UInt32] = []
-        for (row, ring) in rings.enumerated() {
+        for (row, ring) in dense.enumerated() {
             for i in 0..<sides {
                 let a = Float(i) * 2 * .pi / Float(sides)
-                let noise = sin(Float(i * 17 + row * 31)) * relief
+                let stagger: Float = row%2 == 0 ? 0 : 0.5
+                let grain = cos((Float(i)+stagger)*2*Float.pi/4)*cos(Float(row)*Float.pi/2)
+                let noise = (grain*0.72+sin(Float(i*17+row*31))*0.28)*relief
                 let radius = 1 + noise
                 positions.append([cos(a) * ring.rx * radius, ring.y,
                                   ring.centerZ + sin(a) * ring.rz * radius])
             }
         }
-        for r in 0..<(rings.count - 1) {
+        for r in 0..<(dense.count - 1) {
             for i in 0..<sides {
                 let a = UInt32(r * sides + i), b = UInt32(r * sides + (i+1)%sides)
                 let c = a + UInt32(sides), d = b + UInt32(sides)
@@ -45,12 +61,12 @@ import Foundation
             }
         }
         let lower = UInt32(positions.count)
-        positions.append([0,rings[0].y,rings[0].centerZ])
+        positions.append([0,dense[0].y,dense[0].centerZ])
         let upper = UInt32(positions.count)
-        let last = rings[rings.count-1]
+        let last = dense[dense.count-1]
         positions.append([0,last.y,last.centerZ])
         for i in 0..<sides {
-            let n = (i+1)%sides, top = (rings.count-1)*sides
+            let n = (i+1)%sides, top = (dense.count-1)*sides
             indices += [lower,UInt32(i),UInt32(n),upper,UInt32(top+n),UInt32(top+i)]
         }
         var normals = Array(repeating: SIMD3<Float>.zero, count: positions.count)
@@ -71,7 +87,7 @@ import Foundation
     }
 
     private static func oval(_ parent: Entity, _ p: SIMD3<Float>, _ scale: SIMD3<Float>, _ tint: UInt32) {
-        let part = CityArt.sphere(radius: 1, color: tint)
+        let part = ModelEntity(mesh: unitSphere, materials: [skin(tint)])
         part.position = p; part.scale = scale
         parent.addChild(part)
     }
@@ -129,6 +145,7 @@ import Foundation
         for i in 0..<8 {
             let f=Float(i)
             let plate=Entity()
+            plate.name="boss-dorsal-\(i)"
             plate.position=[0,4.95+f*0.76,1.90-max(0,f-4)*0.22]
             plate.orientation=simd_quatf(angle:0.95,axis:[1,0,0])
             ridge(plate,at:.zero,width:0.72,height:1.40+0.35*sin(f*0.60),length:1.10,color:horn)

@@ -34,6 +34,20 @@ final class CityScene {
     private var companions: [CompanionID: Figure] = [:]
     private var layout: CityLayout
     private let boss = BossPreview.make()
+    private lazy var bossJoints: [String:Entity] = {
+        let names = ["boss-torso","boss-head","boss-jaw","boss-left-arm","boss-right-arm",
+                     "boss-left-leg","boss-right-leg","boss-tail","boss-breath-origin"] +
+                    (0..<7).map { "boss-tail-joint-\($0)" }
+        return Dictionary(uniqueKeysWithValues:names.compactMap { name in
+            boss.findEntity(named:name).map { (name,$0) }
+        })
+    }()
+    private lazy var bossDorsal: [(ModelEntity,[any Material])] = (0..<8).compactMap { i in
+        guard let plate=boss.findEntity(named:"boss-dorsal-\(i)"),
+              let mesh=plate.children.first as? ModelEntity, let model=mesh.model else { return nil }
+        return (mesh,model.materials)
+    }
+    private var bossChargeBand=0
     private var buildingEntities: [Int: Entity] = [:]
     private struct BuildingDetail {
         let lot: BuildingLot
@@ -377,8 +391,7 @@ final class CityScene {
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
-        let bossRigOK = ["boss-torso","boss-head","boss-jaw","boss-left-arm","boss-right-arm","boss-left-leg","boss-right-leg","boss-breath-origin"].allSatisfy { boss.findEntity(named:$0) != nil } &&
-            (0..<7).allSatisfy { boss.findEntity(named:"boss-tail-joint-\($0)") != nil }
+        let bossRigOK = bossJoints.count == 16 && bossDorsal.count == 8
         let damageParts = vehicleDamageArt[.cityCar]?.partCount ?? 0
         let damageGroups = vehicleDamageArt.values.filter { $0.hasPaint && $0.hasGlass && $0.hasLight }.count
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
@@ -510,6 +523,7 @@ final class CityScene {
         destructionArt.reset()
         bossAttackPulse = 0
         bossVisualAttack = nil
+        updateBossCharge(0)
         bossDefeatProgress = 0
         lastBossPlayerStrike = 0
         bossWarning.isEnabled = false
@@ -584,7 +598,7 @@ final class CityScene {
                 flash.position = world(lot.position, y: building.health == 0 ? 1.5 : lot.height * 0.65)
                 addEffect(flash, for: 0.45)
                 if mission.lastAttack == .fire {
-                    let start = boss.findEntity(named: "boss-breath-origin")?.position(relativeTo: root) ?? world(mission.position, y: 12)
+                    let start = bossJoints["boss-breath-origin"]?.position(relativeTo: root) ?? world(mission.position, y: 12)
                     let end = world(lot.position, y: min(lot.height, 8))
                     for i in 1...8 where effects.count < 48 {
                         let f=Float(i)/9
@@ -603,16 +617,32 @@ final class CityScene {
             warning: mission.warningPosition != nil, attack: bossVisualAttack, pulse: bossAttackPulse,
             healthPercent: mission.healthPercent, defeated: bossDefeatProgress)
         boss.orientation = orientation(mission.yaw) * simd_quatf(angle: pose.lean, axis:[1,0,0])
-        boss.findEntity(named:"boss-left-leg")?.orientation=simd_quatf(angle:pose.stride,axis:[1,0,0])
-        boss.findEntity(named:"boss-right-leg")?.orientation=simd_quatf(angle:-pose.stride,axis:[1,0,0])
-        boss.findEntity(named:"boss-left-arm")?.orientation=simd_quatf(angle:pose.armSwing,axis:[1,0,0])
-        boss.findEntity(named:"boss-right-arm")?.orientation=simd_quatf(angle:pose.armSwing-pose.stride*0.4,axis:[1,0,0])
-        boss.findEntity(named:"boss-head")?.orientation=simd_quatf(angle:pose.head,axis:[1,0,0])
-        boss.findEntity(named:"boss-jaw")?.orientation=simd_quatf(angle:pose.jaw,axis:[1,0,0])
-        boss.findEntity(named:"boss-tail")?.orientation=simd_quatf(angle:pose.tail,axis:[0,1,0])
+        updateBossCharge(BossVisualMotion.chargeBand(impending:mission.impendingAttack,
+            active:bossVisualAttack,pulse:bossAttackPulse,defeated:mission.outcome != .playing))
+        bossJoints["boss-left-leg"]?.orientation=simd_quatf(angle:pose.stride,axis:[1,0,0])
+        bossJoints["boss-right-leg"]?.orientation=simd_quatf(angle:-pose.stride,axis:[1,0,0])
+        bossJoints["boss-left-arm"]?.orientation=simd_quatf(angle:pose.armSwing,axis:[1,0,0])
+        bossJoints["boss-right-arm"]?.orientation=simd_quatf(angle:pose.armSwing-pose.stride*0.4,axis:[1,0,0])
+        bossJoints["boss-head"]?.orientation=simd_quatf(angle:pose.head,axis:[1,0,0])
+        bossJoints["boss-jaw"]?.orientation=simd_quatf(angle:pose.jaw,axis:[1,0,0])
+        bossJoints["boss-tail"]?.orientation=simd_quatf(angle:pose.tail,axis:[0,1,0])
         for i in 0..<7 {
             let angle=BossVisualMotion.tailJoint(time:time,index:i,attack:bossVisualAttack == .tail ? bossAttackPulse : 0)
-            boss.findEntity(named:"boss-tail-joint-\(i)")?.orientation=simd_quatf(angle:angle,axis:[0,1,0])
+            bossJoints["boss-tail-joint-\(i)"]?.orientation=simd_quatf(angle:angle,axis:[0,1,0])
+        }
+    }
+
+    private func updateBossCharge(_ band:Int) {
+        guard band != bossChargeBand else { return }
+        bossChargeBand=band
+        for (mesh,original) in bossDorsal {
+            guard var model=mesh.model else { continue }
+            if band == 0 { model.materials=original }
+            else {
+                let glow=UnlitMaterial(color:CityArt.color(band==2 ? 0xFAD8A0:0xD17D40))
+                model.materials=original.map { _ in glow as any Material }
+            }
+            mesh.model=model
         }
     }
 
