@@ -7,8 +7,8 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
-| 3 | In progress — 0.6.4 tested LOD, new storefront/vegetation pass pending CI and visual review |
-| 4 | In progress — original articulated tank/helicopter intermediate models, motion and camera aim; CI pending |
+| 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
+| 4 | In progress — 0.6.6 CI verified; flight inertia and original offline sound implemented, 0.6.7 validation pending |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
@@ -90,3 +90,9 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - Candidate assets (not downloaded, not approved for bundling): MD-500 Defender by Duane's Mind (CC Attribution, advertised rotor animation and cockpit) https://sketchfab.com/3d-models/md-500-defender-helicopter-da5daae0fe354269895b58c2ed72e2b8 ; Game ready tank by DumitriyL (CC Attribution) https://sketchfab.com/3d-models/game-ready-tank-e9713d8e10cf4eeb973d3262db937791 ; Centurions Tank by Avishkar Kadam (CC Attribution) https://sketchfab.com/3d-models/centurions-tank-e8c9856a6c384d7d9598ad29f39e5734 . Search index describes them as downloadable; direct page fetch returned HTTP 403. Verify original author rights, exact license, source archive availability and independent animated parts before importing.
 - Audio candidates: Helicopter Simple & Loop (indexed CC0) https://opengameart.org/content/helicopter-simple-loop ; Engine-loop heavy vehicle/tank (indexed CC BY 3.0) https://opengameart.org/content/engine-loop-heavy-vehicletank . Direct access blocked; verify license/author and listen before use. Alternative: original synthesized loops. For offline RealityKit, target separate rotor/turret/track nodes, suitable texture budgets, measured geometry, attribution and checked USDZ exports. Do not replace existing functional models until candidate tests pass. No purchases or Codex invoked.
 - No runtime changes this checkpoint. Version remains 0.6.6 (24 preview); estimates unchanged 90/70/70/25/0/0/0, overall 36%. Next: source file acquisition or original audio/flight implementation, then targeted verification. Mustang unchanged.
+
+## 2026-12-01 — Stage 4 flight and audio pass
+- Verified previous 0.6.6 (24) run 46735171155: all gameplay tests, simulator and unsigned device build, IPA and capture upload succeeded. IPA 15535596860; still requires AltStore signing/device playtest.
+- Added testable arcade helicopter inertia (gradual forward/reverse speed and vertical acceleration), clearance around building volumes including rooftop allowance, safe blocked landing and horizontal world boundary. Existing joystick behavior preserved. Visual nose pitch now responds to speed. Three flight tests added; not yet run. No changes to Mustang geometry or driving behavior.
+- Added original synthesized offline engine, tank, rotor, pulse and impact effects, with vehicle-speed/altitude-dependent playback and suspend/restart cleanup. Ambient category respects silent switch. Sound quality, runtime output and interruption behavior still need device review; this is not recorded vehicle audio. External model sources remain unavailable; do not claim final realism.
+- Source 0.6.7 (25), preview 0.6.7 (26), requested CI. Estimated stages 90/70/70/40/0/0/0, equal-weight overall 39%. Codex 0. Next: verify CI, improve licensed visual assets and weapon choices, review sounds and flight on device.

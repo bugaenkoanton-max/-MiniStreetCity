@@ -12,6 +12,7 @@ public struct CarState: Sendable {
     public internal(set) var yaw: Float = 0
     public internal(set) var speed: Float = 0
     public internal(set) var altitude: Float = 0
+    public internal(set) var verticalSpeed: Float = 0
     /// Front-wheel angle in radians, positive to the driver's right.
     public internal(set) var steeringAngle: Float = 0
 }
@@ -247,6 +248,7 @@ public struct GameState: Sendable {
             player.yaw = vehicle.yaw
             vehicle.speed = 0
             vehicle.steeringAngle = 0
+            vehicle.verticalSpeed = 0
             updateVehicle(id, to: vehicle)
             drivenVehicle = nil
         } else if let id = nearbyVehicle {
@@ -283,19 +285,15 @@ public struct GameState: Sendable {
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
         var current = vehicle(id)
         if id == .helicopter {
-            let moving = abs(input.y) > 0.08 || abs(input.x) > 0.08
-            current.yaw += input.x * deltaTime * 1.5
-            let speed: Float = moving ? input.y * 24 : 0
-            let target = current.position + forward(current.yaw) * speed * deltaTime
-            let inside = abs(target.x) < layout.halfExtent - 3 && abs(target.y) < layout.halfExtent - 3
-            if moving {
-                current.altitude = min(23, current.altitude + deltaTime * 7)
-                if inside && (current.altitude > 20 || layout.isClear(at: target, radius: Self.carRadius)) { current.position = target }
-            } else if layout.isClear(at: current.position, radius: Self.carRadius) &&
-                      isClearOfCars(at: current.position, radius: Self.carRadius, except: id) {
-                current.altitude = max(0, current.altitude - deltaTime * 5)
+            let landingClear = layout.isClear(at: current.position, radius: HelicopterFlight.clearanceRadius) &&
+                isClearOfCars(at: current.position, radius: HelicopterFlight.clearanceRadius, except: id)
+            current = HelicopterFlight.advance(current, input: input, delta: deltaTime,
+                                               layout: layout, landingClear: landingClear)
+            // Near ground level retain the existing vehicle collision constraint.
+            if current.altitude < 3 && !isClearOfCars(at: current.position, radius: Self.carRadius, except: id) {
+                current.position = vehicle(id).position
+                current.speed = 0
             }
-            current.speed = speed
             updateVehicle(id, to: current); player.position = current.position; player.yaw = current.yaw
             return
         }

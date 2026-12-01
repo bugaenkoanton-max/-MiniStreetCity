@@ -6,6 +6,7 @@ import UIKit
 final class GameViewController: UIViewController {
     private let arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
     private let hud = CityHUD()
+    private let gameAudio = GameAudio()
     private let companionMarkers = CompanionMarkersView()
     private var game = GameState(bossMissionEnabled: true)
     private var city: CityScene!
@@ -92,6 +93,7 @@ final class GameViewController: UIViewController {
 
     func suspendGame() {
         active = false
+        gameAudio.stop()
         hud.resetInput()
         clearInput()
     }
@@ -178,6 +180,10 @@ final class GameViewController: UIViewController {
 #endif
         refreshCompanionMarkers()
         city.show(events)
+        gameAudio.update(vehicle: game.drivenVehicle, speed: game.activeCar?.speed ?? 0,
+                         altitude: game.activeCar?.altitude ?? 0,
+                         playing: !game.isGameOver && !game.isVictory)
+        gameAudio.play(events, vehicle: game.drivenVehicle)
         statsTime += frameDuration
         statsFrames += 1
         if statsTime >= 0.5 {
@@ -293,6 +299,7 @@ final class GameViewController: UIViewController {
     }
 
     private func restart() {
+        gameAudio.stop()
         hud.resetInput()
         clearInput()
         game = GameState(bossMissionEnabled: true)

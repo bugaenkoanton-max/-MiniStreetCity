@@ -47,6 +47,7 @@ final class CityScene {
     private var trackTravel: Float = 0
     private var rotorAngle: Float = 0
     private var rotorSpeed: Float = 0
+    private var flightPitch: Float = 0
     private var tankKick: Float = 0
     private var tankYaw: Float = 0
     private var activeVisualVehicle: VehicleID?
@@ -191,6 +192,9 @@ final class CityScene {
                 }
             } else if id == .helicopter {
                 let running = game.drivenVehicle == .helicopter || vehicle.altitude > 0.05
+                let desiredPitch = vehicle.altitude > 0.25 ? max(-0.15, min(0.15, vehicle.speed / 150)) : 0
+                flightPitch += (desiredPitch - flightPitch) * min(1, delta * 4)
+                entity.orientation = orientation(vehicle.yaw) * simd_quatf(angle: -flightPitch, axis: [1,0,0])
                 rotorSpeed = VehicleVisualMotion.rotorSpeed(previous: rotorSpeed, running: running, delta: delta)
                 rotorAngle = (rotorAngle + rotorSpeed * delta).truncatingRemainder(dividingBy: 2 * .pi)
                 entity.findEntity(named: "rotor")?.orientation = simd_quatf(angle: rotorAngle, axis: [0,1,0])
@@ -409,6 +413,7 @@ final class CityScene {
         trackTravel = 0
         rotorAngle = 0
         rotorSpeed = 0
+        flightPitch = 0
         tankKick = 0
         activeVisualVehicle = nil
         actor.resetPlacement()

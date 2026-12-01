@@ -31,3 +31,5 @@ The 0.6.2 (16) CI-only preview replaces the three existing character USDZs in th
 Stage 3 landscape addition: project-authored procedural ornamental leaf geometry and storefront variations in MiniStreetCity/CityArt.swift. Existing CC0 palm asset and PBR maps retain the attribution above; no new third-party assets.
 
 Stage 4 intermediate special vehicle meshes and motion: project-authored procedural fictional tank and helicopter preview geometry in MiniStreetCity/CityExtras.swift; no external assets introduced, not final licensed-model replacements.
+
+Stage 4 audio pass: original generated mono PCM waveforms in MiniStreetCity/GameAudio.swift, no external recordings or music. Runtime synthesis is offline; sound quality requires listening on device.
