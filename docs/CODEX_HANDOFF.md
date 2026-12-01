@@ -31,3 +31,6 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 
 ### Latest fully verified technical baseline: 0.8.3 (58)
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
+
+## Current specialist acceptance checklist
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Boss art first. Candidate 0.8.4 remains unverified; do not alter the active integration branch until its current checks finish.

@@ -1,0 +1,25 @@
+# Remaining specialist acceptance — checkpoint 0.8.3 / candidate 0.8.4
+
+Do one task per session. Use one agent by default. Read AGENTS.md, the current checkpoint and the relevant stage spec only. Preserve native Swift/RealityKit, existing gameplay, offline packaging, and the red Mustang. No final release tag yet.
+
+## A. Giant monster (first priority)
+- Replace the visibly toy-like proxy with original or properly licensed redistributable cinematic reptilian creature, with coherent skin, believable proportions and articulated jaw, legs, arms and tail. Preserve mission damage, radius, navigation, ten strikes per ordinary building, reward, countdown and three aggression phases.
+- Verify actual close-up front/side/back renders and an unobstructed gameplay frame. Show walking, tail sweep, breath, shove and defeat, with grounded foot contact and non-graphic effects. Compare against the 0.8.3 collapse and boss frames. Do not accept a collection of crude primitive limbs as final art.
+- Record model provenance/license, dimensions, material/texture budgets and animation clips. Run relevant core tests and one cumulative iOS capture after integration. Do not substitute generated concept art for a playable model.
+
+## B. Character appearance and contact
+- Use user-supplied reference photos privately, never commit the photos. Three 12-year-old characters, height 150–160 cm, yellow bucket hats, Danya slim, Tolik average, Roma moderately full.
+- Compare actual face and clothing renders from multiple angles. Preserve three seating anchors: Danya driver, Tolik front, Roma rear. Verify hand/foot/seat contact and six clips (idle, walk, run, seated, boarding, alighting). No body clipping through doors; no claim of likeness without review.
+
+## C. Transport and environment
+- Preserve the current red Mustang geometry, four wheels, door motion and seating. Replace remaining primitive vehicles with licensed assets, preserving articulated track/turret/rotor functionality and damage cues.
+- Improve facade/roof variety, sidewalks, furnishings, vegetation and natural sunny appearance. Preserve lot indices, clearances and existing textures/normal maps. Do not change the city layout without verifying destruction/collision.
+- Improve building collapse debris and breath effects; use bounded resources rather than unlimited particles. Compare actual before/after gameplay, not palette changes alone.
+
+## D. Performance and delivery
+- Verified fallback: [0.8.3 (58) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180), [unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820), [eight captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 0.8.4 is pending; do not use it as verified until its own gates pass.
+- Baseline actual simulator scene setup median 3525.5 ms over eight different scenario launches; range 3284–6225 ms. Phase medians: lighting 82, city 970, primary car 309, fleet 519, companions 798.5, pedestrians/attach 143 ms. Not a controlled repeated benchmark. 0.8.4 caches identical primitive meshes/materials and restores five facade tint mappings. Compare receipt metrics from the same scenes, distinguish CPU setup from GPU warm-up and never infer device FPS from simulator callbacks.
+- On target iPhone, record at least three cold launches and three warm launches separately; report median and worst setup/first-interactive frame, memory, thermal state, device and iOS version. Measure 60-second walking, driving and boss combat windows with displayed-frame or GPU timing when available. Target stable 60 FPS, p95 frame time near 16.7 ms; report actual measurements and stalls rather than claiming success if target missed. Preserve appearance and gameplay when optimizing. User device testing and signing are required, not available through simulator CI.
+- Before delivery: all core tests, eight mandatory simulator scenarios (including red paint, seat rigs, damage, destruction, clear sky and facade textures for 0.8.4+), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.
+
+Report commit, relevant test outcomes, actual images/metrics, remaining limitations, all seven stage percentages and next task. Avoid additional unrelated refactors or repeated full builds.

@@ -31,3 +31,6 @@ Specialist visual work is now the major quality bottleneck, as directly demonstr
 - **Performance:** short callback measurements show startup maxima 1.0–3.65 s; post-startup means 4.1–40 FPS depending on fixture; HUD snapshots 3–60 FPS. No physical iPhone FPS or startup improvement established. Latest scene-construction instrumentation in 0.8.3 pending.
 
 Visual correction of Mustang and clear sky accepted at this intermediate checkpoint. Final GTA-like visual quality is not accepted. 0.8.0 is the fully verified unsigned fallback; 0.8.3 release compiler repair is queued.
+
+## 0.8.3 actual visual checkpoint
+Inspected eight actual frames in artifact 15543661309. Red Mustang, blue sky and three seated characters persist. Boss close-up in collapse frame still has bulbous muzzle/limbs and simple triangular dorsal plates; building partly obscures boss frame. Facades flat and repeated. This confirms the specialist priorities. No claim that 0.8.4 textures have been visually verified.
