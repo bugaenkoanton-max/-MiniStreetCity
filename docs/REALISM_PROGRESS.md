@@ -5,15 +5,15 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 
 | Stage | Status |
 |---|---|
-| 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit implemented; verification pending |
-| 2 | Pending; user will supply photos |
+| 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
+| 2 | In progress — age/height and bucket-hat export recipe; photo likeness and seating validation pending |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
 
-Next: run full Swift tests and iOS CI; verify mission balance, pursuit, damage effects and rendering; do not treat the temporary boss as final. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
+Next: validate candidate character exports and request photo references before final likeness/asset replacement; stage 1 still needs device playtest and balance checks; do not treat the temporary boss as final. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -39,3 +39,9 @@ Next: run full Swift tests and iOS CI; verify mission balance, pursuit, damage e
 
 - Follow-up: run 46724099048 completed the iOS Simulator compile, unsigned device compile, IPA validation/packaging and artifact upload successfully. Gameplay capture still running at last check. These results apply to commit 9e63b112, not the new pursuit commit a4096f95.
 - Bumped development test build to 0.6.1 (15) so it is distinguishable on iPhone. No release tag or publication. Added branch-scoped CI concurrency to avoid overlapping future iOS verification builds, using the existing workflow-file push trigger to request a new validation of pursuit. Latest result pending.
+
+## 2026-12-01 — Stage 2 preparation
+- Stage 1 test build 0.6.1 (15), CI run 46724730635: full Swift tests, bundled resources, simulator and unsigned device compilation, IPA validation and artifact upload succeeded; device playtest and cinematic boss remain pending.
+- Found existing character recipes used age sliders 0.47–0.52 (about 24–28 years per pinned upstream years mapping) and runtime heights 1.647/1.758/1.895 m; hats were baseball caps. Existing files remain untouched for the verified build.
+- Updated exporter to actual age morph yearsToAge(12), provisional body builds, height targets Danya 1.53 m, Tolik 1.56 m, Roma 1.58 m, within user-specified 1.50–1.60 m. Generator calibrates height and rejects out-of-range output, not adult mesh scaling. Original yellow cloth bucket hat registered with pinned Ara generator. Existing face recipes are provisional, not photo likeness.
+- Added separate read-only candidate GLB workflow using Ara commit 7c9659bab056642ccb79c5bdf5be09067ecb4803 and pinned data package 1.2.0. It only uploads candidate artifacts, does not alter bundled USDZ, Mustang or game runtime. Export and hat fit not yet verified. After successful candidate generation, convert to USDZ, measure seating/boarding offsets and check visual quality with photo references. No final likeness claimed. No Codex used.

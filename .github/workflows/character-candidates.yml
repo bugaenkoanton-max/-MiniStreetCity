@@ -1,0 +1,51 @@
+name: Stage 2 character candidates
+on:
+  workflow_dispatch:
+  push:
+    branches: [realitykit-realism-0.6.0]
+    paths:
+      - '.github/workflows/character-candidates.yml'
+      - 'Tools/Realism/export-characters.ts'
+      - 'Tools/Realism/ministreet-bucket-hat.ts'
+permissions:
+  contents: read
+concurrency:
+  group: character-candidates-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  candidates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare pinned Ara generator and character data
+        run: |
+          git init "$RUNNER_TEMP/ara"
+          git -C "$RUNNER_TEMP/ara" remote add origin https://github.com/olatunde85/3d-gen.git
+          git -C "$RUNNER_TEMP/ara" fetch --depth=1 origin 7c9659bab056642ccb79c5bdf5be09067ecb4803
+          git -C "$RUNNER_TEMP/ara" checkout --detach FETCH_HEAD
+          cd "$RUNNER_TEMP/ara"
+          npm ci
+          mkdir -p "$RUNNER_TEMP/ara-data" public/assets
+          archive="$(npm pack ara3d-data@1.2.0 --silent --pack-destination "$RUNNER_TEMP/ara-data")"
+          tar -xzf "$RUNNER_TEMP/ara-data/$archive" -C "$RUNNER_TEMP/ara-data"
+          cp -a "$RUNNER_TEMP/ara-data/package/assets/." public/assets/
+          cp "$GITHUB_WORKSPACE/Tools/Realism/export-characters.ts" scripts/
+          cp "$GITHUB_WORKSPACE/Tools/Realism/ministreet-bucket-hat.ts" scripts/
+      - name: Generate provisional age-12 GLB candidates
+        run: |
+          cd "$RUNNER_TEMP/ara"
+          ./node_modules/.bin/tsx scripts/export-characters.ts "$RUNNER_TEMP/candidates"
+          cat "$RUNNER_TEMP/candidates/character-measurements.json"
+          for character in danya tolik roma; do
+            test -s "$RUNNER_TEMP/candidates/$character.glb"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: age-12-character-candidates
+          path: ${{ runner.temp }}/candidates/
+          if-no-files-found: error
+          retention-days: 14
