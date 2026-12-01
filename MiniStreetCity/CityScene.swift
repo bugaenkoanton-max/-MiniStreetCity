@@ -79,7 +79,9 @@ final class CityScene {
     private var vehicleCondition: [VehicleID: Int] = [:]
     private var vehicleDamageArt: [VehicleID: VehicleDamageArt] = [:]
     private var time: Float = 0
-    private let rex = CityExtras.rex()
+    private lazy var rex = CityExtras.rex()
+    private var legacyRexAttached = false
+    private(set) var startupProfile = ""
     private var walkers: [Figure] = []
     private var lastPedestrianCount = 0
     private var recoil: Float = 0
@@ -123,6 +125,14 @@ final class CityScene {
     }
 
     init(view: ARView, layout: CityLayout) {
+        let start = ProcessInfo.processInfo.systemUptime
+        var checkpoint = start
+        var timings: [String] = []
+        func mark(_ name: String) {
+            let now = ProcessInfo.processInfo.systemUptime
+            timings.append("\(name)=\(Int((now-checkpoint)*1000))ms")
+            checkpoint = now
+        }
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
         // Keep the photographic HDR for reflections, not for the overcast visible sky.
@@ -139,6 +149,7 @@ final class CityScene {
         addDaylight(from: [5, 8, -6], intensity: usesHDRLighting ? 340 : 780, tint: 0xDCEEFF)
         addDaylight(from: [-12, 17, 8], intensity: 3900, tint: 0xFFF1D9, castsShadows: true)
 
+        mark("lighting")
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
         for index in layout.buildings.indices {
@@ -149,12 +160,14 @@ final class CityScene {
                 buildingDetails.append(BuildingDetail(lot: layout.buildings[index], near: near, far: far))
             }
         }
+        mark("city")
         root.addChild(boss)
         root.addChild(bossWarning)
         bossWarning.isEnabled = false
         boss.isEnabled = false
         root.addChild(actor.root)
         buildCar()
+        mark("primaryCar")
         vehicles = [
             .cityCar: car,
             .ferrari: CityArt.imported("ferrari", height: 1.244, length: 4.54) ?? FerrariArt.makeCar(),
@@ -199,13 +212,14 @@ final class CityScene {
                 paintOverride: redMustang ? CityArt.color(0xBC172B) : nil)
             root.addChild(entity)
         }
+        mark("fleet")
         for id in CompanionID.allCases {
             let companion = Figure(kind: .companion(id))
             companions[id] = companion
             root.addChild(companion.root)
         }
+        mark("companions")
         root.addChild(patrol.root)
-        root.addChild(rex)
         for i in 0..<20 {
             let walker = Figure(kind: .pedestrian(i))
             walkers.append(walker); root.addChild(walker.root)
@@ -215,6 +229,8 @@ final class CityScene {
         root.addChild(CityArt.box([1.8, 0.36, 0.12], at: world(GameState.weaponShopPosition + SIMD2(0, 0.8), y: 2.1), color: 0xE8C069))
         root.addChild(camera)
         view.scene.addAnchor(root)
+        mark("pedestriansAndAttach")
+        startupProfile = timings.joined(separator:",")
     }
 
     func draw(_ game: GameState, yaw: Float, pitch: Float, delta: Float) {
@@ -223,10 +239,14 @@ final class CityScene {
         layout = game.layout
         updateBuildingDetail(focus: game.player.position, altitude: game.activeCar?.altitude ?? 0)
         if let mission = game.bossMission {
-            rex.isEnabled = false
+            if legacyRexAttached { rex.isEnabled = false }
             drawBoss(mission, delta: delta)
         } else {
             boss.isEnabled = false
+            if !legacyRexAttached {
+                root.addChild(rex)
+                legacyRexAttached = true
+            }
             rex.isEnabled = true
             CityExtras.animateRex(rex, time: time)
         }

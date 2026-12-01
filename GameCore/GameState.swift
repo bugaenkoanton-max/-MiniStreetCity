@@ -275,43 +275,9 @@ public struct GameState: Sendable {
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step,
                            pedestrians: crowd.members.map(\.position))
             if bossMission != nil {
-                let previousStrike = bossMission?.playerAttackSerial ?? 0
-                let pursuitPosition: SIMD2<Float>? = (activeCar?.altitude ?? 0) < 12 ? player.position : nil
-                let visible: Bool
-                if let target = pursuitPosition, let boss = bossMission {
-                    let offset = boss.position - target
-                    let distance = length(offset)
-                    visible = distance < 0.01 || layout.clearDistance(from:target,direction:offset,
-                        maximum:distance) >= distance - 0.12
-                } else { visible = false }
-                let impacts = bossMission?.advance(deltaTime:step,playerPosition:pursuitPosition,
-                    playerVisible:visible) ?? []
-                if impacts.contains(where: { $0.destroyed }), let mission = bossMission {
-                    let original = CityLayout.downtown
-                    layout = CityLayout(halfExtent: original.halfExtent, roadCenters: original.roadCenters,
-                                        roadWidth: original.roadWidth,
-                                        buildings: original.buildings.enumerated().compactMap { index, lot in
-                                            mission.buildings[index].health > 0 ? lot : nil
-                                        })
-                }
-                if let mission = bossMission, damageCooldown == 0,
-                   (activeCar?.altitude ?? 0) < 12, mission.outcome == .playing,
-                   (mission.playerAttackSerial != previousStrike && mission.playerAttackHit ||
-                    !impacts.isEmpty && visible && length(player.position - mission.position) < 8) {
-                    let directStrike = mission.playerAttackSerial != previousStrike
-                    let damage = min(player.health, directStrike ? (isDriving ? 10 : 20) : (isDriving ? 5 : 10))
-                    player.health -= damage
-                    if let id = drivenVehicle {
-                        var damagedVehicle = vehicle(id)
-                        damagedVehicle.condition = VehicleDamage.afterImpact(condition: damagedVehicle.condition,
-                            damage: directStrike ? 15 : 6)
-                        updateVehicle(id, to: damagedVehicle)
-                    }
-                    damageCooldown = 1.5
-                    events.append(.damaged(amount: damage))
-                }
+                advanceBossMission(step:step,events:&events)
             } else {
-                moveEnemies(deltaTime: step, events: &events)
+                moveEnemies(deltaTime:step,events:&events)
             }
             crowd.update(delta: step, layout: layout, fleet: fleet,
                          player: isDriving ? nil : player.position,
@@ -324,6 +290,47 @@ public struct GameState: Sendable {
             if isGameOver || isVictory { break }
         }
         return events
+    }
+
+    // Keep the mission mutation and its borrowed array storage outside the
+    // large update loop. Xcode 16.4's release ownership pass crashed there.
+    @inline(never)
+    private mutating func advanceBossMission(step: Float, events: inout [GameEvent]) {
+        guard var mission = bossMission else { return }
+        let previousStrike = mission.playerAttackSerial
+        let pursuitPosition: SIMD2<Float>? = (activeCar?.altitude ?? 0) < 12 ? player.position : nil
+        var visible = false
+        if let target = pursuitPosition {
+            let offset = mission.position - target
+            let distance = length(offset)
+            visible = distance < 0.01 || layout.clearDistance(from:target,direction:offset,
+                maximum:distance) >= distance - 0.12
+        }
+        let impacts = mission.advance(deltaTime:step,playerPosition:pursuitPosition,playerVisible:visible)
+        bossMission = mission
+        if impacts.contains(where: { $0.destroyed }) {
+            let original = CityLayout.downtown
+            var standing: [BuildingLot] = []
+            for (index,lot) in original.buildings.enumerated() {
+                if mission.buildings[index].health > 0 { standing.append(lot) }
+            }
+            layout = CityLayout(halfExtent:original.halfExtent,roadCenters:original.roadCenters,
+                                roadWidth:original.roadWidth,buildings:standing)
+        }
+        guard damageCooldown == 0, pursuitPosition != nil, mission.outcome == .playing else { return }
+        let directStrike = mission.playerAttackSerial != previousStrike
+        let nearbyImpact = !impacts.isEmpty && visible && length(player.position-mission.position) < 8
+        guard (directStrike && mission.playerAttackHit) || nearbyImpact else { return }
+        let damage = min(player.health,directStrike ? (isDriving ? 10 : 20) : (isDriving ? 5 : 10))
+        player.health -= damage
+        if let id = drivenVehicle {
+            var damagedVehicle = vehicle(id)
+            damagedVehicle.condition = VehicleDamage.afterImpact(condition:damagedVehicle.condition,
+                damage:directStrike ? 15 : 6)
+            updateVehicle(id,to:damagedVehicle)
+        }
+        damageCooldown = 1.5
+        events.append(.damaged(amount:damage))
     }
 
     private mutating func toggleDriving() {

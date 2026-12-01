@@ -126,6 +126,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Build unsigned iPhone app
+        # Keep Release optimization enabled; mission update isolated for Swift ownership-pass stability.
         run: |
           xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
             -configuration Release -destination 'generic/platform=iOS' \

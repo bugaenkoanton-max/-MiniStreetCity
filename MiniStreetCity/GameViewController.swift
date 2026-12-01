@@ -25,6 +25,7 @@ final class GameViewController: UIViewController {
     private var statsFrames = 0
     private var fps = 0
     private var frameTiming = SessionFrameTiming()
+    private var sceneSetupMilliseconds = 0
     private var purchaseMessageTime: Float = 0
     private var blasterMenuOpen = false
 
@@ -63,7 +64,10 @@ final class GameViewController: UIViewController {
         }
 
         installVersionLabel()
+        let setupStart = ProcessInfo.processInfo.systemUptime
         city = CityScene(view: arView, layout: game.layout)
+        sceneSetupMilliseconds = Int((ProcessInfo.processInfo.systemUptime-setupStart)*1000)
+        NSLog("MiniStreetCity scene setup: %d ms; %@",sceneSetupMilliseconds,city.startupProfile)
         connectHUD()
         refreshHUD()
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
@@ -343,7 +347,8 @@ final class GameViewController: UIViewController {
             let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f startupSamples=%d startupMaxMs=%.1f steadySamples=%d steadyFPS=%.1f steadyP95msUpper=%d steadyMaxMs=%.1f",
                 total.count,total.averageFPS,total.p95UpperMilliseconds,total.maximumMilliseconds,
                 startup.count,startup.maximumMilliseconds,steady.count,steady.averageFPS,steady.p95UpperMilliseconds,steady.maximumMilliseconds)
-            try (message + " " + city.captureAssetReport + timing).write(to: receipt, atomically: true, encoding: .utf8)
+            let setup = " sceneSetupMs=\(sceneSetupMilliseconds) initPhases=\(city.startupProfile)"
+            try (message + " " + city.captureAssetReport + timing + setup).write(to: receipt, atomically: true, encoding: .utf8)
             captureFinished = true
         } catch {
             NSLog("Gameplay capture receipt could not be written: %@", String(describing: error))
