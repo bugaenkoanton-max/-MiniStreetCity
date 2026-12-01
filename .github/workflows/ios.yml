@@ -6,6 +6,7 @@ on:
     branches:
       - realitykit-realism-from-0.3.0
       - realitykit-visual-0.5.0
+      - realitykit-realism-0.6.0
     paths:
       - '.github/workflows/ios.yml'
 
