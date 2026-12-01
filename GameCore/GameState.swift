@@ -271,7 +271,15 @@ public struct GameState: Sendable {
             if bossMission != nil {
                 let previousStrike = bossMission?.playerAttackSerial ?? 0
                 let pursuitPosition: SIMD2<Float>? = (activeCar?.altitude ?? 0) < 12 ? player.position : nil
-                let impacts = bossMission?.advance(deltaTime: step, playerPosition: pursuitPosition) ?? []
+                let visible: Bool
+                if let target = pursuitPosition, let boss = bossMission {
+                    let offset = boss.position - target
+                    let distance = length(offset)
+                    visible = distance < 0.01 || layout.clearDistance(from:target,direction:offset,
+                        maximum:distance) >= distance - 0.12
+                } else { visible = false }
+                let impacts = bossMission?.advance(deltaTime:step,playerPosition:pursuitPosition,
+                    playerVisible:visible) ?? []
                 if impacts.contains(where: { $0.destroyed }), let mission = bossMission {
                     let original = CityLayout.downtown
                     layout = CityLayout(halfExtent: original.halfExtent, roadCenters: original.roadCenters,
@@ -283,7 +291,7 @@ public struct GameState: Sendable {
                 if let mission = bossMission, damageCooldown == 0,
                    (activeCar?.altitude ?? 0) < 12, mission.outcome == .playing,
                    (mission.playerAttackSerial != previousStrike && mission.playerAttackHit ||
-                    !impacts.isEmpty && length(player.position - mission.position) < 8) {
+                    !impacts.isEmpty && visible && length(player.position - mission.position) < 8) {
                     let directStrike = mission.playerAttackSerial != previousStrike
                     let damage = min(player.health, directStrike ? (isDriving ? 10 : 20) : (isDriving ? 5 : 10))
                     player.health -= damage

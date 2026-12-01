@@ -71,6 +71,45 @@ final class BossMissionTests: XCTestCase {
         XCTAssertNotNil(m.targetIndex)
     }
 
+    func testThreePhasesPreserveTenHitBuildings() {
+        var mission = BossMission(buildings:[.init(position:[0,-5])],position:.zero)
+        XCTAssertEqual(mission.phase,.initial)
+        XCTAssertTrue(mission.damageBoss(35))
+        XCTAssertEqual(mission.phase,.aggressive)
+        XCTAssertTrue(mission.damageBoss(35))
+        XCTAssertEqual(mission.phase,.desperate)
+        XCTAssertGreaterThan(BossMission.Phase.initial.buildingInterval,BossMission.Phase.aggressive.buildingInterval)
+        XCTAssertGreaterThan(BossMission.Phase.aggressive.buildingInterval,BossMission.Phase.desperate.buildingInterval)
+        for _ in 0..<9 { XCTAssertEqual(mission.damageBuilding(0,attack:.tail)?.destroyed,false) }
+        XCTAssertEqual(mission.damageBuilding(0,attack:.fire)?.destroyed,true)
+    }
+
+    func testCoverPreventsPursuitAndProtectsDuringLockedWarning() {
+        var mission = BossMission(buildings:[.init(position:[20,0])],position:.zero)
+        let player = SIMD2<Float>(0,5)
+        _ = mission.advance(deltaTime:0.1,playerPosition:player,playerVisible:false)
+        XCTAssertFalse(mission.isPursuing)
+        _ = mission.advance(deltaTime:0.1,playerPosition:player)
+        XCTAssertTrue(mission.isPursuing)
+        XCTAssertNotNil(mission.warningPosition)
+        _ = mission.advance(deltaTime:1.1,playerPosition:player,playerVisible:false)
+        XCTAssertEqual(mission.playerAttackSerial,1)
+        XCTAssertFalse(mission.playerAttackHit)
+    }
+
+    func testRewardBreakdownIsOnlyAvailableOnVictory() {
+        var mission = BossMission(buildings:[.init(position:.zero),.init(position:[20,0])])
+        XCTAssertEqual(mission.baseReward,0)
+        XCTAssertEqual(mission.savedBuildingBonus,0)
+        for _ in 0..<10 { _ = mission.damageBuilding(0,attack:.tail) }
+        XCTAssertTrue(mission.damageBoss(100))
+        XCTAssertEqual(mission.baseReward,500)
+        XCTAssertEqual(mission.savedBuildingBonus,25)
+        XCTAssertEqual(mission.reward,525)
+        XCTAssertFalse(mission.damageBoss(1))
+        XCTAssertEqual(mission.reward,525)
+    }
+
     func testFullDowntownMissionPreservesDamageAndTimeInvariants() {
         let buildings = CityLayout.downtown.buildings.map { BossMission.Building(position: $0.position) }
         var mission = BossMission(buildings: buildings)

@@ -76,11 +76,13 @@ final class CityHUD: UIView {
         return hit === self ? nil : hit
     }
 
-    func setStats(cash: Int, health: Int, fps: Int, bossHealth: Int, cityPercent: Int, seconds: Int) {
+    func setStats(cash: Int, health: Int, fps: Int, bossHealth: Int, cityPercent: Int, seconds: Int,
+                  bossPhase: BossMission.Phase = .initial) {
         cashReadout.update("$\(cash)")
         healthReadout.update("\(health)%")
         healthReadout.setTint(health > 25 ? HUDPalette.mint : HUDPalette.coral)
         dronesReadout.update("\(bossHealth)%")
+        dronesReadout.setTint(bossPhase == .desperate ? HUDPalette.coral : (bossPhase == .aggressive ? HUDPalette.gold : HUDPalette.mint))
         pickupsReadout.update("\(cityPercent)%")
         timerReadout.update(String(format: "%02d:%02d", seconds / 60, seconds % 60))
         timerReadout.setTint(seconds <= 60 ? HUDPalette.coral : HUDPalette.gold)

@@ -356,7 +356,8 @@ final class GameViewController: UIViewController {
             cash: game.money, health: game.player.health, fps: fps,
             bossHealth: game.bossMission?.healthPercent ?? 0,
             cityPercent: game.bossMission?.cityPercent ?? 0,
-            seconds: Int(ceil(game.bossMission?.remainingTime ?? 0))
+            seconds: Int(ceil(game.bossMission?.remainingTime ?? 0)),
+            bossPhase: game.bossMission?.phase ?? .initial
         )
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
                        canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
@@ -373,7 +374,10 @@ final class GameViewController: UIViewController {
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
         let detail: String
         switch game.bossMission?.outcome {
-        case .won: detail = "Годзилла побеждена! Награда: $\(game.bossMission?.reward ?? 0)"
+        case .won:
+            if let mission = game.bossMission {
+                detail = "Годзилла побеждена! Спасено зданий: \(mission.standingCount)/\(mission.buildings.count). Награда: $\(mission.baseReward) + $\(mission.savedBuildingBonus) = $\(mission.reward)"
+            } else { detail = "Задание выполнено!" }
         case .lostCity: detail = "Все здания разрушены."
         case .lostTime: detail = "Время вышло."
         default: detail = "Здоровье закончилось."

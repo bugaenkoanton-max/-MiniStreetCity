@@ -4,6 +4,31 @@ import Foundation
 public struct BossMission: Sendable {
     public enum Outcome: Equatable, Sendable { case playing, won, lostCity, lostTime }
     public enum Attack: Int, CaseIterable, Sendable { case tail, fire, shove }
+    public enum Phase: Int, Sendable {
+        case initial, aggressive, desperate
+
+        public var buildingInterval: Float {
+            switch self {
+            case .initial: 1.5
+            case .aggressive: 1.35
+            case .desperate: 1.15
+            }
+        }
+        var pursuitSpeed: Float {
+            switch self {
+            case .initial: 6
+            case .aggressive: 6.5
+            case .desperate: 7
+            }
+        }
+        var pursuitCooldown: Float {
+            switch self {
+            case .initial: 12
+            case .aggressive: 10
+            case .desperate: 8
+            }
+        }
+    }
     public struct Building: Sendable {
         public let position: SIMD2<Float>
         public let maximumHealth: Int
@@ -46,14 +71,21 @@ public struct BossMission: Sendable {
     /// Read-only cue for rendering an imminent building attack. Does not change cadence.
     public var impendingAttack: Attack? {
         guard outcome == .playing, !isPursuing, !isMoving, targetIndex != nil else { return nil }
-        let interval: Float = healthPercent <= 30 ? 1.15 : 1.5
+        let interval = phase.buildingInterval
         guard attackClock >= interval - 0.48 else { return nil }
         return Attack.allCases[attackIndex % Attack.allCases.count]
     }
     public var standingCount: Int { buildings.filter { $0.health > 0 }.count }
     public var cityPercent: Int { buildings.isEmpty ? 0 : standingCount * 100 / buildings.count }
     public var healthPercent: Int { health * 100 / maximumHealth }
-    public var reward: Int { outcome == .won ? 500 + standingCount * 25 : 0 }
+    public var phase: Phase {
+        if healthPercent <= 30 { return .desperate }
+        if healthPercent <= 65 { return .aggressive }
+        return .initial
+    }
+    public var baseReward: Int { outcome == .won ? 500 : 0 }
+    public var savedBuildingBonus: Int { outcome == .won ? standingCount * 25 : 0 }
+    public var reward: Int { baseReward + savedBuildingBonus }
     public init(buildings: [Building], position: SIMD2<Float> = SIMD2(0, -42), duration: Float = 600, health: Int = 100, loseAtTimeout: Bool = true) {
         self.buildings = buildings
         self.position = position
@@ -80,7 +112,8 @@ public struct BossMission: Sendable {
         evaluate()
         return impact
     }
-    public mutating func advance(deltaTime: Float, playerPosition: SIMD2<Float>? = nil) -> [Impact] {
+    public mutating func advance(deltaTime: Float, playerPosition: SIMD2<Float>? = nil,
+                                 playerVisible: Bool = true) -> [Impact] {
         guard outcome == .playing, deltaTime.isFinite, deltaTime > 0 else { return [] }
         // Fixed bounded substeps make target and attack order stable across frame rates.
         var time = min(deltaTime, 600)
@@ -92,7 +125,7 @@ public struct BossMission: Sendable {
             evaluate()
             guard outcome == .playing else { break }
             isMoving = false
-            if advancePursuit(step: step, playerPosition: playerPosition) { continue }
+            if advancePursuit(step: step, playerPosition: playerPosition, visible: playerVisible) { continue }
             if targetIndex == nil {
                 targetIndex = buildings.indices.filter { buildings[$0].health > 0 }.min {
                     squared(buildings[$0].position - position) < squared(buildings[$1].position - position)
@@ -109,7 +142,7 @@ public struct BossMission: Sendable {
                 attackClock = 0
             } else {
                 attackClock += step
-                let interval: Float = healthPercent <= 30 ? 1.15 : 1.5
+                let interval = phase.buildingInterval
                 if attackClock >= interval {
                     attackClock -= interval
                     let attack = Attack.allCases[attackIndex % Attack.allCases.count]
@@ -125,12 +158,12 @@ public struct BossMission: Sendable {
         warningPosition = nil
         pursuitRemaining = 0
         windupRemaining = 0
-        pursuitCooldown = 12
+        pursuitCooldown = phase.pursuitCooldown
         targetIndex = nil
         attackClock = 0
     }
 
-    private mutating func advancePursuit(step: Float, playerPosition: SIMD2<Float>?) -> Bool {
+    private mutating func advancePursuit(step: Float, playerPosition: SIMD2<Float>?, visible: Bool) -> Bool {
         pursuitCooldown = max(0, pursuitCooldown - step)
         guard let player = playerPosition, player.x.isFinite, player.y.isFinite else {
             if isPursuing { finishPursuit() }
@@ -139,7 +172,7 @@ public struct BossMission: Sendable {
         let offset = player - position
         let distance = sqrt(squared(offset))
         if !isPursuing {
-            guard pursuitCooldown == 0, distance <= 24 else { return false }
+            guard pursuitCooldown == 0, distance <= 24, visible else { return false }
             isPursuing = true
             pursuitRemaining = 5
             attackClock = 0
@@ -149,20 +182,20 @@ public struct BossMission: Sendable {
             windupRemaining -= step
             if windupRemaining <= 0 {
                 playerAttackPosition = warning
-                playerAttackHit = squared(player - warning) <= 9
+                playerAttackHit = visible && squared(player - warning) <= 9
                 playerAttackSerial += 1
                 finishPursuit()
             }
             return true
         }
-        guard pursuitRemaining > 0, distance <= 34 else {
+        guard pursuitRemaining > 0, distance <= 34, visible else {
             finishPursuit()
             return false
         }
         if distance > 0.001 { yaw = atan2(offset.x, -offset.y) }
         if distance > 6 {
             isMoving = true
-            position += offset / distance * min(6 * step, distance - 6)
+            position += offset / distance * min(phase.pursuitSpeed * step, distance - 6)
         } else {
             // Lock the warning area, giving players time to move out of danger.
             warningPosition = player
