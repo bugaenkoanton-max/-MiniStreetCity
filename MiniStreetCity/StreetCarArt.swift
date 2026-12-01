@@ -60,6 +60,7 @@ enum StreetCarArt {
             disc(
                 radius: 0.258, thickness: 0.037, at: [0, 0.99, 1.856],
                 color: paint, orientation: lightOrientation))
+        addSideDetails(to: car, halfWidth: 0.902, beltY: 1.02, paint: paint)
         addWheels(to: car, radius: 0.37, width: 0.25, offset: 0.83, wheelbase: 1.04, hub: 0x7A8A89)
         return car
     }
@@ -98,6 +99,7 @@ enum StreetCarArt {
             car.addChild(CityArt.box([0.16, 0.08, 0.15], at: [side * 0.81, 0.99, -0.56], color: paint))
         }
 
+        addSideDetails(to: car, halfWidth: 0.881, beltY: 0.79, paint: paint)
         addWheels(to: car, radius: 0.33, width: 0.21, offset: 0.81, wheelbase: 1.045, hub: 0xA8B8CC)
         return car
     }
@@ -141,8 +143,19 @@ enum StreetCarArt {
             car.addChild(CityArt.box([0.028, 0.037, 2.31], at: [side * 0.812, 0.70, 0], color: chrome))
         }
 
+        addSideDetails(to: car, halfWidth: 0.816, beltY: 0.76, paint: paint)
         addWheels(to: car, radius: 0.31, width: 0.19, offset: 0.765, wheelbase: 1.045, hub: chrome)
         return car
+    }
+
+    private static func addSideDetails(to car: Entity, halfWidth: Float, beltY: Float, paint: UInt32) {
+        for side: Float in [-1,1] {
+            for z: Float in [-0.12,0.70] {
+                car.addChild(CityArt.roundedBox([0.021,0.037,0.15], at: [side * (halfWidth + 0.012),beltY,z], color: chrome, radius:0.009))
+                car.addChild(CityArt.box([0.006,0.22,0.014], at: [side * (halfWidth + 0.003),beltY-0.13,z+0.11], color: 0x39434A))
+            }
+            car.addChild(CityArt.box([0.008,0.029,1.25], at:[side*(halfWidth+0.004),beltY-0.28,0.25],color:paint))
+        }
     }
 
     private static func addCabin(
@@ -201,26 +214,52 @@ enum StreetCarArt {
         }
     }
 
-    private static func addWheels(
+    // Nested yaw/spin pivots preserve the original tire footprint. Spokes
+    // and contrasting hub geometry make rotation visible at driving speeds.
+    static func addWheels(
         to car: Entity, radius: Float, width: Float, offset: Float, wheelbase: Float, hub: UInt32
     ) {
         let tireMaterial = SimpleMaterial(color: CityArt.color(rubber), roughness: 0.91, isMetallic: false)
-        let hubMaterial = SimpleMaterial(color: CityArt.color(hub), roughness: 0.56, isMetallic: false)
+        let hubMaterial = SimpleMaterial(color: CityArt.color(hub), roughness: 0.38, isMetallic: true)
+        let rimDark = SimpleMaterial(color: CityArt.color(0x3C454B), roughness: 0.66, isMetallic: true)
 
-        for side: Float in [-1, 1] {
-            for axle in [-wheelbase, wheelbase] {
+        for (sideIndex, side) in [Float(-1), Float(1)].enumerated() {
+            for (axleIndex, axle) in [-wheelbase, wheelbase].enumerated() {
+                let steering = Entity()
+                steering.name = "street-wheel-\(sideIndex)-\(axleIndex)"
+                steering.position = [side * offset, radius + 0.006, axle]
+                let spin = Entity()
+                spin.name = "street-wheel-spin"
                 let tire = ModelEntity(mesh: cylinderMesh, materials: [tireMaterial])
                 tire.scale = [radius, width, radius]
-                tire.position = [side * offset, radius + 0.006, axle]
                 tire.orientation = wheelOrientation
-                car.addChild(tire)
+                spin.addChild(tire)
 
+                let rimRadius = radius * 0.63
                 let rim = ModelEntity(mesh: cylinderMesh, materials: [hubMaterial])
-                let rimRadius = radius * 0.59
-                rim.scale = [rimRadius, 0.033, rimRadius]
-                rim.position = [side * (offset + width / 2), tire.position.y, axle]
+                rim.scale = [rimRadius, 0.034, rimRadius]
+                rim.position.x = side * (width / 2 + 0.004)
                 rim.orientation = wheelOrientation
-                car.addChild(rim)
+                spin.addChild(rim)
+                let inset = ModelEntity(mesh: cylinderMesh, materials: [rimDark])
+                inset.scale = [rimRadius * 0.84, 0.018, rimRadius * 0.84]
+                inset.position.x = side * (width / 2 + 0.024)
+                inset.orientation = wheelOrientation
+                spin.addChild(inset)
+                for spoke in 0..<5 {
+                    let angle = Float(spoke) * 2 * .pi / 5
+                    let bar = ModelEntity(mesh: .generateBox(size: [0.025, rimRadius * 0.70, rimRadius * 0.20]), materials: [hubMaterial])
+                    bar.position = [side * (width / 2 + 0.038), cos(angle) * rimRadius * 0.43, sin(angle) * rimRadius * 0.43]
+                    bar.orientation = simd_quatf(angle: angle, axis: [1,0,0])
+                    spin.addChild(bar)
+                }
+                let cap = ModelEntity(mesh: cylinderMesh, materials: [hubMaterial])
+                cap.scale = [rimRadius * 0.24, 0.03, rimRadius * 0.24]
+                cap.position.x = side * (width / 2 + 0.045)
+                cap.orientation = wheelOrientation
+                spin.addChild(cap)
+                steering.addChild(spin)
+                car.addChild(steering)
             }
         }
     }

@@ -22,6 +22,15 @@ final class CityScene {
     private var lastCarPosition: SIMD2<Float>?
     private let patrol: PolicePatrol
     private var vehicles: [VehicleID: Entity] = [:]
+    private struct StreetWheel {
+        let steering: Entity
+        let spin: Entity
+        let front: Bool
+    }
+    private var streetWheels: [VehicleID: [StreetWheel]] = [:]
+    private var streetWheelRoll: [VehicleID: Float] = [:]
+    private var streetPreviousPose: [VehicleID: CarState] = [:]
+    private let streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76]
     private var companions: [CompanionID: Figure] = [:]
     private var layout: CityLayout
     private let boss = BossPreview.make()
@@ -118,6 +127,18 @@ final class CityScene {
             .helicopter: CityExtras.helicopter(),
         ]
         for (id, entity) in vehicles {
+            if streetWheelRadii[id] != nil {
+                var wheels: [StreetWheel] = []
+                for side in 0..<2 {
+                    for axle in 0..<2 {
+                        if let steering = entity.findEntity(named: "street-wheel-\(side)-\(axle)"),
+                           let spin = steering.findEntity(named: "street-wheel-spin") {
+                            wheels.append(StreetWheel(steering: steering, spin: spin, front: axle == 0))
+                        }
+                    }
+                }
+                streetWheels[id] = wheels
+            }
             if id == .gelandewagen || id == .lada || id == .zhiguli {
                 let shadow = CityArt.groundMarker(radius: 1, color: 0x53636B)
                 shadow.scale = [1.03, 0.017, 1.72]
@@ -175,6 +196,18 @@ final class CityScene {
             let vehicle = game.vehicle(id)
             entity.position = world(vehicle.position, y: vehicle.altitude)
             entity.orientation = orientation(vehicle.yaw)
+            if let radius = streetWheelRadii[id], let wheels = streetWheels[id] {
+                let prior = streetPreviousPose[id]
+                let motion = VehicleVisualMotion.wheelMotion(previous: prior, current: vehicle,
+                    radius: radius, previousRoll: streetWheelRoll[id] ?? 0,
+                    usesDriverSteering: game.drivenVehicle == id)
+                streetPreviousPose[id] = vehicle
+                streetWheelRoll[id] = motion.roll
+                for wheel in wheels {
+                    wheel.steering.orientation = orientation(wheel.front ? motion.steering : 0)
+                    wheel.spin.orientation = simd_quatf(angle: motion.roll, axis: [1,0,0])
+                }
+            }
             if id == .tank {
                 trackTravel = VehicleVisualMotion.wrappedTrackTravel(trackTravel + vehicle.speed * delta)
                 tankKick = max(0, tankKick - delta * 5)
@@ -312,13 +345,15 @@ final class CityScene {
             buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
+        let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
+        let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
         let vehicleArtOK = tank?.findEntity(named: "tank-track-left")?.children.count == 24 &&
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -410,6 +445,8 @@ final class CityScene {
         lastPlayerPosition = nil
         lastCarPosition = nil
         wheelRoll = 0
+        streetPreviousPose.removeAll()
+        streetWheelRoll.removeAll()
         trackTravel = 0
         rotorAngle = 0
         rotorSpeed = 0

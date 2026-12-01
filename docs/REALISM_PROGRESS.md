@@ -8,7 +8,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
-| 4 | In progress — flight tests passed, fictional blaster inventory/shop added; 0.6.8 CI pending |
+| 4 | In progress — 0.6.7 IPA built, blaster and articulated street car previews pending verification |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
@@ -101,3 +101,8 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - Run 46740979316 passed the gameplay tests including new flight tests; simulator compilation was underway at check. Audio/device behavior not verified.
 - Added three fictional boss-mode blasters with provisional distinct game damage/cooldowns, purchase/ownership/reselection at existing shop, a paused selection dialog with balance and affordability, equipped name on HUD, and two regression tests for purchase/selection and boss damage. Legacy mode remains supported. No real-world weapons or new external models. No Mustang changes.
 - Source 0.6.8 (27), preview 0.6.8 (28), CI requested. Estimates 90/70/70/50/0/0/0, equal-weight overall 40%. Codex used 0. Next: verify CI and refine vehicle assets; device visual/audio and balance review pending. Source archive access and licensing checks remain blockers for realistic vehicle replacements.
+
+## 2026-12-01 — Stage 4 street vehicle detail
+- Run 46740979316 (0.6.7) passed gameplay tests, simulator/device compilation, IPA validation and upload; capture still underway at check. 0.6.8 run 46741329089 had no jobs yet. No 0.6.8 result claimed.
+- Added named steering and roll pivots to existing Gelandewagen, Lada, Zhiguli and monster jeep procedural models. Wheels now use signed actual displacement, not nominal speed; front steering follows driver input or estimated traffic turn. Detailed metallic rims, hubs and spokes, side handles and door seams; jeep uses proper cylindrical wheel geometry and extra side details. All are intermediate original models, no external source acquired. Mustang and its existing animation unchanged. No collision changes.
+- Added wheel-motion regression test and capture assertion of sixteen wheel assemblies. New source 0.6.9 (29), preview 0.6.9 (30), CI requested. New code not yet compiled or visually checked. Planning estimates 90/70/70/60/0/0/0, overall 41%. Codex 0. Next: verify new builds and address licensed asset acquisition; if blocked proceed to stage 5 while keeping visual replacements outstanding.

@@ -17,6 +17,19 @@ final class VehicleVisualMotionTests: XCTestCase {
         XCTAssertEqual(VehicleVisualMotion.wrappedTrackTravel(.nan), 0)
     }
 
+    func testStreetWheelMotionUsesActualSignedDisplacement() {
+        let origin = CarState(position: .zero)
+        let forward = CarState(position: SIMD2(0,-0.3), steeringAngle: 0.2)
+        let backward = CarState(position: SIMD2(0,0.3))
+        let a = VehicleVisualMotion.wheelMotion(previous: origin, current: forward, radius: 0.3, previousRoll: 0, usesDriverSteering: true)
+        let b = VehicleVisualMotion.wheelMotion(previous: origin, current: backward, radius: 0.3, previousRoll: 0, usesDriverSteering: true)
+        XCTAssertEqual(a.roll, -1, accuracy: 0.001)
+        XCTAssertEqual(a.steering, 0.2, accuracy: 0.001)
+        XCTAssertEqual(b.roll, 1, accuracy: 0.001)
+        XCTAssertEqual(VehicleVisualMotion.wheelMotion(previous: origin, current: origin, radius: 0.3, previousRoll: 1, usesDriverSteering: false).roll, 1)
+        XCTAssertEqual(VehicleVisualMotion.wheelMotion(previous: origin, current: CarState(position: SIMD2(10,0)), radius: 0.3, previousRoll: 1, usesDriverSteering: false).roll, 0)
+    }
+
     func testRotorGraduallySpoolsAndStops() {
         XCTAssertEqual(VehicleVisualMotion.rotorSpeed(previous: 0, running: true, delta: 1), 11)
         XCTAssertEqual(VehicleVisualMotion.rotorSpeed(previous: 11, running: true, delta: 2), 22)
