@@ -169,6 +169,42 @@ final class BossMissionTests: XCTestCase {
 
 final class BossMissionIntegrationTests: XCTestCase {
 
+    // Controlled full-health encounters with perfect automatic aim, not a human
+    // playtest or a traversal from the normal spawn. Report balance evidence
+    // without forcing every stationary strategy to win.
+    func testFullHealthCombatReportsBalanceAndConservesDamage() {
+        for weapon in BossBlaster.allCases {
+            var game = GameState(bossMissionEnabled:true)
+            game.money = weapon.price
+            game.player.position = GameState.weaponShopPosition
+            XCTAssertTrue(game.selectBlaster(weapon))
+            game.player.position = SIMD2(0,-25)
+            game.pickups = []
+            var shots = 0
+            var hits = 0
+            var elapsed: Float = 0
+            for _ in 0..<3600 {
+                guard !game.isVictory, !game.isGameOver, let boss = game.bossMission else { break }
+                let aim = heading(boss.position-game.player.position)
+                let events = game.update(deltaTime:1.0/60,movement:.zero,cameraYaw:aim,fire:true)
+                elapsed += 1.0/60
+                for event in events {
+                    if case let .shot(_,_,hit) = event {
+                        shots += 1
+                        if hit { hits += 1 }
+                    }
+                }
+            }
+            guard let boss = game.bossMission else { return XCTFail("No mission") }
+            XCTAssertGreaterThan(hits,0)
+            XCTAssertGreaterThanOrEqual(shots,hits)
+            XCTAssertEqual(boss.health,max(0,100-hits*weapon.damage))
+            XCTAssertEqual(game.money,game.isVictory ? boss.reward : 0)
+            let outcome = game.isVictory ? "win" : (game.isGameOver ? "loss" : "unfinished")
+            print("BALANCE weapon=\(weapon.rawValue) outcome=\(outcome) elapsed=\(elapsed) shots=\(shots) hits=\(hits) bossHP=\(boss.health) playerHP=\(game.player.health) buildings=\(boss.standingCount)/\(boss.buildings.count) reward=\(game.money)")
+        }
+    }
+
     func testAllBlastersWinThroughRealFireInputAndRewardOnlyOnce() {
         for weapon in BossBlaster.allCases {
             var game = GameState(bossMissionEnabled:true,bossHealth:weapon.damage*3)
