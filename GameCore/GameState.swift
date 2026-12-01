@@ -79,6 +79,8 @@ public struct GameState: Sendable {
     public internal(set) var enemies: [EnemyState]
     public internal(set) var pickups: [PickupState]
     public let totalEnemies: Int
+    /// Opt-in while the Godzilla scene and HUD are being integrated.
+    public private(set) var bossMission: BossMission?
 
     private var fleet = Traffic.initialFleet
     private var traffic = Traffic()
@@ -87,8 +89,14 @@ public struct GameState: Sendable {
     private var damageCooldown: Float = 0
 
     public var enemiesDefeated: Int { totalEnemies - enemies.count }
-    public var isGameOver: Bool { player.health == 0 }
-    public var isVictory: Bool { !isGameOver && enemies.isEmpty && pickups.isEmpty }
+    public var isGameOver: Bool {
+        player.health == 0 || bossMission?.outcome == .lostCity || bossMission?.outcome == .lostTime
+    }
+    public var isVictory: Bool {
+        guard !isGameOver else { return false }
+        if let bossMission { return bossMission.outcome == .won }
+        return enemies.isEmpty && pickups.isEmpty
+    }
     public var isDriving: Bool { drivenVehicle != nil }
     public var activeCar: CarState? { drivenVehicle.map(vehicle) }
     public var companions: [CompanionState] { friends.members }
@@ -124,13 +132,14 @@ public struct GameState: Sendable {
         return exitPosition(from: vehicle(id), driverOnLeft: id == .cityCar) != nil
     }
 
-    public init() {
+    public init(bossMissionEnabled: Bool = false) {
         layout = .downtown
+        bossMission = bossMissionEnabled ? BossMission(buildings: layout.buildings.map { .init(position: $0.position) }) : nil
         let enemyPositions: [SIMD2<Float>] = [
             SIMD2(0, -7), SIMD2(-28, -1), SIMD2(26, 1),
             SIMD2(-2, 40), SIMD2(41, 19), SIMD2(-37, -42),
         ]
-        enemies = enemyPositions.enumerated().map { EnemyState(id: $0.offset, position: $0.element) }
+        enemies = bossMissionEnabled ? [] : enemyPositions.enumerated().map { EnemyState(id: $0.offset, position: $0.element) }
         totalEnemies = enemies.count
 
         let cashPositions: [SIMD2<Float>] = [
@@ -182,7 +191,9 @@ public struct GameState: Sendable {
 
             if let drivenVehicle {
                 drive(drivenVehicle, input: input, deltaTime: step)
-                if drivenVehicle == .tank && fire && fireCooldown == 0 { events.append(shoot(cameraYaw: player.yaw)) }
+                if (drivenVehicle == .tank || (bossMission != nil && drivenVehicle == .helicopter)) && fire && fireCooldown == 0 {
+                    events.append(shoot(cameraYaw: drivenVehicle == .helicopter ? lookYaw : player.yaw))
+                }
             } else {
                 walk(input, cameraYaw: lookYaw, deltaTime: step)
                 if fire && fireCooldown == 0 {
@@ -193,7 +204,11 @@ public struct GameState: Sendable {
             }
 
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
-            moveEnemies(deltaTime: step, events: &events)
+            if bossMission != nil {
+                _ = bossMission?.advance(deltaTime: step)
+            } else {
+                moveEnemies(deltaTime: step, events: &events)
+            }
             let ride = drivenVehicle.map { ($0, vehicle($0)) }
             friends.update(leaderFrom: previousPosition, to: player.position, ride: ride,
                            cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),
@@ -349,6 +364,7 @@ public struct GameState: Sendable {
     }
 
     private mutating func shoot(cameraYaw: Float) -> GameEvent {
+        if bossMission != nil { return shootBoss(cameraYaw: cameraYaw) }
         fireCooldown = drivenVehicle == .tank ? 1.1 : (upgradedWeapon ? 0.15 : 0.23)
         let origin = player.position
         let aim = forward(cameraYaw)
@@ -386,6 +402,37 @@ public struct GameState: Sendable {
             }
         }
         return .shot(origin: origin, end: origin + direction * distance, hitEnemy: hitIndex != nil)
+    }
+
+    private mutating func shootBoss(cameraYaw: Float) -> GameEvent {
+        let armedVehicle = drivenVehicle == .tank || drivenVehicle == .helicopter
+        fireCooldown = armedVehicle ? 0.9 : (upgradedWeapon ? 0.15 : 0.23)
+        let origin = player.position
+        let range: Float = armedVehicle ? 70 : 42
+        let radius: Float = 5
+        var direction = forward(cameraYaw)
+        guard var mission = bossMission else {
+            return .shot(origin: origin, end: origin, hitEnemy: false)
+        }
+        let offset = mission.position - origin
+        let targetDistance = length(offset)
+        if targetDistance > 0, targetDistance <= range + radius {
+            let candidate = offset / targetDistance
+            if dot(candidate, direction) > 0.94 { direction = candidate }
+        }
+        var distance = shotClearance(from: origin, direction: direction, maximum: range)
+        // An airborne helicopter can aim down at the giant boss above ground obstacles.
+        if drivenVehicle == .helicopter, let car = activeCar, car.altitude > 20 { distance = range }
+        var hit = false
+        if let intersection = rayCircleDistance(origin: origin, direction: direction, center: mission.position, radius: radius),
+           intersection < distance, mission.outcome == .playing {
+            distance = intersection
+            hit = mission.damageBoss(armedVehicle ? 8 : (upgradedWeapon ? 3 : 1))
+            if mission.outcome == .won { money += mission.reward }
+            bossMission = mission
+        }
+        if drivenVehicle == nil { player.yaw = heading(direction) }
+        return .shot(origin: origin, end: origin + direction * distance, hitEnemy: hit)
     }
 
     private func shotClearance(from origin: SIMD2<Float>, direction: SIMD2<Float>, maximum: Float) -> Float {
