@@ -464,12 +464,27 @@ final class CityScene {
         let side=SIMD3<Float>(-facing.z,0,facing.x)
         // Prefer a clear three-quarter view. Search a fixed set of alternatives
         // only in the debug capture, not during ordinary gameplay.
-        let offsets=[facing*24+side*12+[0,8,0],facing*24-side*12+[0,8,0],
-                     side*25+[0,15,0],-side*25+[0,15,0],
-                     facing*18+[0,25,0],-facing*18+[0,25,0]]
-        let eye=offsets.map { target+$0 }.first {
-            CameraClearance.fraction(from:target,to:$0,layout:layout,padding:0.4)>=0.999
-        } ?? target+[0,30,18]
+        let frontOffset: SIMD3<Float> = facing * 24
+        let sideOffset: SIMD3<Float> = side * 12
+        let lowRise = SIMD3<Float>(0,8,0)
+        let mediumRise = SIMD3<Float>(0,15,0)
+        let highRise = SIMD3<Float>(0,25,0)
+        let offsets: [SIMD3<Float>] = [
+            (frontOffset + sideOffset) + lowRise,
+            (frontOffset - sideOffset) + lowRise,
+            (side * 25) + mediumRise,
+            (side * (-25)) + mediumRise,
+            (facing * 18) + highRise,
+            (facing * (-18)) + highRise
+        ]
+        var eye = target + SIMD3<Float>(0,30,18)
+        for offset in offsets {
+            let candidate = target + offset
+            if CameraClearance.fraction(from:target,to:candidate,layout:layout,padding:0.4) >= 0.999 {
+                eye = candidate
+                break
+            }
+        }
         camera.look(at:target,from:eye,relativeTo:root)
     }
 

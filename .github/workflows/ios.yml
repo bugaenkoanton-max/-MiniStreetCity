@@ -210,6 +210,7 @@ jobs:
 
       - name: Capture simulator gameplay
         # Require the Mustang damage material hierarchy check in candidate builds.
+        # Camera capture uses explicitly typed SIMD offsets.
         continue-on-error: ${{ needs.prepare-characters.result != 'success' }}
         run: |
           bash Tools/capture-gameplay.sh \
