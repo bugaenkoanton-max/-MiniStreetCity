@@ -61,6 +61,7 @@ final class CityScene {
     private var time: Float = 0
     private let rex = CityExtras.rex()
     private var walkers: [Figure] = []
+    private var lastPedestrianCount = 0
     private var recoil: Float = 0
     private var trackTravel: Float = 0
     private var rotorAngle: Float = 0
@@ -187,18 +188,21 @@ final class CityScene {
             rex.isEnabled = true
             CityExtras.animateRex(rex, time: time)
         }
+        let people = game.pedestrians
+        lastPedestrianCount = people.count
         for (i, figure) in walkers.enumerated() {
-            let road = layout.roadCenters[i % layout.roadCenters.count]
-            let span = layout.halfExtent - 8
-            let phase = (time * (1.1 + Float(i % 3) * 0.2) + Float(i) * 15).truncatingRemainder(dividingBy: span * 4)
-            let coordinate = phase < span * 2 ? -span + phase : span * 3 - phase
-            let direction: Float = phase < span * 2 ? 1 : -1
-            let position = SIMD2<Float>(road + (i % 2 == 0 ? 6.3 : -6.3), coordinate)
-            figure.root.isEnabled = simd_length_squared(position - game.player.position) < 60 * 60
+            guard let person = people.first(where: { $0.id == i }) else {
+                figure.root.isEnabled = false
+                continue
+            }
+            figure.root.isEnabled = simd_length_squared(person.position - game.player.position) < 60 * 60
             guard figure.root.isEnabled else { continue }
-            figure.root.position = world(position)
-            figure.root.orientation = orientation(direction > 0 ? .pi : 0)
-            figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
+            figure.root.position = world(person.position)
+            let startled = person.activity == .startled
+            let lean: Float = startled ? -0.26 : (person.activity == .fleeing ? 0.14 : 0)
+            figure.root.orientation = orientation(person.yaw) * simd_quatf(angle: lean, axis: [1,0,0])
+            let stride = person.speed == 0 ? Float(0) : (person.activity == .fleeing ? 0.64 : 0.27)
+            figure.pose(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i), stride: stride, lift: startled ? -0.08 : 0)
         }
         activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
@@ -374,7 +378,7 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {

@@ -9,7 +9,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
 | 3 | In progress — city and landscaping compile/capture verified in 0.6.6; visual device review pending |
 | 4 | In progress — 0.6.7 IPA built, blaster and articulated street car previews pending verification |
-| 5 | In progress — vehicle condition, impact consequences, power/steering degradation, smoke and HUD implemented; tests/CI pending |
+| 5 | In progress — vehicle condition and stateful crowd/avoidance implemented; integration CI pending |
 | 6 | Pending |
 | 7 | Pending |
 
@@ -111,3 +111,8 @@ Next: verify stage 4 articulated vehicle build; licensed replacement models, sou
 - Latest observed 0.6.7 run 46740979316 passed gameplay tests, simulator/device compilation, verified IPA packaging/upload; capture underway. 0.6.8 and 0.6.9 jobs not yet started at check. No claims of their verification.
 - Added persistent per-vehicle condition in boss mode, speed-based collision damage with gentle-contact threshold and reduced tank damage; existing collision stops remain intact. Boss impacts also affect occupied vehicle condition. Severe damage limits acceleration/speed and steering of ground vehicles; a minimum crawl remains. Added condition percentage to existing vehicle HUD and bounded smoke/impact previews (up to 20 smoke entities, no changes to Mustang source asset). Helicopter condition and smoke are tracked; its flight performance is not yet degraded. No permanent dents, scratches, glass/bumpers or pedestrian behavior implemented in this pass.
 - Added three Swift tests for damage, progressive performance and repeated wall contact; not executed yet. New source 0.7.0 (31), candidate preview 0.7.0 (32), CI requested. Provisional balance/visual choices require device review. Estimates 90/70/70/60/25/0/0, overall 45%. Codex 0. Next: verify CI, then add stateful pedestrian avoidance and safe collision reactions. Stage 4 licensed vehicle models and visual/audio tests remain outstanding.
+
+## 2026-12-01 — Stage 5 pedestrian behavior
+- 0.6.9 run 46741726784 passed gameplay tests and simulator compilation; device build underway at inspection. 0.7.0 still queued. No verification claim for 0.7.0 or this change.
+- Added deterministic stateful crowd of up to 20 pedestrians in boss mode, 20 Hz simulation, sidewalk routes, clear spawn checks, building/person/vehicle/player avoidance, projected vehicle approach and boss escape behavior. Traffic slows for people and blocks overlapping movement; player vehicle stops at pedestrian contact and triggers a short non-graphic startled/retreat reaction. Helicopter landing clearance checks pedestrians. Render positions/pace/lean now reflect state rather than decorative looping animation. Legacy GameCore mode unchanged; current pedestrians remain simple procedural figures. No fall animation, full pathfinding, boss collision or final realistic NPC assets yet.
+- Added three crowd tests and capture count check. New source 0.7.1 (33), candidate preview 0.7.1 (34). New code not yet compiled or device verified. Planning estimate 90/70/70/60/50/0/0, overall 49%. Codex 0. Next: verify cumulative tests, improve visible vehicle damage and crowd reactions. Stage 4 licensed models remain outstanding.

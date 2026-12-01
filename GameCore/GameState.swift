@@ -143,6 +143,8 @@ public struct GameState: Sendable {
     public private(set) var bossMission: BossMission?
 
     private var fleet = Traffic.initialFleet
+    private var crowd: PedestrianCrowd
+    public var pedestrians: [PedestrianState] { crowd.members }
     private var traffic = Traffic()
     private var friends = CompanionGroup()
     private var fireCooldown: Float = 0
@@ -194,6 +196,7 @@ public struct GameState: Sendable {
 
     public init(bossMissionEnabled: Bool = false) {
         layout = .downtown
+        crowd = PedestrianCrowd(layout: .downtown, fleet: Traffic.initialFleet, enabled: bossMissionEnabled)
         bossMission = bossMissionEnabled ? BossMission(buildings: layout.buildings.map { .init(position: $0.position) }) : nil
         let enemyPositions: [SIMD2<Float>] = [
             SIMD2(0, -7), SIMD2(-28, -1), SIMD2(26, 1),
@@ -263,7 +266,8 @@ public struct GameState: Sendable {
                 }
             }
 
-            traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step)
+            traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step,
+                           pedestrians: crowd.members.map(\.position))
             if bossMission != nil {
                 let previousStrike = bossMission?.playerAttackSerial ?? 0
                 let pursuitPosition: SIMD2<Float>? = (activeCar?.altitude ?? 0) < 12 ? player.position : nil
@@ -295,6 +299,9 @@ public struct GameState: Sendable {
             } else {
                 moveEnemies(deltaTime: step, events: &events)
             }
+            crowd.update(delta: step, layout: layout, fleet: fleet,
+                         player: isDriving ? nil : player.position,
+                         boss: bossMission?.outcome == .playing ? bossMission?.position : nil)
             let ride = drivenVehicle.map { ($0, vehicle($0)) }
             friends.update(leaderFrom: previousPosition, to: player.position, ride: ride,
                            cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),
@@ -351,11 +358,13 @@ public struct GameState: Sendable {
         var current = vehicle(id)
         if id == .helicopter {
             let landingClear = layout.isClear(at: current.position, radius: HelicopterFlight.clearanceRadius) &&
-                isClearOfCars(at: current.position, radius: HelicopterFlight.clearanceRadius, except: id)
+                isClearOfCars(at: current.position, radius: HelicopterFlight.clearanceRadius, except: id) &&
+                !crowd.members.contains { length($0.position - current.position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius }
             current = HelicopterFlight.advance(current, input: input, delta: deltaTime,
                                                layout: layout, landingClear: landingClear)
             // Near ground level retain the existing vehicle collision constraint.
-            if current.altitude < 3 && !isClearOfCars(at: current.position, radius: Self.carRadius, except: id) {
+            if current.altitude < 3 && (!isClearOfCars(at: current.position, radius: Self.carRadius, except: id) ||
+                crowd.obstructs(current.position, yaw: current.yaw, primary: false)) {
                 current.position = vehicle(id).position
                 current.speed = 0
             }
@@ -392,11 +401,14 @@ public struct GameState: Sendable {
         let course = current.yaw + yawChange / 2 + slipAngle
         let nextPosition = current.position + forward(course) * (travelSpeed * deltaTime)
 
-        if canDrive(id, to: nextPosition, yaw: nextYaw) {
+        let pedestrianBlocks = crowd.obstructs(nextPosition, yaw: nextYaw, primary: id == .cityCar)
+        if !pedestrianBlocks && canDrive(id, to: nextPosition, yaw: nextYaw) {
             current.position = nextPosition
             current.yaw = nextYaw
         } else {
-            if bossMission != nil {
+            if pedestrianBlocks {
+                crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar)
+            } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
             }
@@ -439,7 +451,8 @@ public struct GameState: Sendable {
     private func isClearForPlayer(at position: SIMD2<Float>) -> Bool {
         layout.isClear(at: position, radius: Self.playerRadius) &&
             isClearOfCars(at: position, radius: Self.playerRadius) &&
-            !enemies.contains { length($0.position - position) < Self.enemyRadius + Self.playerRadius }
+            !enemies.contains { length($0.position - position) < Self.enemyRadius + Self.playerRadius } &&
+            !crowd.members.contains { length($0.position - position) < PedestrianCrowd.radius + Self.playerRadius }
     }
 
     private func isClearOfCars(at position: SIMD2<Float>, radius: Float, except: VehicleID? = nil) -> Bool {

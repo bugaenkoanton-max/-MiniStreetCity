@@ -83,7 +83,8 @@ struct Traffic: Sendable {
     }
 
     mutating func update(
-        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>, deltaTime: Float
+        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>, deltaTime: Float,
+        pedestrians: [SIMD2<Float>] = []
     ) {
         for id in VehicleID.allCases {
             guard var route = routes[id], var vehicle = fleet[id] else { continue }
@@ -92,7 +93,12 @@ struct Traffic: Sendable {
             let distance = length(offset)
             let isPullingOver = route.pullOver != nil
             let nearby = length(player - vehicle.position) < 6
-            let targetSpeed: Float = isPullingOver ? min(2.8, distance * 5) : (nearby ? min(2.8, route.speed) : route.speed)
+            let pedestrianAhead = pedestrians.contains { point in
+                let offset = point - vehicle.position
+                let ahead = dot(offset, forward(vehicle.yaw))
+                return ahead > 0 && ahead < 6 && abs(dot(offset, SIMD2(-forward(vehicle.yaw).y, forward(vehicle.yaw).x))) < 2.4
+            }
+            let targetSpeed: Float = pedestrianAhead ? 0 : (isPullingOver ? min(2.8, distance * 5) : (nearby ? min(2.8, route.speed) : route.speed))
             let acceleration: Float = isPullingOver ? 12 : 6
             let speedChange = min(acceleration * deltaTime, abs(targetSpeed - vehicle.speed))
             vehicle.speed += targetSpeed > vehicle.speed ? speedChange : -speedChange
@@ -101,7 +107,8 @@ struct Traffic: Sendable {
                 let direction = offset / distance
                 let step = min(distance, vehicle.speed * deltaTime)
                 let next = vehicle.position + direction * step
-                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: player) {
+                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: player) &&
+                    !pedestrians.contains(where: { length($0 - next) < GameState.carRadius + PedestrianCrowd.radius }) {
                     vehicle.position = next
                     if !isPullingOver {
                         let turn = (heading(direction) - vehicle.yaw).remainder(dividingBy: 2 * .pi)

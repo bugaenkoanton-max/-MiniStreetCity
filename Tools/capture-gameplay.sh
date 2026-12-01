@@ -97,6 +97,10 @@ for stage in walking parked driving boarding alighting; do
         echo "Street vehicle wheel groups missing" >&2
         failed=1
     fi
+    if [[ ! "$receipt_text" =~ pedestrians=([0-9]+) ]] || (( BASH_REMATCH[1] < 12 )); then
+        echo "Stateful pedestrian crowd missing" >&2
+        failed=1
+    fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         failed=1
