@@ -411,6 +411,18 @@ final class CityScene {
         return art.level == .severe
     }
 
+    func captureCollapseComplete(index: Int) -> Bool {
+        guard let building = buildingEntities[index] else { return false }
+        return !building.isEnabled && destructionArt.hasFinishedCollapse(index: index)
+    }
+
+    func inspectCollapse(index: Int) {
+        guard CityLayout.downtown.buildings.indices.contains(index) else { return }
+        let lot = CityLayout.downtown.buildings[index]
+        let target = world(lot.position,y:1)
+        camera.look(at:target,from:target+[18,16,20],relativeTo:root)
+    }
+
     func inspectBoss() {
         let target=boss.position+[0,7.2,0]
         let facing=boss.orientation.act(SIMD3<Float>(0,0,-1))
@@ -585,7 +597,10 @@ final class CityScene {
         }
         for (index, building) in mission.buildings.enumerated() {
             let hit = index < previousBuildingHealth.count && previousBuildingHealth[index] > building.health
-            if let entity = buildingEntities[index], CityLayout.downtown.buildings.indices.contains(index) {
+            // Only changed HP can start or modify damage art; ongoing collapse
+            // and particles are advanced separately in destructionArt.step.
+            if (index >= previousBuildingHealth.count || previousBuildingHealth[index] != building.health),
+               let entity = buildingEntities[index], CityLayout.downtown.buildings.indices.contains(index) {
                 destructionArt.update(index:index,lot:CityLayout.downtown.buildings[index],
                     health:building.health,maximum:building.maximumHealth,hit:hit,building:entity,root:root)
             }

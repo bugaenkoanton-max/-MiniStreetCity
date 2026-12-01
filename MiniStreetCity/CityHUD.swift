@@ -100,9 +100,10 @@ final class CityHUD: UIView {
     }
 
     func setShop(nearby: Bool, canBuy: Bool, message: String?, weapon: Bool = false, blasterMenu: Bool = false) {
-        shopButton.configuration?.title = blasterMenu ? "Бластеры" : (weapon ? "Купить оружие · $\(GameState.weaponPrice)" : "Купить Lipton · $\(GameState.liptonPrice)")
-        shopButton.isHidden = !nearby
-        shopButton.isEnabled = canBuy
+        let title = blasterMenu ? "Бластеры" : (weapon ? "Купить оружие · $\(GameState.weaponPrice)" : "Купить Lipton · $\(GameState.liptonPrice)")
+        if shopButton.configuration?.title != title { shopButton.configuration?.title = title }
+        if shopButton.isHidden == nearby { shopButton.isHidden = !nearby }
+        if shopButton.isEnabled != canBuy { shopButton.isEnabled = canBuy }
         if shopMessage.text != message {
             shopMessage.text = message
             shopMessage.isHidden = message == nil
@@ -114,7 +115,8 @@ final class CityHUD: UIView {
     }
 
     func setVehicleName(_ name: String?) {
-        vehicleCaption.isHidden = name == nil
+        let hidden = name == nil
+        if vehicleCaption.isHidden != hidden { vehicleCaption.isHidden = hidden }
         if let name { vehicleCaption.setTitle(name) }
     }
 
@@ -470,6 +472,7 @@ private final class CaptionPill: UIView {
     }
 
     func setTitle(_ title: String) {
+        guard label.text != title else { return }
         label.text = title
     }
 }

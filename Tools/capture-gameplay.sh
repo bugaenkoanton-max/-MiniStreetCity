@@ -47,13 +47,15 @@ container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
 
-for stage in walking parked driving boarding alighting damage boss; do
+for stage in walking parked driving boarding alighting damage boss collapse; do
     rm -f "$receipt"
     launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
     pid=${launch##*: }
     [[ "$pid" =~ ^[0-9]+$ ]]
 
-    for ((second = 0; second < 60; second++)); do
+    limit=60
+    if [[ "$stage" == collapse ]]; then limit=120; fi
+    for ((second = 0; second < limit; second++)); do
         if [[ -s "$receipt" ]]; then break; fi
         if ! kill -0 "$pid" 2>/dev/null; then
             echo "Simulator app exited during the $stage capture" >&2
@@ -103,6 +105,14 @@ for stage in walking parked driving boarding alighting damage boss; do
     fi
     if [[ "$receipt_text" != *"bossRig=true"* ]]; then
         echo "Articulated boss nodes missing" >&2
+        failed=1
+    fi
+    if [[ ! "$receipt_text" =~ callbackSamples=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then
+        echo "Frame callback metrics missing" >&2
+        failed=1
+    fi
+    if [[ "$stage" == collapse && "$receipt_text" != *"collisionRemoved=true rubbleVisible=true"* ]]; then
+        echo "Full destruction fixture did not finish" >&2
         failed=1
     fi
     if [[ "$stage" == damage && "$receipt_text" != *"cosmeticPreview=true"* ]]; then

@@ -15,6 +15,9 @@ import simd
     private var serial: Int = 0
     var damagedCount: Int { bands.values.filter { $0 == 1 || $0 == 2 }.count }
     var rubbleCount: Int { rubble.count }
+    func hasFinishedCollapse(index: Int) -> Bool {
+        bands[index] == 3 && collapses[index] == nil && rubble[index]?.isEnabled == true
+    }
 
     func update(index: Int, lot: BuildingLot, health: Int, maximum: Int, hit: Bool,
                 building: Entity, root: Entity) {

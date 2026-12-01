@@ -24,12 +24,13 @@ final class GameViewController: UIViewController {
     private var statsTime: Double = 0
     private var statsFrames = 0
     private var fps = 0
+    private var frameTiming = FrameTiming()
     private var purchaseMessageTime: Float = 0
     private var blasterMenuOpen = false
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
-        case walking, parked, driving, boarding, alighting, damage, boss
+        case walking, parked, driving, boarding, alighting, damage, boss, collapse
     }
 
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
@@ -39,6 +40,8 @@ final class GameViewController: UIViewController {
     private var captureEntered = false
     private var captureExited = false
     private var captureDamageReady = false
+    private var captureCollapseElapsed: Float = 0
+    private var captureDestroyedIndex: Int?
 #endif
 
     override var prefersStatusBarHidden: Bool { true }
@@ -168,6 +171,7 @@ final class GameViewController: UIViewController {
             resetClock = false
             statsTime = 0
             statsFrames = 0
+            frameTiming = FrameTiming()
             return
         }
 
@@ -186,7 +190,7 @@ final class GameViewController: UIViewController {
         if let captureStage {
             advanceCapture(captureStage, delta: delta)
             switch captureStage {
-            case .walking, .boss: (renderYaw, renderPitch) = (2.58, 0.25)
+            case .walking, .boss, .collapse: (renderYaw, renderPitch) = (2.58, 0.25)
             case .parked, .damage: (renderYaw, renderPitch) = (2.30, 0.39)
             case .driving:
                 (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 2.12, 0.53)
@@ -206,11 +210,31 @@ final class GameViewController: UIViewController {
         firePressed = false
         interactPressed = false
 
+#if DEBUG && targetEnvironment(simulator)
+        // Accelerate only the waiting period in the collapse fixture. The normal
+        // mission step still determines HP, removal and timing of each strike.
+        if captureStage == .collapse, captureDestroyedIndex == nil {
+            for _ in 0..<5 {
+                if let index = game.bossMission?.buildings.firstIndex(where: { $0.health == 0 }) {
+                    captureDestroyedIndex = index
+                    break
+                }
+                _ = game.update(deltaTime: delta, movement: .zero, cameraYaw: 0)
+            }
+            if captureDestroyedIndex == nil {
+                captureDestroyedIndex = game.bossMission?.buildings.firstIndex(where: { $0.health == 0 })
+            }
+        }
+        if captureStage == .collapse, captureDestroyedIndex != nil { captureCollapseElapsed += delta }
+#endif
         city.draw(game, yaw: renderYaw, pitch: renderPitch, delta: delta)
 #if DEBUG && targetEnvironment(simulator)
         if let captureStage, captureStage != .walking {
             if captureStage == .boss { city.inspectBoss() }
-            else {
+            else if captureStage == .collapse {
+                if let index = captureDestroyedIndex { city.inspectCollapse(index: index) }
+                else { city.inspectBoss() }
+            } else {
                 city.inspectPrimaryCar(yaw: renderYaw, pitch: renderPitch)
                 if captureStage == .damage { captureDamageReady = city.inspectDamagePreview() }
             }
@@ -223,6 +247,7 @@ final class GameViewController: UIViewController {
                          playing: !game.isGameOver && !game.isVictory)
         gameAudio.play(events, vehicle: game.drivenVehicle)
         gameAudio.updateBoss(game.bossMission,listener:game.player.position,delta:delta)
+        frameTiming.record(seconds: frameDuration)
         statsTime += frameDuration
         statsFrames += 1
         if statsTime >= 0.5 {
@@ -244,7 +269,7 @@ final class GameViewController: UIViewController {
         switch stage {
         case .walking:
             movement = [0, 0.40]
-        case .boss:
+        case .boss, .collapse:
             movement = .zero
         case .parked, .damage:
             movement = captureElapsed < 0.6 ? [0.2, 1] : .zero
@@ -286,6 +311,16 @@ final class GameViewController: UIViewController {
             message = "ready damage cosmeticPreview=true"
         case .boss where captureElapsed >= 0.95 && (game.bossMission?.attackSerial ?? 0) > 0:
             message = "ready boss attacks=\(game.bossMission?.attackSerial ?? 0)"
+        case .collapse where captureCollapseElapsed >= 1.4:
+            guard let index = captureDestroyedIndex,
+                  let mission = game.bossMission,
+                  mission.buildings[index].health == 0,
+                  game.layout.buildings.count == mission.standingCount,
+                  city.captureCollapseComplete(index: index) else {
+                message = "failed collapse: mission/scene mismatch"
+                break
+            }
+            message = "ready collapse destroyed=\(index) collisionRemoved=true rubbleVisible=true"
         case .driving where captureDrivingElapsed >= 0.9 && (game.activeCar?.speed ?? 0) > 2
             && game.occupiedSeats.count == 3 && city.captureSeatedRigCount == 3:
             message = "ready driving speed=\(game.activeCar?.speed ?? 0) occupiedSeats=\(game.occupiedSeats.count)"
@@ -296,7 +331,7 @@ final class GameViewController: UIViewController {
             && city.captureDriverDoorOpenness >= 0.90 && city.captureDriverBoardingProgress > 0.58:
             message = "ready alighting door=\(city.captureDriverDoorOpenness)"
         default:
-            guard captureElapsed >= 8 else { return }
+            guard captureElapsed >= (stage == .collapse ? 15 : 8) else { return }
             message = "failed \(stage.rawValue): gameplay state was never reached; occupied=\(game.occupiedSeats.count) seated=\(city.captureSeatedRigCount) door=\(city.captureDriverDoorOpenness) boarding=\(city.captureDriverBoardingProgress)"
         }
 
@@ -304,7 +339,9 @@ final class GameViewController: UIViewController {
         do {
             try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
             let receipt = documents.appendingPathComponent("ministreet-capture-ready.txt")
-            try (message + " " + city.captureAssetReport).write(to: receipt, atomically: true, encoding: .utf8)
+            let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f",
+                frameTiming.count,frameTiming.averageFPS,frameTiming.p95UpperMilliseconds,frameTiming.maximumMilliseconds)
+            try (message + " " + city.captureAssetReport + timing).write(to: receipt, atomically: true, encoding: .utf8)
             captureFinished = true
         } catch {
             NSLog("Gameplay capture receipt could not be written: %@", String(describing: error))
