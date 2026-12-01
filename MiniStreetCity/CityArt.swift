@@ -52,10 +52,10 @@ enum CityArt {
 
     private static func material(_ tint: UInt32, glow: Bool = false) -> any Material {
         if glow { return UnlitMaterial(color: color(tint)) }
-        if [0x8FA7B0, 0x657D89, 0x465C68, 0x437C95, 0x6D9CB1].contains(tint) {
+        if [0x8FA7B0, 0x657D89, 0x465C68, 0x437C95, 0x6D9CB1, 0x8CB9CC, 0x567D91].contains(tint) {
             var glass = PhysicallyBasedMaterial()
             glass.baseColor = .init(tint: color(tint))
-            glass.roughness = .init(floatLiteral: 0.23)
+            glass.roughness = .init(floatLiteral: 0.29)
             glass.specular = .init(floatLiteral: 0.55)
             return glass
         }
@@ -98,9 +98,9 @@ enum CityArt {
             switch tint {
             case 0x353A3E, 0x30363A, 0x3B3F42, 0x404345, 0x333638, 0x383B3D:
                 self = .asphalt
-            case 0xAAA9A4, 0xC3C0B8, 0xA7A49B, 0x8E999E, 0x9A9C92:
+            case 0xAAA9A4, 0xC3C0B8, 0xA7A49B, 0x8E999E, 0x9A9C92, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD:
                 self = .concrete
-            case 0xB6AAA0, 0xC4B9A2, 0xA98F84:
+            case 0xB6AAA0, 0xC4B9A2, 0xA98F84, 0xE6C9A7, 0xF2D5BA:
                 self = .brick
             default: return nil
             }
@@ -148,6 +148,11 @@ enum CityArt {
         case 0x9A9C92: modulation = color(0xEBECD8)
         case 0xB6AAA0: modulation = color(0xE8DDD1)
         case 0xA98F84: modulation = color(0xD3C6BE)
+        case 0xE6C9A7: modulation = color(0xFFE7CB)
+        case 0xF2D5BA: modulation = color(0xFFE4D6)
+        case 0xB7D9D5: modulation = color(0xBFECE4)
+        case 0xF3E8CF: modulation = color(0xFFF3D7)
+        case 0xD8E5CD: modulation = color(0xDDF2D5)
         default: modulation = .white
         }
         var pbr = PhysicallyBasedMaterial()
@@ -167,7 +172,7 @@ enum CityArt {
         let width = layout.roadWidth
         let roadEnd = edge * 2
 
-        mesh.add([roadEnd + 24, 0.24, roadEnd + 24], [0, -0.19, 0], 0x727F62)
+        mesh.add([roadEnd + 24, 0.24, roadEnd + 24], [0, -0.19, 0], 0x879B65)
         for center in layout.roadCenters {
             mesh.add([width, 0.06, roadEnd], [center, -0.034, 0], 0x353A3E)
             mesh.add([roadEnd, 0.06, width], [0, -0.039, center], 0x353A3E)
@@ -193,7 +198,12 @@ enum CityArt {
                     let tx = center + side * (width / 2 + 2.5)
                     let tz = crossing - width / 2 - 3.3
                     if let treeTemplate {
-                        mesh.add([1.45, 0.07, 1.45], [tx, -0.035, tz], 0x555D40)
+                        // Low planting stays within the existing palm bed.
+                        mesh.add([1.45, 0.07, 1.45], [tx, -0.035, tz], 0x746648)
+                        mesh.addPavement([1.22, 1.22], [tx, 0.006, tz], 0x729452)
+                        for side: Float in [-1, 1] {
+                            mesh.addPavement([0.29, 0.42], [tx + side * 0.42, 0.009, tz], 0xA6BB73)
+                        }
                         let tree = treeTemplate.clone(recursive: true)
                         tree.position = [tx, 0, tz]
                         let variation = tx * 0.13 + tz * 0.07
@@ -207,8 +217,9 @@ enum CityArt {
             }
         }
 
-        let facades: [UInt32] = [0xB6AAA0, 0x8E999E, 0xC4B9A2, 0x9A9C92, 0xA98F84]
-        let trim: [UInt32] = [0x80766E, 0x58646C, 0x928572, 0x686D65, 0x795F57]
+        // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
+        let facades: [UInt32] = [0xE6C9A7, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD, 0xF2D5BA]
+        let trim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
         for (index, lot) in layout.buildings.enumerated() where !CityLandmarks.isLandmarkLot(lot.position) {
             let variant = lot.style % facades.count
             let buildingMesh = CityMesh()
@@ -216,7 +227,18 @@ enum CityArt {
                         facade: facades[variant], trim: trim[variant], variant: variant)
             let building = Entity()
             building.name = "mission-building-\(index)"
-            for entity in buildingMesh.entities() { building.addChild(entity) }
+            let detailed = Entity()
+            detailed.name = "city-near-\(index)"
+            for entity in buildingMesh.entities() { detailed.addChild(entity) }
+            let simplified = Entity()
+            simplified.name = "city-far-\(index)"
+            let distantMesh = CityMesh()
+            addDistantBuilding(distantMesh, position: lot.position, size: lot.size,
+                               height: lot.height, facade: facades[variant], trim: trim[variant], variant: variant)
+            for entity in distantMesh.entities() { simplified.addChild(entity) }
+            simplified.isEnabled = false
+            building.addChild(detailed)
+            building.addChild(simplified)
             root.addChild(building)
         }
         for side: Float in [-1, 1] {
@@ -318,6 +340,31 @@ enum CityArt {
         mesh.add([1.04, 0.42, 0.98], [x + 0.12, 3.52, z], 0x5A6940)
     }
 
+    // Preserve the same footprint and roof silhouette in both levels of detail.
+    // Distant buildings retain large glazing strips, not individual mullions.
+    private static func addDistantBuilding(
+        _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
+        facade: UInt32, trim: UInt32, variant: Int
+    ) {
+        let x = position.x, z = position.y
+        mesh.add([size.x, height, size.y], [x, height * 0.5, z], facade)
+        mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
+        let roofOffset = Float(variant - 2) * size.x * 0.07
+        mesh.add([size.x * 0.37, 0.99, size.y * 0.31], [x + roofOffset, height + 0.49, z], trim)
+        let modern = variant == 1 || variant == 3
+        let floorHeight: Float = modern ? 3.05 : 2.75
+        let floorCount = max(1, Int((height - 2.65) / floorHeight) + 1)
+        for level in 0..<floorCount {
+            let y = 1.65 + Float(level) * floorHeight
+            for side: Float in [-1, 1] {
+                mesh.addPanel([size.x * 0.76, 0.95], [x, y, z + side * (size.y / 2 + 0.04)],
+                              facing: [0,0,side], color: 0x567D91)
+                mesh.addPanel([size.y * 0.76, 0.95], [x + side * (size.x / 2 + 0.04), y, z],
+                              facing: [side,0,0], color: 0x567D91)
+            }
+        }
+    }
+
     private static func addBuilding(
         _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
         facade: UInt32, trim: UInt32, variant: Int
@@ -335,6 +382,22 @@ enum CityArt {
         for side: Float in [-1, 1] {
             mesh.add([size.x + 0.14, 0.36, 0.16], [x, height + 0.18, z + side * size.y / 2], trim)
             mesh.add([0.16, 0.36, size.y], [x + side * size.x / 2, height + 0.18, z], trim)
+        }
+        // Art Deco horizontal bands and shallow pilasters stay within the
+        // existing facade trim envelope; no new navigational obstacles.
+        if variant == 0 || variant == 2 || variant == 4 {
+            let bandY = max(3.1, height - 0.70)
+            for side: Float in [-1, 1] {
+                mesh.addPanel([size.x * 0.94, 0.20], [x, bandY, z + side * (size.y / 2 + 0.045)],
+                              facing: [0,0,side], color: trim)
+                mesh.addPanel([size.y * 0.94, 0.20], [x + side * (size.x / 2 + 0.045), bandY, z],
+                              facing: [side,0,0], color: trim)
+                for corner: Float in [-1, 1] {
+                    mesh.addPanel([0.22, height - 0.8],
+                        [x + corner * (size.x / 2 - 0.32), height / 2, z + side * (size.y / 2 + 0.04)],
+                        facing: [0,0,side], color: trim)
+                }
+            }
         }
         let entrance = z - size.y / 2
         mesh.add([1.72, 2.33, 0.075], [x, 1.26, entrance - 0.049], trim)
@@ -361,7 +424,7 @@ enum CityArt {
                 for side: Float in [-1, 1] {
                     if level == 0 && side < 0 && abs(offset) < 0.9 + windowWidth / 2 { continue }
                     let lit = (level + column * 3 + variant + (side < 0 ? 2 : 0)) % 5
-                    let glass: UInt32 = lit == 0 ? 0x8FA7B0 : (lit == 1 ? 0x657D89 : 0x465C68)
+                    let glass: UInt32 = lit == 0 ? 0x8CB9CC : (lit == 1 ? 0x657D89 : 0x567D91)
                     addWindow(mesh, at: [x + offset, y, z + side * size.y / 2], facing: [0, 0, side],
                               size: [windowWidth, windowHeight], trim: trim, glass: glass)
                 }
@@ -370,7 +433,7 @@ enum CityArt {
                 let offset = ((Float(row) + 0.5) / Float(rows) - 0.5) * (size.y - 0.45)
                 for side: Float in [-1, 1] {
                     let lit = (level * 2 + row + variant + (side < 0 ? 1 : 0)) % 7
-                    let glass: UInt32 = lit == 0 ? 0x8FA7B0 : (lit == 1 ? 0x657D89 : 0x465C68)
+                    let glass: UInt32 = lit == 0 ? 0x8CB9CC : (lit == 1 ? 0x657D89 : 0x567D91)
                     addWindow(mesh, at: [x + side * size.x / 2, y, z + offset], facing: [side, 0, 0],
                               size: [windowWidth, windowHeight], trim: trim, glass: glass)
                 }

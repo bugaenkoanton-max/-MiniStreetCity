@@ -6,14 +6,14 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | Stage | Status |
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
-| 2 | In progress — 0.6.2 preview IPA compiled and packaged; simulator capture retry, visual/phone and photo verification pending |
-| 3 | Pending |
+| 2 | In progress — 0.6.2 preview passed five simulator captures; photo likeness and device visual checks pending |
+| 3 | In progress — coastal palette, HDR/sun tuning, facade variation and building LOD implemented; CI pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
 | 6 | Pending |
 | 7 | Pending |
 
-Next: validate candidate character exports and request photo references before final likeness/asset replacement; stage 1 still needs device playtest and balance checks; do not treat the temporary boss as final. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
+Next: validate stage 3 graphics build and captures; stage 2 photos/device visual check and stage 1 balance/device checks remain open. Do not rewrite the existing BossMission core or GameState integration unless a concrete test failure requires a fix. After each work session append actual changes, commit IDs, tests/build results, blockers and the next concrete action. Never mark untested work complete.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -61,3 +61,9 @@ Next: validate candidate character exports and request photo references before f
 - Run 46728401309: candidate calibration, gameplay tests, simulator and iPhone compilation, embedded candidate resource byte comparisons and IPA packaging all succeeded. Unsigned preview 0.6.2 (16) artifact 15531636620 is available at https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46728401309/artifacts/15531636620 (ZIP wrapper).
 - Actual capture logs show Permission denied (shell script executable mode was lost), despite the continue-on-error step being marked successful. No screenshots or pose validation from this run. Restored executable mode, invoked explicitly with bash, made capture mandatory for candidate builds, preserved receipts/screenshots on assertion failures, and delayed the driving receipt until all three rendered rigs are seated. Extended debug-only pose deadline from five to eight simulation seconds. Requested one follow-up verification build via workflow change. No game mechanics or original vehicle/model files changed.
 - Next: inspect capture receipts/screenshots; do not claim visual contact or resemblance from structural checks. Device test and actual photo references remain necessary. No Codex used.
+
+## 2026-12-01 — Stage 3 first graphics pass and reporting rule
+- Run 46729782233 succeeded, including all five simulator capture receipts (walking, parked, driving, boarding, alighting). Driving receipt verified three candidate rigs and three occupied/rendered seats. IPA artifact 15530794746; gameplay capture artifact 15530524978. Screenshots not visually reviewed here; device testing and photo likeness remain open.
+- Added brighter coastal facade palette with existing CC0 texture maps and tinted reflective window materials, Art Deco facade bands/pilasters, subtle palm-bed greenery, a brighter HDR ambient and warmer neutral high sun. No new downloaded assets, no changed collision footprints, no Mustang or character USDZ edits.
+- Added near/far building geometry switching at approximately 70/82 m with hysteresis and movement-based refresh, preserving each mission building parent ID and destruction state. Landmarks remain full detail. Both representations remain allocated; measured FPS/memory benefit and visual quality are not yet established.
+- Development version 0.6.3 (17), preview candidate build 0.6.3 (18), CI requested. Stage 3 visual review and further improvement pending. All seven stage percentages are approximate equal-weight planning estimates: 90/70/35/0/0/0/0, overall 28%. Codex used 0. Required end-of-task report recorded in AGENTS.md.

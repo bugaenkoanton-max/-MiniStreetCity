@@ -26,6 +26,13 @@ final class CityScene {
     private var layout: CityLayout
     private let boss = BossPreview.make()
     private var buildingEntities: [Int: Entity] = [:]
+    private struct BuildingDetail {
+        let position: SIMD2<Float>
+        let near: Entity
+        let far: Entity
+    }
+    private var buildingDetails: [BuildingDetail] = []
+    private var lastDetailFocus: SIMD2<Float>?
     private var previousBuildingHealth: [Int] = []
     private var bossAttackPulse: Float = 0
     private var lastBossPlayerStrike = 0
@@ -63,23 +70,28 @@ final class CityScene {
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
-        view.environment.background = .color(CityArt.color(0xA6B5C0))
+        view.environment.background = .color(CityArt.color(0x83BDE4))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
         if let daylight = try? EnvironmentResource.load(named: "DowntownDaylight") {
             view.environment.background = .skybox(daylight)
             view.environment.lighting.resource = daylight
             usesHDRLighting = true
-            view.environment.lighting.intensityExponent = -1.5
+            view.environment.lighting.intensityExponent = -0.8
         } else {
             addDaylight(from: [5, 7, -6], intensity: 570, tint: 0xD9E8FF)
         }
-        addDaylight(from: [-9, 13, 7], intensity: 2800, tint: 0xFFF1DB, castsShadows: true)
+        addDaylight(from: [-8, 16, 6], intensity: 3000, tint: 0xFFF5E5, castsShadows: true)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
         for index in layout.buildings.indices {
             buildingEntities[index] = root.findEntity(named: "mission-building-\(index)")
+            if let building = buildingEntities[index],
+               let near = building.findEntity(named: "city-near-\(index)"),
+               let far = building.findEntity(named: "city-far-\(index)") {
+                buildingDetails.append(BuildingDetail(position: layout.buildings[index].position, near: near, far: far))
+            }
         }
         root.addChild(boss)
         root.addChild(bossWarning)
@@ -129,6 +141,7 @@ final class CityScene {
         time += delta
         recoil = max(0, recoil - delta * 8)
         layout = game.layout
+        updateBuildingDetail(focus: game.player.position, altitude: game.activeCar?.altitude ?? 0)
         if let mission = game.bossMission {
             rex.isEnabled = false
             drawBoss(mission, delta: delta)
@@ -309,7 +322,22 @@ final class CityScene {
         }
     }
 
+    // Update only after moving several metres; hysteresis avoids visible
+    // oscillation near the threshold. Parent destruction state controls both LODs.
+    private func updateBuildingDetail(focus: SIMD2<Float>, altitude: Float) {
+        if let last = lastDetailFocus, simd_length_squared(last - focus) < 16 { return }
+        lastDetailFocus = focus
+        for building in buildingDetails {
+            let distanceSquared = simd_length_squared(building.position - focus)
+            let radius: Float = building.near.isEnabled ? 82 : 70
+            let detailed = distanceSquared + altitude * altitude < radius * radius
+            building.near.isEnabled = detailed
+            building.far.isEnabled = !detailed
+        }
+    }
+
     func reset() {
+        lastDetailFocus = nil
         previousBuildingHealth.removeAll()
         bossAttackPulse = 0
         lastBossPlayerStrike = 0
