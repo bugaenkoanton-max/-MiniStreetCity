@@ -87,6 +87,10 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
         echo "City near/far detail groups did not pass capture verification" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"facadeTextures=5"* ]]; then
+        echo "Coastal facade palette lost its color or normal texture resources" >&2
+        failed=1
+    fi
     if [[ "$receipt_text" != *"clearSky=true"* ]]; then
         echo "Clear sky presentation was not configured" >&2
         failed=1

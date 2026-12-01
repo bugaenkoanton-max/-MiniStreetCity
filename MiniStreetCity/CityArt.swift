@@ -6,6 +6,27 @@ import simd
 
 @MainActor
 enum CityArt {
+    // Immutable mesh resources are reusable by independent ModelEntities.
+    // Bound the cache so effects cannot grow it indefinitely.
+    private enum Primitive: Hashable {
+        case box(SIMD3<Float>, Float?)
+        case sphere(Float)
+    }
+    private static var primitiveCache: [Primitive: MeshResource] = [:]
+    private static func mesh(_ key: Primitive) -> MeshResource {
+        if let cached = primitiveCache[key] { return cached }
+        let resource: MeshResource
+        switch key {
+        case let .box(size, radius):
+            if let radius { resource = .generateBox(size: size, cornerRadius: radius) }
+            else { resource = .generateBox(size: size) }
+        case let .sphere(radius):
+            resource = .generateSphere(radius: radius)
+        }
+        if primitiveCache.count < 160 { primitiveCache[key] = resource }
+        return resource
+    }
+
     static func color(_ hex: UInt32) -> UIColor {
         UIColor(
             red: CGFloat((hex >> 16) & 255) / 255,
@@ -19,7 +40,7 @@ enum CityArt {
         glow: Bool = false
     ) -> ModelEntity {
         let shape = ModelEntity(
-            mesh: .generateBox(size: size),
+            mesh: mesh(.box(size,nil)),
             materials: [material(tint, glow: glow)]
         )
         shape.position = position
@@ -30,7 +51,7 @@ enum CityArt {
         _ size: SIMD3<Float>, at position: SIMD3<Float>, color tint: UInt32, radius: Float
     ) -> ModelEntity {
         let shape = ModelEntity(
-            mesh: .generateBox(size: size, cornerRadius: radius),
+            mesh: mesh(.box(size,radius)),
             materials: [material(tint)]
         )
         shape.position = position
@@ -38,12 +59,12 @@ enum CityArt {
     }
 
     static func sphere(radius: Float, color tint: UInt32) -> ModelEntity {
-        ModelEntity(mesh: .generateSphere(radius: radius), materials: [material(tint)])
+        ModelEntity(mesh: mesh(.sphere(radius)), materials: [material(tint)])
     }
 
     static func groundMarker(radius: Float, color tint: UInt32) -> ModelEntity {
         let marker = ModelEntity(
-            mesh: .generateSphere(radius: radius),
+            mesh: mesh(.sphere(radius)),
             materials: [material(tint, glow: true)]
         )
         marker.scale.y = 0.025
@@ -98,9 +119,9 @@ enum CityArt {
             switch tint {
             case 0x353A3E, 0x30363A, 0x3B3F42, 0x404345, 0x333638, 0x383B3D:
                 self = .asphalt
-            case 0xAAA9A4, 0xC3C0B8, 0xA7A49B, 0x8E999E, 0x9A9C92, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD:
+            case 0xAAA9A4, 0xC3C0B8, 0xA7A49B, 0x8E999E, 0x9A9C92, 0xB7D9D5, 0xF3E8CF, 0xD8E5CD, 0xB7DEDB, 0xFFF0D6, 0xDFE8CF:
                 self = .concrete
-            case 0xB6AAA0, 0xC4B9A2, 0xA98F84, 0xE6C9A7, 0xF2D5BA:
+            case 0xB6AAA0, 0xC4B9A2, 0xA98F84, 0xE6C9A7, 0xF2D5BA, 0xF0D3B2, 0xF2C9BA:
                 self = .brick
             default: return nil
             }
@@ -119,6 +140,18 @@ enum CityArt {
     }()
 
     private static var surfaceCache: [String: MaterialParameters.Texture] = [:]
+    private static var cityMaterialCache: [UInt32: PhysicallyBasedMaterial] = [:]
+    private static let coastalFacades: [UInt32] = [0xF0D3B2,0xB7DEDB,0xFFF0D6,0xDFE8CF,0xF2C9BA]
+    // Reports mapped palette materials with loaded color and normal resources,
+    // not a measurement of how the resulting pixels look.
+    static var texturedFacadePaletteCount: Int {
+        coastalFacades.filter { tint in
+            guard let surface = SurfaceTexture(tint:tint) else { return false }
+            return cityMaterialCache[tint] != nil &&
+                surfaceCache[surface.rawValue] != nil &&
+                surfaceCache[surface.rawValue+"-normal"] != nil
+        }.count
+    }
     private static func surfaceTexture(
         _ name: String, semantic: TextureResource.Semantic
     ) -> MaterialParameters.Texture? {
@@ -133,6 +166,7 @@ enum CityArt {
     }
 
     private static func citySurface(_ tint: UInt32, glow: Bool) -> any Material {
+        if !glow, let cached = cityMaterialCache[tint] { return cached }
         guard !glow, let surface = SurfaceTexture(tint: tint),
               let texture = surfaceTexture(surface.rawValue, semantic: .color) else {
             return material(tint, glow: glow)
@@ -153,6 +187,11 @@ enum CityArt {
         case 0xB7D9D5: modulation = color(0xBFECE4)
         case 0xF3E8CF: modulation = color(0xFFF3D7)
         case 0xD8E5CD: modulation = color(0xDDF2D5)
+        case 0xF0D3B2: modulation = color(0xFFEBCD)
+        case 0xB7DEDB: modulation = color(0xBFEDE8)
+        case 0xFFF0D6: modulation = color(0xFFF5DF)
+        case 0xDFE8CF: modulation = color(0xE5F2D9)
+        case 0xF2C9BA: modulation = color(0xFFE1D4)
         default: modulation = .white
         }
         var pbr = PhysicallyBasedMaterial()
@@ -160,6 +199,7 @@ enum CityArt {
         pbr.roughness = .init(floatLiteral: surface.roughness)
         if let normal = surfaceTexture(surface.rawValue + "-normal", semantic: .normal) {
             pbr.normal = .init(texture: normal)
+            cityMaterialCache[tint] = pbr
         }
         return pbr
     }
@@ -235,7 +275,7 @@ enum CityArt {
         root.addChild(planting)
 
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
-        let facades: [UInt32] = [0xF0D3B2, 0xB7DEDB, 0xFFF0D6, 0xDFE8CF, 0xF2C9BA]
+        let facades = coastalFacades
         let trim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
         for (index, lot) in layout.buildings.enumerated() where !CityLandmarks.isLandmarkLot(lot.position) {
             let variant = lot.style % facades.count
