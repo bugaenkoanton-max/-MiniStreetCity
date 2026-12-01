@@ -6,7 +6,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | Stage | Status |
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
-| 2 | In progress — GLB candidates generated; USDZ conversion and photo likeness/seating validation pending |
+| 2 | In progress — USDZ candidates validated; 0.6.2 preview build and photo/visual verification pending |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
@@ -50,3 +50,9 @@ Next: validate candidate character exports and request photo references before f
 - Run 46725526238 succeeded, GLB candidate artifact 15530505908. Actual generator body heights (excluding hat/hair): Danya 1.53278 m, Tolik 1.55359 m, Roma 1.57758 m, ageYears 12 for all, custom bucket-hat recipe. These are measurements of generated geometry, not a visual or likeness assessment.
 - Exporter logs confirm six clips per candidate. Initial seated hip joint heights: Danya 0.48539 m, Tolik 0.44852 m, Roma 0.46036 m; head joint heights: 1.04299, 1.01276, 1.03311 m respectively. These are bone positions, not measured cushion contact; do not blindly use them as runtime seat offsets. The Mustang seat anchors and original assets remain intact.
 - Added a separate conversion workflow using the existing Blender exporter (pinned bpy 4.5.3) and OpenUSD 25.11 structural checks: skeleton, animation duration, hat materials, finite joint positions at key clip timestamps. Source is the exact successful GLB run above. Conversion and validation results are pending; no game assets replaced. No photo references provided in this session, so likeness and actual in-car visual validation remain blockers. No Codex used.
+
+## 2026-12-01 — USDZ and candidate integration
+- Run 46726404192 succeeded. Artifact 15530012003 includes three candidate USDZ packages and structural reports. Each has 69 joints, a 36.8-second animation timeline, Y-up metre units, and Yellow_bucket_hat / Bucket_hat_crown_seam materials. Facial likeness and visual fit are unverified.
+- Added a preview-only calibration step that measures original versus candidate seated hip/head and boarding offsets, preserving the original seat adjustment by joint delta. This is approximate, not proof of cushion/steering-wheel contact. The original USDZ assets and Mustang are unchanged in Git.
+- The existing iOS workflow now prepares a temporary candidate bundle from the verified USDZ run, bundles it with optional runtime fit JSON in the CI checkout, and builds a distinguishable 0.6.2 (16) preview. It validates embedded bytes and requires all three candidate rigs in simulator capture receipts. Standard/manual builds without the preview input retain the previous assets. The pinned Actions artifact expires; regenerate candidate USDZ and pass its run ID on manual preview builds as necessary.
+- Preview compilation, seating screenshots and phone tests pending. No final publication or photo likeness claim, no Codex used. The verified 0.6.1 IPA remains available separately.

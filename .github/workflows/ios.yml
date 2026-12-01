@@ -2,6 +2,15 @@ name: iOS tests and unsigned IPA
 
 on:
   workflow_dispatch:
+    inputs:
+      character_preview:
+        description: Build with provisional age-12 character assets
+        type: boolean
+        default: false
+      character_source_run:
+        description: Successful Stage 2 USDZ candidate workflow run ID
+        type: string
+        default: '46726404192'
   push:
     branches:
       - realitykit-realism-from-0.3.0
@@ -12,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 # Avoid overlapping verification builds for the same branch.
 concurrency:
@@ -19,8 +29,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare-characters:
+    if: github.ref_name == 'realitykit-realism-0.6.0' && (github.event_name == 'push' || inputs.character_preview)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: age-12-character-usdz-candidates
+          run-id: ${{ inputs.character_source_run || '46726404192' }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate-usdz
+      - name: Calibrate preview seating against existing rigs
+        run: |
+          python -m pip install --disable-pip-version-check usd-core==25.11
+          python Tools/Realism/prepare-character-preview.py MiniStreetCity "$RUNNER_TEMP/candidate-usdz" "$RUNNER_TEMP/preview"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: age12-preview-bundle
+          path: ${{ runner.temp }}/preview/
+          if-no-files-found: error
+          retention-days: 30
+
   ios:
     name: Test and package for iPhone
+    needs: prepare-characters
+    if: "!cancelled() && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -37,6 +75,31 @@ jobs:
           [[ "${version%%.*}" -ge 16 ]]
           mkdir -p "$RUNNER_TEMP/ministreetcity"
           printf 'BUILD_ROOT=%s\n' "$RUNNER_TEMP/ministreetcity" >> "$GITHUB_ENV"
+
+      - name: Download calibrated preview bundle
+        if: needs.prepare-characters.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: age12-preview-bundle
+          path: ${{ runner.temp }}/preview
+
+      - name: Install preview assets in CI checkout only
+        if: needs.prepare-characters.result == 'success'
+        run: |
+          set -euo pipefail
+          for name in danya tolik roma; do
+            cp "$RUNNER_TEMP/preview/$name.usdz" "MiniStreetCity/$name.usdz"
+          done
+          cp "$RUNNER_TEMP/preview/character-preview-fit.json" MiniStreetCity/
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("MiniStreetCity.xcodeproj/project.pbxproj")
+          text = p.read_text()
+          assert text.count("MARKETING_VERSION = 0.6.1;") == 2
+          assert text.count("CURRENT_PROJECT_VERSION = 15;") == 2
+          p.write_text(text.replace("MARKETING_VERSION = 0.6.1;", "MARKETING_VERSION = 0.6.2;").replace("CURRENT_PROJECT_VERSION = 15;", "CURRENT_PROJECT_VERSION = 16;"))
+          PY
+          git diff --exit-code -- MiniStreetCity/mustang-gt-convertible.usdz
 
       - name: Verify bundled realism assets
         run: |
@@ -79,6 +142,9 @@ jobs:
           test -f "$app/Assets.car"
           resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
+          if [[ -f MiniStreetCity/character-preview-fit.json ]]; then
+            resources+=(character-preview-fit.json)
+          fi
           for resource in "${resources[@]}"; do
             test -s "$app/$resource"
           done
@@ -121,6 +187,11 @@ jobs:
           for resource in "${resources[@]}"; do
             unzip -p "$ipa" "Payload/MiniStreetCity.app/$resource" | cmp "$app/$resource" -
           done
+          if [[ -f MiniStreetCity/character-preview-fit.json ]]; then
+            for resource in danya.usdz tolik.usdz roma.usdz character-preview-fit.json; do
+              cmp "MiniStreetCity/$resource" "$app/$resource"
+            done
+          fi
           (
             cd "$BUILD_ROOT/download"
             shasum -a 256 MiniStreetCity-unsigned.ipa > MiniStreetCity-unsigned.ipa.sha256

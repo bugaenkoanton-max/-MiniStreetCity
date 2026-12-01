@@ -74,6 +74,10 @@ for stage in walking parked driving boarding alighting; do
         echo "RealityKit did not load all primary assets for the $stage frame" >&2
         exit 1
     fi
+    if [[ -f "$app/character-preview-fit.json" && "$receipt_text" != *"candidateRigs=3"* ]]; then
+        echo "Not all three candidate character profiles loaded" >&2
+        exit 1
+    fi
     if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         exit 1

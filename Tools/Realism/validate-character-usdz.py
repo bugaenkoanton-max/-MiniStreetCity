@@ -13,7 +13,7 @@ from pxr import Usd, UsdGeom, UsdSkel, UsdShade
 NAMES = ("danya", "tolik", "roma")
 JOINTS = ("Hips", "Head", "LeftLeg", "RightLeg", "LeftFoot", "RightFoot", "LeftHand", "RightHand")
 
-def inspect(path: Path):
+def inspect(path: Path, require_hat=True):
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() is not None:
             raise ValueError(f"Corrupt package: {path}")
@@ -33,7 +33,7 @@ def inspect(path: Path):
     if len(skeletons) != 1 or not animations or not meshes:
         raise ValueError(f"Missing skeleton, animation or geometry: {path}")
     hat_materials = [m for m in materials if "bucket" in m.lower() and "hat" in m.lower()]
-    if not hat_materials:
+    if require_hat and not hat_materials:
         raise ValueError(f"Missing bucket hat material: {path}; materials={materials}")
     skel = skeletons[0]
     joints = [str(j) for j in skel.GetJointsAttr().Get()]

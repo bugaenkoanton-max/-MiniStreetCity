@@ -259,7 +259,8 @@ final class CityScene {
         let models = [actor] + Array(companions.values)
         let riggedCount = models.filter(\.isRigged).count
         let seatedCount = models.filter(\.isRenderedSeated).count
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount)"
+        let previewCount = models.filter(\.usesCandidateFit).count
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -532,6 +533,19 @@ private final class Figure {
     private let torso = Entity()
     private let shadow = CityArt.groundMarker(radius: 0.39, color: 0x53636B)
     private var human: HumanAnimation?
+    private struct CandidateFit: Decodable {
+        let height: Float
+        let seatHipHeight: Float
+        let seatedHeight: Float
+        let standingSideOffset: Float?
+    }
+    private static let candidateFits: [String: CandidateFit] = {
+        guard let url = Bundle.main.url(forResource: "character-preview-fit", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let fits = try? JSONDecoder().decode([String: CandidateFit].self, from: data) else { return [:] }
+        return fits
+    }()
+    private(set) var usesCandidateFit = false
     private var humanHeight: Float = 1.647
     private var seatHipHeight: Float = 0.528
     private var seatedHeight: Float = 1.294
@@ -560,17 +574,17 @@ private final class Figure {
 
         switch kind {
         case .player:
-            loadHuman("danya", fallback: .danya, height: 1.647)
             standingSideOffset = -0.864
+            loadHuman("danya", fallback: .danya, height: 1.647)
         case .companion(.tolik):
-            loadHuman("tolik", fallback: .tolik, height: 1.758)
             seatHipHeight = 0.517
             seatedHeight = 1.325
             standingSideOffset = 0.920
+            loadHuman("tolik", fallback: .tolik, height: 1.758)
         case .companion(.roma):
-            loadHuman("roma", fallback: .roma, height: 1.895)
             seatHipHeight = 0.569
             seatedHeight = 1.426
+            loadHuman("roma", fallback: .roma, height: 1.895)
         case .robot:
             addRobot()
         case .pedestrian(let index):
@@ -594,6 +608,16 @@ private final class Figure {
         }
         human = model
         humanHeight = height
+        if let fit = Self.candidateFits[name],
+           (1.50...1.60).contains(fit.height),
+           (0.30...0.70).contains(fit.seatHipHeight),
+           (0.85...1.60).contains(fit.seatedHeight) {
+            humanHeight = fit.height
+            seatHipHeight = fit.seatHipHeight
+            seatedHeight = fit.seatedHeight
+            standingSideOffset = fit.standingSideOffset
+            usesCandidateFit = true
+        }
         root.addChild(model.entity)
     }
 
