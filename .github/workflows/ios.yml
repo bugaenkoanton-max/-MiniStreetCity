@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Avoid overlapping verification builds for the same branch.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   ios:
     name: Test and package for iPhone
