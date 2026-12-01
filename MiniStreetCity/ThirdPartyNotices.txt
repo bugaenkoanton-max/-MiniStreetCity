@@ -25,3 +25,23 @@ The MIT license above covers the source code in this repository. The character
 data it downloads and builds (MakeHuman base mesh, targets, skins, proxies) is
 CC0 1.0 (public domain); see scripts/ASSETS_LICENSE.txt. Characters you export
 are yours to use, commercially or otherwise, without attribution.
+
+---------------------------------------------------------------------------
+Ford Mustang GT 2019 by broawz.n.nove
+https://sketchfab.com/3d-models/ford-mustang-gt-2019-5b737fd21a5f432080ee32b12cf26a37
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Modified for Mini Street City: open roof, fitted interior, red paint, mesh
+simplification, mobile materials, wheel and seat transforms, USDZ export.
+
+Red four-door sedan by Innerscene (CC0 1.0 Universal)
+https://www.innerscene.com/tools/library/3d-parts/red-four-door-sedan-1d32e180
+Parts of the interior were adapted for the Mustang.
+
+Ferrari 458 by vicent091036
+https://sketchfab.com/3d-models/ferrari-458-57bf6cc56931426e87494f554df1dab6
+Source mirror: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Modified for Mini Street City: normalized axes and ground origin, simplified
+meshes and batched materials, exported to USDZ.

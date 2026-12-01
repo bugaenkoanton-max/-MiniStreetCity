@@ -4,6 +4,8 @@
 
 | Ресурс в приложении | Источник и авторы | Лицензия и обработка |
 | --- | --- | --- |
+| `mustang-gt-convertible.usdz` | [Ford Mustang GT 2019, broawz.n.nove / Sketchfab](https://sketchfab.com/3d-models/ford-mustang-gt-2019-5b737fd21a5f432080ee32b12cf26a37), [салон Red four-door sedan, Innerscene](https://www.innerscene.com/tools/library/3d-parts/red-four-door-sedan-1d32e180) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) для кузова, CC0 для донорской геометрии салона. Кузов S550 адаптирован под открытый верх. Добавлены четыре сиденья, руль, приборная панель, опоры для трёх персонажей, подвижные двери и колёса, красные PBR-материалы. 97 691 треугольник в 36 группах материалов. Салон адаптирован из донорской модели и не повторяет заводскую отделку Ford. |
+| `ferrari.usdz` | [Ferrari 458 by vicent091036 / three.js](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb) | [CC BY 4.0 согласно реестру three.js](https://github.com/mrdoob/three.js/issues/23089#issuecomment-1001258942). Подготовлены ориентация, масштаб и базирование. Геометрия упрощена до 85 613 треугольников и 17 групп материалов. |
 | `street-sedan.usdz` | [Red four-door sedan (USDZ), Innerscene](https://www.innerscene.com/tools/library/3d-parts/red-four-door-sedan-usdz-76decb20) | CC0. Исходная геометрия кузова и салона, 132 082 треугольника. Поворот в Y-up и −Z вперёд, основание на Y=0, объединение 304 исходных мешей в 27 групп материалов с отдельными колёсами. Точки посадки получены из мешей подушек. Почти однотонные исходные карты заменены средними цветами в PBR-материалах. |
 | `asphalt.jpg`, `asphalt-normal.jpg` | [Asphalt 02, Rob Tuytel / Poly Haven](https://polyhaven.com/a/asphalt_02) | CC0. Цветовая карта 1024², нормали OpenGL 512². |
 | `concrete.jpg`, `concrete-normal.jpg` | [Concrete Wall 008, Charlotte Baglioni и Dario Barresi / Poly Haven](https://polyhaven.com/a/concrete_wall_008) | CC0. Цветовая карта 1024², нормали OpenGL 512². |
@@ -17,3 +19,8 @@
 Исходный архив седана имеет SHA-256 `773aabe54962c4421c4e93f2e133928460dab9badca4dea08b5e8ddb8f49e5e3`. Для повторного экспорта используется `Tools/prepare-street-sedan.py` с OpenUSD, NumPy и Pillow. Этот инструментарий нужен только при изменении модели.
 
 Модели людей созданы с параметрами лиц и пропорций для каждого персонажа. Одежда опирается на цвета и образы предыдущей версии. Исходные лицевые фотографии не использовались. Повторный экспорт персонажей и пальмы описан в скриптах `Tools/Realism/`. Условия лицензии Ara приведены в `MiniStreetCity/ThirdPartyNotices.txt`. Данные движения CMU собраны при поддержке NSF EIA-0196217.
+
+
+Исходный кузов Mustang взят из [архива Objaverse](https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-136/5b737fd21a5f432080ee32b12cf26a37.glb), SHA-256 `174f7051032bb5fd91828a8764ae88f1f1a32f39160cf9e216e807c2dfc43058`. Донорский GLB Innerscene имеет SHA-256 `f7420509dc0baeed9c193208f726eecc9e7a1b84d3463f64ed912cc992d9f7e3`. Подготовка выполняется с Blender 4.5. [Скрипт конвертации Mustang](Tools/Realism/prepare-mustang.py)
+
+Исходный GLB Ferrari имеет SHA-256 `cafe3f48da6797aa9bde75ca768bc5b57db366575fd233e90df186ae988a876e`. [Скрипт конвертации Ferrari](Tools/Realism/convert-ferrari.py)

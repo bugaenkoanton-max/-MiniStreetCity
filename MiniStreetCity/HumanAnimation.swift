@@ -4,7 +4,9 @@ import RealityKit
 @MainActor
 final class HumanAnimation {
     private enum Pose: String {
-        case idle, walk, run, seated
+        case idle, walk, run, seated, enter, exit
+
+        var loops: Bool { self != .enter && self != .exit }
     }
 
     let entity: Entity
@@ -26,12 +28,14 @@ final class HumanAnimation {
             .walk: 7...(7 + 32.0 / 30),
             .run: 14...(14 + 22.0 / 30),
             .seated: name == "danya" ? 21...25 : 21...27,
+            .enter: 28...29.8,
+            .exit: 35...36.8,
         ]
         var clips: [Pose: AnimationResource] = [:]
         for (pose, range) in ranges {
             let view = AnimationView(
                 source: source.definition, name: pose.rawValue, bindTarget: nil,
-                blendLayer: 0, repeatMode: .repeat, fillMode: [],
+                blendLayer: 0, repeatMode: pose.loops ? .repeat : .none, fillMode: .forwards,
                 trimStart: range.lowerBound, trimEnd: range.upperBound,
                 trimDuration: nil, offset: 0, delay: 0, speed: 1
             )
@@ -58,6 +62,17 @@ final class HumanAnimation {
         case .run: playback?.speed = max(0.72, min(1.45, walkingSpeed / 4.1))
         default: playback?.speed = 1
         }
+    }
+
+    func startBoarding(entering: Bool) {
+        let next: Pose = entering ? .enter : .exit
+        guard let clip = clips[next] else { return }
+        pose = next
+        playback = animator.playAnimation(clip, transitionDuration: 0.10, startsPaused: true)
+    }
+
+    func advanceBoarding(to time: Float) {
+        playback?.time = TimeInterval(time)
     }
 
     private static func animatedEntity(in entity: Entity) -> Entity? {

@@ -15,6 +15,9 @@ final class CityScene {
     private var usesHDRLighting = false
     private var seatAnchors: [VehicleSeat: Entity] = [:]
     private var carWheels: [(entity: Entity, front: Bool)] = []
+    private var leftDoor: Entity?
+    private var rightDoor: Entity?
+    private var wheelRadius: Float = 0.331
     private var wheelRoll: Float = 0
     private var lastCarPosition: SIMD2<Float>?
     private let patrol: PolicePatrol
@@ -59,7 +62,7 @@ final class CityScene {
         buildCar()
         vehicles = [
             .cityCar: car,
-            .ferrari: FerrariArt.makeCar(),
+            .ferrari: CityArt.imported("ferrari", height: 1.244, length: 4.54) ?? FerrariArt.makeCar(),
             .gelandewagen: StreetCarArt.gelandewagen(),
             .lada: StreetCarArt.lada(),
             .zhiguli: StreetCarArt.zhiguli(),
@@ -106,6 +109,8 @@ final class CityScene {
             let coordinate = phase < span * 2 ? -span + phase : span * 3 - phase
             let direction: Float = phase < span * 2 ? 1 : -1
             let position = SIMD2<Float>(road + (i % 2 == 0 ? 6.3 : -6.3), coordinate)
+            figure.root.isEnabled = simd_length_squared(position - game.player.position) < 60 * 60
+            guard figure.root.isEnabled else { continue }
             figure.root.position = world(position)
             figure.root.orientation = orientation(direction > 0 ? .pi : 0)
             figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
@@ -118,7 +123,9 @@ final class CityScene {
             }
             entity.orientation = orientation(vehicle.yaw)
         }
-        updateCarWheels(game.vehicle(.cityCar))
+        let primaryCar = game.vehicle(.cityCar)
+        updateCarWheels(primaryCar)
+        let canAnimateDoors = leftDoor != nil && rightDoor != nil && abs(primaryCar.speed) < 1.6
 
         let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
         lastPlayerPosition = game.player.position
@@ -129,7 +136,7 @@ final class CityScene {
             at: world(game.player.position), orientation: orientation(game.player.yaw),
             walkingSpeed: playerSpeed, hiddenInOtherVehicle: game.isDriving,
             seat: occupiedSeats[.driver] == .danya ? seatAnchors[.driver] : nil,
-            relativeTo: root, delta: delta, phase: walkPhase
+            relativeTo: root, allowsBoardingAnimation: canAnimateDoors, delta: delta, phase: walkPhase
         )
         actor.aim(recoil: recoil)
         patrol.update(
@@ -142,10 +149,13 @@ final class CityScene {
             figure.updateHuman(
                 at: world(companion.position), orientation: orientation(companion.yaw),
                 walkingSpeed: companion.movementSpeed, hiddenInOtherVehicle: game.isDriving,
-                seat: anchor, relativeTo: root, delta: delta,
+                seat: anchor, relativeTo: root, allowsBoardingAnimation: canAnimateDoors, delta: delta,
                 phase: time * 11 + (companion.id == .tolik ? 0 : 1.7)
             )
         }
+
+        leftDoor?.orientation = simd_quatf(angle: -actor.doorOpenness * 0.98, axis: [0, 1, 0])
+        rightDoor?.orientation = simd_quatf(angle: (companions[.tolik]?.doorOpenness ?? 0) * 0.98, axis: [0, 1, 0])
 
         let surviving = Set(game.enemies.map(\.id))
         for id in robots.keys.filter({ !surviving.contains($0) }) {
@@ -201,7 +211,8 @@ final class CityScene {
     var captureAssetReport: String {
         let models = [actor] + Array(companions.values)
         let riggedCount = models.filter(\.isRigged).count
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting)"
+        let seatedCount = models.filter(\.isRenderedSeated).count
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount)"
     }
 
     func inspectPrimaryCar(yaw: Float, pitch: Float) {
@@ -360,8 +371,14 @@ final class CityScene {
         guard wheels.count == 4 else { return false }
         car.addChild(model)
         primaryVehicleAsset = name
-        seatAnchors = anchors
+        if name == "mustang-gt-convertible" {
+            seatAnchors = anchors
+            leftDoor = model.findEntity(named: "door_left")
+            rightDoor = model.findEntity(named: "door_right")
+        }
         carWheels = wheels
+        let tireBounds = wheels[0].entity.visualBounds(relativeTo: model)
+        wheelRadius = max(0.15, tireBounds.extents.y * 0.5)
         return true
     }
 
@@ -369,7 +386,7 @@ final class CityScene {
         if let lastCarPosition {
             let facing = SIMD2<Float>(sin(state.yaw), -cos(state.yaw))
             let distance = simd_dot(state.position - lastCarPosition, facing)
-            wheelRoll = (wheelRoll - distance / 0.331).remainder(dividingBy: 2 * .pi)
+            wheelRoll = (wheelRoll - distance / wheelRadius).remainder(dividingBy: 2 * .pi)
         }
         lastCarPosition = state.position
         let rolling = simd_quatf(angle: wheelRoll, axis: [1, 0, 0])
@@ -399,6 +416,8 @@ private final class Figure {
 
     let root = Entity()
     var isRigged: Bool { human != nil }
+    var isRenderedSeated: Bool { root.isEnabled && isSeated && placementBlend == 0 && boarding == nil }
+    private(set) var doorOpenness: Float = 0
     var markerHeight: Float {
         if isSeated { return seatedHeight + 0.07 }
         return human == nil ? 1.93 + torso.position.y : humanHeight + 0.12
@@ -410,11 +429,22 @@ private final class Figure {
     private var seatHipHeight: Float = 0.528
     private var seatedHeight: Float = 1.294
     private var isSeated = false
+    private var seatedAnchor: Entity?
+    private var standingSideOffset: Float?
+    private var boarding: Boarding?
     private var placementBlend: Float = 0
     private var fromPosition: SIMD3<Float> = .zero
     private var fromOrientation = simd_quatf(angle: 0, axis: [0, 1, 0])
     private var legs: [Entity] = []
     private var arms: [Entity] = []
+
+    private struct Boarding {
+        static let duration: Float = 1.8
+        let seat: Entity
+        let entering: Bool
+        let standingCorrection: SIMD3<Float>
+        var elapsed: Float = 0
+    }
 
     init(kind: Kind) {
         shadow.position.y = 0.023
@@ -424,10 +454,12 @@ private final class Figure {
         switch kind {
         case .player:
             loadHuman("danya", fallback: .danya, height: 1.647)
+            standingSideOffset = -0.864
         case .companion(.tolik):
             loadHuman("tolik", fallback: .tolik, height: 1.758)
             seatHipHeight = 0.517
             seatedHeight = 1.325
+            standingSideOffset = 0.920
         case .companion(.roma):
             loadHuman("roma", fallback: .roma, height: 1.895)
             seatHipHeight = 0.569
@@ -460,7 +492,8 @@ private final class Figure {
 
     func updateHuman(
         at position: SIMD3<Float>, orientation: simd_quatf, walkingSpeed: Float,
-        hiddenInOtherVehicle: Bool, seat: Entity?, relativeTo scene: Entity, delta: Float, phase: Float
+        hiddenInOtherVehicle: Bool, seat: Entity?, relativeTo scene: Entity,
+        allowsBoardingAnimation: Bool, delta: Float, phase: Float
     ) {
         let seated = human != nil && seat != nil
         root.isEnabled = !hiddenInOtherVehicle || seated
@@ -478,14 +511,45 @@ private final class Figure {
         if seated != isSeated {
             fromPosition = root.position
             fromOrientation = root.orientation
-            // Companions out of frame can board without traversing the city.
             placementBlend = simd_distance(fromPosition, target) <= 3.5 ? 1 : 0
+            boarding = nil
+            if allowsBoardingAnimation, let human, standingSideOffset != nil,
+               let anchor = seat ?? seatedAnchor {
+                let levelStanding = outsidePosition(of: anchor, in: scene, ground: position.y)
+                let targetStanding = seated ? root.position : position
+                let correction = targetStanding - levelStanding
+                if simd_length(correction) <= 1.45 {
+                    boarding = Boarding(seat: anchor, entering: seated, standingCorrection: correction)
+                    human.startBoarding(entering: seated)
+                    placementBlend = 0
+                }
+            }
             isSeated = seated
+            seatedAnchor = seat
         }
+        doorOpenness = 0
+        if var motion = boarding, allowsBoardingAnimation, let human {
+            motion.elapsed = min(Boarding.duration, motion.elapsed + delta)
+            let progress = motion.elapsed / Boarding.duration
+            if progress < 1 {
+                let seatedFraction = motion.entering ? progress : 1 - progress
+                let standingWeight = 1 - smoothStep(seatedFraction)
+                let rotation = motion.seat.orientation(relativeTo: scene)
+                let seatedRoot = motion.seat.position(relativeTo: scene) - rotation.act([0, seatHipHeight, 0])
+                let correction = motion.entering ? motion.standingCorrection : position - outsidePosition(of: motion.seat, in: scene, ground: position.y)
+                root.position = seatedRoot + (correction + [0, position.y - seatedRoot.y, 0]) * standingWeight
+                root.orientation = rotation
+                doorOpenness = smoothStep(progress / 0.14) * smoothStep((1 - progress) / 0.24)
+                human.advanceBoarding(to: motion.elapsed)
+                boarding = motion
+                return
+            }
+        }
+        boarding = nil
         if placementBlend > 0 {
             placementBlend = max(0, placementBlend - delta / 0.42)
             let progress = 1 - placementBlend
-            let weight = progress * progress * (3 - 2 * progress)
+            let weight = smoothStep(progress)
             root.position = fromPosition + (target - fromPosition) * weight
             root.orientation = simd_slerp(fromOrientation, rotation, weight)
         } else {
@@ -504,8 +568,22 @@ private final class Figure {
         }
     }
 
+    private func outsidePosition(of seat: Entity, in scene: Entity, ground: Float) -> SIMD3<Float> {
+        let offset = seat.orientation(relativeTo: scene).act([standingSideOffset ?? 0, 0, 0])
+        let standing = seat.position(relativeTo: scene) + offset
+        return [standing.x, ground, standing.z]
+    }
+
+    private func smoothStep(_ value: Float) -> Float {
+        let t = max(0, min(1, value))
+        return t * t * (3 - 2 * t)
+    }
+
     func resetPlacement() {
         isSeated = false
+        seatedAnchor = nil
+        boarding = nil
+        doorOpenness = 0
         placementBlend = 0
     }
 

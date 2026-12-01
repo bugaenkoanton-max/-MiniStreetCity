@@ -245,7 +245,8 @@ final class GameViewController: UIViewController {
         )
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
                        canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank)
-        hud.setVehicleName((game.drivenVehicle ?? game.nearbyVehicle).map(\.displayName))
+        let selectedVehicle = game.drivenVehicle ?? game.nearbyVehicle
+        hud.setVehicleName(selectedVehicle.map { $0 == .cityCar ? city.primaryVehicleName : $0.displayName })
         hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop, canBuy: game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton,
                     message: purchaseMessageTime > 0 ? "Покупка выполнена" : nil, weapon: game.isNearWeaponShop)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
