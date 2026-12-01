@@ -1,0 +1,2 @@
+# 3 — Sunny city [pending]
+Positive sunny Vice City atmosphere, blue sky, palms and greenery, bright buildings and natural vivid colors; realistic rather than cartoonish or gloomy. Improve PBR materials, lighting, shadows, reflections, buildings, roads, sidewalks, vegetation and visual variety. Keep collision alignment and navigation intact. Prioritize nearby scene quality; use LOD, asset/texture budgets and batching.
