@@ -50,7 +50,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, help="Directory with character GLB source files")
     parser.add_argument("destination", type=Path, help="Directory for generated USDZ packages")
-    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
+    args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else sys.argv[1:])
     args.destination.mkdir(parents=True, exist_ok=True)
     for name in ("danya", "tolik", "roma"):
         export_character(args.source / f"{name}.glb", args.destination / f"{name}.usdz")

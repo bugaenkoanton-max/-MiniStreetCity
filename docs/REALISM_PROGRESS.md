@@ -6,7 +6,7 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | Stage | Status |
 |---|---|
 | 1 | In progress — mission core, scene/HUD, destructible buildings and bounded pursuit passed Swift tests and iOS compilation; device playtest pending |
-| 2 | In progress — age/height and bucket-hat export recipe; photo likeness and seating validation pending |
+| 2 | In progress — GLB candidates generated; USDZ conversion and photo likeness/seating validation pending |
 | 3 | Pending |
 | 4 | Pending; preserve existing Mustang |
 | 5 | Pending |
@@ -45,3 +45,8 @@ Next: validate candidate character exports and request photo references before f
 - Found existing character recipes used age sliders 0.47–0.52 (about 24–28 years per pinned upstream years mapping) and runtime heights 1.647/1.758/1.895 m; hats were baseball caps. Existing files remain untouched for the verified build.
 - Updated exporter to actual age morph yearsToAge(12), provisional body builds, height targets Danya 1.53 m, Tolik 1.56 m, Roma 1.58 m, within user-specified 1.50–1.60 m. Generator calibrates height and rejects out-of-range output, not adult mesh scaling. Original yellow cloth bucket hat registered with pinned Ara generator. Existing face recipes are provisional, not photo likeness.
 - Added separate read-only candidate GLB workflow using Ara commit 7c9659bab056642ccb79c5bdf5be09067ecb4803 and pinned data package 1.2.0. It only uploads candidate artifacts, does not alter bundled USDZ, Mustang or game runtime. Export and hat fit not yet verified. After successful candidate generation, convert to USDZ, measure seating/boarding offsets and check visual quality with photo references. No final likeness claimed. No Codex used.
+
+## 2026-12-01 — Character candidate export verified
+- Run 46725526238 succeeded, GLB candidate artifact 15530505908. Actual generator body heights (excluding hat/hair): Danya 1.53278 m, Tolik 1.55359 m, Roma 1.57758 m, ageYears 12 for all, custom bucket-hat recipe. These are measurements of generated geometry, not a visual or likeness assessment.
+- Exporter logs confirm six clips per candidate. Initial seated hip joint heights: Danya 0.48539 m, Tolik 0.44852 m, Roma 0.46036 m; head joint heights: 1.04299, 1.01276, 1.03311 m respectively. These are bone positions, not measured cushion contact; do not blindly use them as runtime seat offsets. The Mustang seat anchors and original assets remain intact.
+- Added a separate conversion workflow using the existing Blender exporter (pinned bpy 4.5.3) and OpenUSD 25.11 structural checks: skeleton, animation duration, hat materials, finite joint positions at key clip timestamps. Source is the exact successful GLB run above. Conversion and validation results are pending; no game assets replaced. No photo references provided in this session, so likeness and actual in-car visual validation remain blockers. No Codex used.
