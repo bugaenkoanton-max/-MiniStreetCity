@@ -20,3 +20,14 @@ Full-mission targeted CI run 46746032474 passed all 10 tests, zero failures, inc
 ## Handoff decision
 
 Specialist visual work is now the major quality bottleneck, as directly demonstrated by screenshots. Ordinary ChatGPT should finish the current validation and record any remaining binary/runtime blocker; do not spend repeated sessions creating more procedural placeholder geometry. Then transfer individual art tasks to Codex (see CODEX_HANDOFF.md), with actual before/after capture evidence. Codex does not itself guarantee cinematic quality or on-device access; user must provide photos and test on their iPhone. Do not publish a final release until acceptance.
+
+## Second actual visual audit — 0.8.0 (52)
+[Eight simulator frames](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46749203770/artifacts/15542855080). Downloaded and inspected all eight. This supersedes the corresponding 0.7.5 findings, not the outstanding artistic acceptance requirements.
+
+- **Mustang color visually verified:** red body across parked, boarding, alighting and driving. Three paint components recolored; wheels/trim/interior retained. Damaged frame has visibly dark headlamps and altered glass compared to parked frame. Do not regenerate this model. Dents/scratches still insufficient.
+- **Sunny presentation visually verified:** clear blue background and warmer/brighter facade colors; road texture remains visible. The city is still schematic: flat grass, repetitive rectangular buildings, sparse palms, limited facade/roof variation and mostly empty sidewalks. Uniform sky, not photographic clouds. Need asset-led improvements rather than arbitrary palette changes.
+- **Characters:** three yellow hats and all occupied seats shown. Boarding/alighting still needs hand/foot contact checks and closer views. The driver appears upright; facial likeness cannot be established. No private photos used in this candidate.
+- **Boss:** boss frame is partly obscured by its target building despite improved camera selection; collapse frame shows its toy-like head, bulbous limbs, simple segmented tail, rounded smoke spheres. Replace provisional mesh and improve effects in specialist task. Do not infer finished destruction animation from one still. Collapse receipt independently confirms collision removal and visible rubble.
+- **Performance:** short callback measurements show startup maxima 1.0–3.65 s; post-startup means 4.1–40 FPS depending on fixture; HUD snapshots 3–60 FPS. No physical iPhone FPS or startup improvement established. Latest scene-construction instrumentation in 0.8.3 pending.
+
+Visual correction of Mustang and clear sky accepted at this intermediate checkpoint. Final GTA-like visual quality is not accepted. 0.8.0 is the fully verified unsigned fallback; 0.8.3 release compiler repair is queued.
