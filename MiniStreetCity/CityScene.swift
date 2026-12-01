@@ -171,8 +171,12 @@ final class CityScene {
             )
         }
 
-        let leftSwing = simd_quatf(angle: -actor.doorOpenness * 0.98, axis: [0, 1, 0])
-        let rightSwing = simd_quatf(angle: (companions[.tolik]?.doorOpenness ?? 0) * 0.98, axis: [0, 1, 0])
+        // The long front doors need their full swing to clear the actor's step.
+        let maximumDoorSwing: Float = 1.27
+        let leftSwing = simd_quatf(angle: -actor.doorOpenness * maximumDoorSwing, axis: [0, 1, 0])
+        let rightSwing = simd_quatf(
+            angle: (companions[.tolik]?.doorOpenness ?? 0) * maximumDoorSwing, axis: [0, 1, 0]
+        )
         leftDoor?.rotate(leftSwing, relativeTo: car)
         rightDoor?.rotate(rightSwing, relativeTo: car)
 
@@ -559,16 +563,19 @@ private final class Figure {
         if var motion = boarding, allowsBoardingAnimation, let human {
             motion.elapsed = min(Boarding.duration, motion.elapsed + delta)
             let progress = motion.elapsed / Boarding.duration
-            if progress < 1 {
+            let correction = motion.entering ? motion.standingCorrection : position - outsidePosition(
+                of: motion.seat, in: scene, facing: vehicleFacing, ground: position.y
+            )
+            // The simulation may already send a passenger around the rear of
+            // the car. Stop the door animation before it pulls the rig aft.
+            let departureDrift = simd_length(correction - motion.standingCorrection)
+            if progress < 1, departureDrift < 0.55 {
                 let seatedFraction = motion.entering ? progress : 1 - progress
                 let standingWeight = 1 - smoothStep(seatedFraction)
                 let seatedRoot = motion.seat.position(relativeTo: scene) - vehicleFacing.act([0, seatHipHeight, 0])
-                let correction = motion.entering ? motion.standingCorrection : position - outsidePosition(
-                    of: motion.seat, in: scene, facing: vehicleFacing, ground: position.y
-                )
                 root.position = seatedRoot + (correction + [0, position.y - seatedRoot.y, 0]) * standingWeight
                 root.orientation = vehicleFacing
-                doorOpenness = smoothStep(progress / 0.14) * smoothStep((1 - progress) / 0.24)
+                doorOpenness = smoothStep(progress / 0.10) * smoothStep((1 - progress) / 0.24)
                 human.advanceBoarding(to: motion.elapsed)
                 boarding = motion
                 return
