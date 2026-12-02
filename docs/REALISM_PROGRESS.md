@@ -1,19 +1,27 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-02
+Updated: 2026-12-03
 
-Documentation modularized; stage 1 gameplay code is now under development. Existing Mustang visual progress was reported by the user; no fresh device verification in this task.
+**Local candidate:** 0.8.13 (74), verified archive and Linux core tests. **GitHub runtime source:** 0.8.9 (69), preview build 70, base commit `dda90d2b793d927072ade59f2ff321b3cad974de`. Build 74 runtime files are NOT yet uploaded. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) completed successfully. No build 74 iOS or iPhone validation yet.
 
-| Stage | Estimate | Remaining work |
+| Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
-| 4. Transport | 82% | Verify tracked tank in RealityKit, check flight presentation and improve street fleet |
+| 4. Transport | 91% | Sync G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify all four in RealityKit, driving, impacts and damage restoration; check tracks and flight on device |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
-| 7. Integration and release | 58% | 0.8.9 iOS validation, real-device performance, signed installation |
+| 7. Integration and release | 58% | Upload complete 74 source, run iOS CI and targeted captures, profile on iPhone and verify installation |
 
-Equal-weight planning estimate: 78% rounded. The current source is 0.8.9 (69), and the current verified simulator and IPA baseline is 0.8.8 (68). Next: verify tank import and motion in RealityKit, then continue with remaining street transport. Append changes, evidence and blockers after each session.
+Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. Remote runtime estimate remains 78% (transport 82%) until source sync. Estimates are not verified completion. Do not redo builds 71–74.
+
+## 2026-12-03 — Reconciliation of local build 74 and GitHub
+- Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
+- Compared against archived upstream dda90d2: 113 original files, 130 candidate files, no removed paths, 34 added/modified paths (including seven USDZ files and four studio renders). Four original street vehicle models are present. Mustang and GameCore source are unchanged.
+- Ran `swift test` on Linux Swift 6.2.1: 77 tests passed, zero failures. Four street USDZ package/mesh checks, workflow YAML parsing, and capture shell syntax passed. These are not RealityKit import or iPhone tests.
+- Build 70 CI completed successfully: character preparation, gameplay tests, simulator and unsigned iPhone compilation, IPA validation/upload and gameplay captures. Build 74 iOS CI has not run.
+- Binary assets must be transferred together with their matching code and resources. Ordinary chat connector can write documentation but has no direct container-to-GitHub binary upload path; direct git network lookup failed. No partial runtime update made. Preserve the existing branch and history; apply the verified full overlay in an authenticated Git checkout and run the iOS workflow.
+- Next: check `gclass`, `lada`, `zhiguli`, `monster-jeep` captures and default eight scenarios on the uploaded candidate. Then test steering, impacts, forward/reverse motion, installation and FPS on target iPhone. Codex credits used in reconciliation: 0.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
