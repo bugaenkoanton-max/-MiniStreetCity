@@ -72,10 +72,10 @@ jobs:
           assert marker in old and marker in candidate
           header = old.split(marker,1)[0]
           header = header.replace('**Local candidate:** 0.8.13 (74), verified archive and Linux core tests. **GitHub runtime source:** 0.8.9 (69), preview build 70, base commit `dda90d2b793d927072ade59f2ff321b3cad974de`. Build 74 runtime files are NOT yet uploaded.', '**Source candidate:** 0.8.13 (74), assembled from verified archives; iOS CI pending. Previous preview baseline: build 70.')
-          header = header.replace('Sync G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify', 'Verify G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify')
+          header = header.replace('Sync G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify', 'G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify')
           header = header.replace('Remote runtime estimate remains 78% (transport 82%) until source sync.', 'All four new vehicle assets are in the assembled source; runtime verification remains open.')
           header = header.replace('Upload complete 74 source, run iOS CI', 'Run iOS CI')
-          files[doc] = (header + '## Build 74 archive assembly\n- Both archive SHA-256 hashes and all 130 manifest entries matched. No existing paths removed. This commit contains source and assets; iOS verification remains pending.\n\n' + marker + candidate.split(marker,1)[1]).encode()
+          files[doc] = (header + '## Build 74 archive assembly\n- Both archive SHA-256 hashes and all 130 manifest entries matched. No existing paths removed. This commit contains source and assets; the updated iOS workflow must be applied separately before integration and iOS verification.\n\n' + marker + candidate.split(marker,1)[1]).encode()
           for name, data in files.items():
               p = root/name
               assert not p.is_symlink() and all(not parent.is_symlink() for parent in p.parents if parent != root and root in parent.parents)
@@ -89,6 +89,8 @@ jobs:
           assert not subprocess.check_output(['git','diff','--cached','--diff-filter=D','--name-only'],text=True).strip()
           print('Verified 130/130 original entries; progress document reconciled after verification.')
           PY
+          # GITHUB_TOKEN cannot modify workflow definitions; apply this one separately via authorized connector.
+          git restore --source=HEAD --staged --worktree -- .github/workflows/ios.yml
           git diff --cached --stat
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
