@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   prepare-characters:
-    if: github.ref_name == 'realitykit-realism-0.6.0' && (github.event_name == 'push' || inputs.character_preview)
+    if: github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -91,23 +91,19 @@ jobs:
             cp "$RUNNER_TEMP/preview/$name.usdz" "MiniStreetCity/$name.usdz"
           done
           cp "$RUNNER_TEMP/preview/character-preview-fit.json" MiniStreetCity/
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("MiniStreetCity.xcodeproj/project.pbxproj")
-          text = p.read_text()
-          assert text.count("MARKETING_VERSION = 0.8.9;") == 2
-          assert text.count("CURRENT_PROJECT_VERSION = 69;") == 2
-          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 69;", "CURRENT_PROJECT_VERSION = 70;"))
-          PY
           git diff --exit-code -- MiniStreetCity/mustang-gt-convertible.usdz
 
       - name: Verify bundled realism assets
         run: |
           set -euo pipefail
           cd MiniStreetCity
-          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma boss-reptile light-helicopter battle-tank; do
+          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma boss-reptile light-helicopter battle-tank g-class lada zhiguli monster-jeep; do
             unzip -tq "$asset.usdz"
           done
+          python3 ../Tools/Realism/check_street_car.py g-class.usdz
+          python3 ../Tools/Realism/check_street_car.py lada.usdz
+          python3 ../Tools/Realism/check_street_car.py zhiguli.usdz
+          python3 ../Tools/Realism/check_street_car.py monster-jeep.usdz
           for asset in asphalt concrete brick; do
             for image in "$asset.jpg" "$asset-normal.jpg"; do
               sips -g pixelWidth -g pixelHeight "$image"
@@ -144,7 +140,7 @@ jobs:
           test -x "$executable"
           test -f "$app/Assets.car"
           resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
-                     boss-reptile.usdz boss-reptile-rig.json light-helicopter.usdz battle-tank.usdz battle-tank-tracks.json
+                     boss-reptile.usdz boss-reptile-rig.json light-helicopter.usdz battle-tank.usdz battle-tank-tracks.json g-class.usdz lada.usdz zhiguli.usdz monster-jeep.usdz
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
           if [[ -f MiniStreetCity/character-preview-fit.json ]]; then
             resources+=(character-preview-fit.json)
@@ -213,9 +209,6 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator gameplay
-        # Require the Mustang damage material hierarchy check in candidate builds.
-        # Camera capture uses explicitly typed SIMD offsets.
-        continue-on-error: ${{ needs.prepare-characters.result != 'success' }}
         run: |
           bash Tools/capture-gameplay.sh \
             "$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" \
