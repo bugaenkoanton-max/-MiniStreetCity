@@ -3,6 +3,7 @@ import RealityKit
 import simd
 
 @MainActor enum CityExtras {
+    static let helicopterAssetName = "light-helicopter"
     static func jeep() -> Entity {
         let e = Entity()
         e.addChild(VehicleDamageArt.tag(CityArt.roundedBox([2.55,1.0,3.7], at:[0,1.03,0],color:0x394D3C,radius:0.12), "paint"))
@@ -58,7 +59,25 @@ import simd
     }
 
     static func helicopter() -> Entity {
+        if let url = Bundle.main.url(forResource: helicopterAssetName, withExtension: "usdz"),
+           let imported = try? Entity.load(contentsOf: url),
+           let rotor = imported.findEntity(named: "rotor"),
+           let tail = imported.findEntity(named: "tail_rotor"),
+           rotor.visualBounds(relativeTo: rotor).extents.x > 0.1,
+           tail.visualBounds(relativeTo: tail).extents.y > 0.1 {
+            let root = Entity()
+            root.name = helicopterAssetName
+            tail.name = "tail-rotor"
+            root.addChild(imported)
+            if let anchor = imported.findEntity(named: "helicopter_muzzle") {
+                anchor.name = "helicopter-muzzle"
+            } else {
+                addHelicopterMuzzle(to: root)
+            }
+            return root
+        }
         let e = Entity()
+        e.name = "helicopter-proxy"
         let shell: UInt32 = 0xBFC8CB, navy: UInt32 = 0x45616F, glass: UInt32 = 0x437C95
         e.addChild(CityArt.roundedBox([1.66,1.46,3.04],at:[0,1.13,0],color:shell,radius:0.34))
         e.addChild(CityArt.roundedBox([1.49,0.97,1.02],at:[0,1.30,-1.12],color:glass,radius:0.27))
@@ -85,9 +104,15 @@ import simd
         tail.addChild(CityArt.box([0.045,0.92,0.09],at:.zero,color:0x252B30))
         tail.addChild(CityArt.box([0.045,0.09,0.92],at:.zero,color:0x252B30))
         e.addChild(tail)
-        let muzzle = Entity(); muzzle.name="helicopter-muzzle"; muzzle.position=[0,0.48,-1.45]
-        e.addChild(muzzle)
+        addHelicopterMuzzle(to: e)
         return e
+    }
+
+    private static func addHelicopterMuzzle(to helicopter: Entity) {
+        let muzzle = Entity()
+        muzzle.name = "helicopter-muzzle"
+        muzzle.position = [0, 0.48, -1.45]
+        helicopter.addChild(muzzle)
     }
     static func rex() -> Entity {
         let e = Entity()

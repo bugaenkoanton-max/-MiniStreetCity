@@ -449,11 +449,12 @@ final class CityScene {
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
+        let helicopterAsset = heli?.name ?? "missing"
         let vehicleArtOK = tank?.findEntity(named: "tank-track-left")?.children.count == 24 &&
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.

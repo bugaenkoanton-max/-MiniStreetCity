@@ -95,9 +95,9 @@ jobs:
           from pathlib import Path
           p = Path("MiniStreetCity.xcodeproj/project.pbxproj")
           text = p.read_text()
-          assert text.count("MARKETING_VERSION = 0.8.7;") == 2
-          assert text.count("CURRENT_PROJECT_VERSION = 65;") == 2
-          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 65;", "CURRENT_PROJECT_VERSION = 66;"))
+          assert text.count("MARKETING_VERSION = 0.8.8;") == 2
+          assert text.count("CURRENT_PROJECT_VERSION = 67;") == 2
+          p.write_text(text.replace("CURRENT_PROJECT_VERSION = 67;", "CURRENT_PROJECT_VERSION = 68;"))
           PY
           git diff --exit-code -- MiniStreetCity/mustang-gt-convertible.usdz
 
@@ -105,7 +105,7 @@ jobs:
         run: |
           set -euo pipefail
           cd MiniStreetCity
-          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma boss-reptile; do
+          for asset in mustang-gt-convertible ferrari street-sedan street-tree danya tolik roma boss-reptile light-helicopter; do
             unzip -tq "$asset.usdz"
           done
           for asset in asphalt concrete brick; do
@@ -143,7 +143,7 @@ jobs:
           test -x "$executable"
           test -f "$app/Assets.car"
           resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
-                     boss-reptile.usdz boss-reptile-rig.json
+                     boss-reptile.usdz boss-reptile-rig.json light-helicopter.usdz
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
           if [[ -f MiniStreetCity/character-preview-fit.json ]]; then
             resources+=(character-preview-fit.json)

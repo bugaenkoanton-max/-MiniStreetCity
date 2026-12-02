@@ -53,3 +53,9 @@ https://creativecommons.org/licenses/by/4.0/
 Adapted for Mini Street City with original dorsal scutes, mobile PBR textures,
 adjusted skeleton and rest markers, and USDZ export. The adapted asset is
 distributed under the same license.
+
+Light Helicopter v1 LOD1 by tevy.dev
+https://tevy.dev/models/light-helicopter
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Adapted with game-scale rotor pivots and USDZ materials.
