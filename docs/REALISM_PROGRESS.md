@@ -11,9 +11,9 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 4. Transport | 70% | Licensed tank, helicopter and fleet detail, audio and device review |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 75% | In-game gait and attack review, grounded contact, breath and collapse effects |
-| 7. Integration and release | 50% | 0.8.6 iOS validation, real-device performance, signed installation |
+| 7. Integration and release | 50% | 0.8.7 iOS validation, real-device performance, signed installation |
 
-Equal-weight planning estimate: 74% rounded. The current source is 0.8.6 (63), and the current verified iOS baseline is 0.8.4 (60). Next: verify the 0.8.6 boss import, attacks and collapse, then continue with transport art. Append changes, evidence and blockers after each session.
+Equal-weight planning estimate: 74% rounded. The current source is 0.8.7 (65), and the current verified iOS baseline is 0.8.4 (60). Next: verify the 0.8.7 boss import, glow, attacks and collapse, then continue with transport art. Append changes, evidence and blockers after each session.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -252,3 +252,9 @@ Run 46751921619 passed 23/23 tests in both Debug and optimized Linux Release wit
 - This commit repackages the same mesh with a bound neutral USD Skel clip, matching the shape of the working character asset exports. The previous loader expected the complete 41-joint list on each accepted mesh. The new loader maps each imported joint palette independently, preserves imported rest transforms, and requires joint coverage for its motion and eight dorsal groups. Canonical rest translations keep the muzzle and sole anchors in asset space. The `bossImport` receipt reports the failure and mesh inventory if the fallback is used again. The cause of the original fallback remains unconfirmed until a simulator import succeeds or reports a specific error.
 - Locally passed all 30 OpenUSD checks and Swift iOS-target syntax parsing. Both clip keys match the authored rest pose. Compared against 0.8.5 and confirmed unchanged mesh points, topology, weights and all four PBR maps. No GameCore changes. Source 0.8.6 (63), automatic iOS preview build 64 pending. No new IPA, gameplay or iPhone acceptance claim yet.
 - Estimates remain 95/70/80/70/75/75/50, overall 74%. Codex used for this stage, exact credits unavailable. Next: use the new captures or import diagnostic, then review boss motion and continue with transport.
+
+## 0.8.7 — Dorsal material on the merged boss mesh
+
+- [0.8.6 run 46819724156](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46819724156) passed 76 Swift tests, both iOS builds and IPA packaging. All eight capture receipts pinpointed `missingDorsals` after a successful skeleton import. RealityKit merged the skinned meshes into `boss_skin_rig` with 41 joint names and 41 transforms. The fallback-rendered collapse still removed collision and showed rubble. Median fallback simulator setup was 3,278 ms and median `bossArt` was 212.5 ms across eight scenarios. This measures the fallback run, not the completed model on iPhone.
+- This commit resolves the `Dorsal_osteoderm` material on the imported mesh by name or by its unique untextured PBR roughness on iOS 17. Charge and reset update those slots only. The capture gate still rejects fallback and now requires a nonzero dorsal slot count. OpenUSD packaging checks that all eight authored scute groups use the same material and that its legacy signature is unique. No USDZ or GameCore changes.
+- Passed the offline package check, Swift iOS-target parsing, capture shell syntax and gate cases for valid, missing-material and fallback receipts. Source 0.8.7 (65); automatic preview build 66 pending. Verified iOS baseline 0.8.4 (60). Estimates remain 95/70/80/70/75/75/50, overall 74%. Codex used, exact credits unavailable. Next: verify 0.8.7 capture and glow before transport art. New IPA acceptance and device profiling remain open.

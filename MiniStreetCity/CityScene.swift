@@ -440,7 +440,7 @@ final class CityScene {
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount >= 10
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
-        let bossRigOK = bossRig.requiredJoints == 16 && bossRig.dorsalGroupCount == 8
+        let bossRigOK = bossRig.requiredJoints == 16 && bossRig.dorsalSlotCount > 0
         let bossAsset = bossRig.assetLoaded ? BossRig.assetName : "fallback"
         let damageParts = vehicleDamageArt[.cityCar]?.partCount ?? 0
         let redPaintParts = vehicleDamageArt[.cityCar]?.recoloredPaintCount ?? 0
@@ -453,7 +453,7 @@ final class CityScene {
             tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
             tank?.findEntity(named: "tank-turret") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.

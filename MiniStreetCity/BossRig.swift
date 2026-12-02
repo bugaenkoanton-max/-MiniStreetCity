@@ -6,6 +6,8 @@ import simd
 @MainActor
 final class BossRig {
     static let assetName = "boss-reptile"
+    private static let dorsalMaterialName = "Dorsal_osteoderm"
+    private static let dorsalRoughness: Float = 0.75
     private static let jointNames = [
         "boss-torso", "boss-head", "boss-jaw", "boss-left-arm", "boss-right-arm",
         "boss-left-leg", "boss-right-leg", "boss-tail", "boss-breath-origin"
@@ -22,7 +24,7 @@ final class BossRig {
         case missingResources
         case invalidRestPose
         case missingJoints(names: [String], meshes: [String])
-        case missingDorsals(groups: [Int], meshes: [String])
+        case missingDorsalMaterial(materials: [String])
     }
 
     @MainActor
@@ -145,6 +147,7 @@ final class BossRig {
     private struct DorsalSurface {
         let mesh: ModelEntity
         let materials: [any Material]
+        let slots: [Int]
     }
 
     let root: Entity
@@ -152,7 +155,7 @@ final class BossRig {
     let importStatus: String
     let height: Float
     let requiredJoints: Int
-    let dorsalGroupCount: Int
+    let dorsalSlotCount: Int
     private let fallbackJoints: [String: Entity]
     private let skin: SkinPose?
     private let dorsal: [DorsalSurface]
@@ -162,6 +165,7 @@ final class BossRig {
         var model: Entity?
         var loadedSkin: SkinPose?
         var authoredHeight: Float?
+        var importedDorsal: [DorsalSurface] = []
         var failure: String?
         do {
             guard let url = Bundle.main.url(forResource: Self.assetName, withExtension: "usdz"),
@@ -175,9 +179,18 @@ final class BossRig {
             let required = Self.jointNames.filter { $0 != "boss-breath-origin" } +
                 ["boss-left-knee", "boss-right-knee", "boss-left-foot", "boss-right-foot"]
             let candidate = try SkinPose(meshes: meshes, data: recipe, required: Set(required.map(Self.usdName)))
-            let missing = (0..<8).filter { Self.dorsalSurfaces($0, in: imported).isEmpty }
-            guard missing.isEmpty else {
-                throw ImportFailure.missingDorsals(groups: missing, meshes: Self.meshInventory(meshes))
+            importedDorsal = Self.dorsalSurfaces(in: meshes)
+            guard !importedDorsal.isEmpty else {
+                let materials = meshes.flatMap { $0.model?.materials ?? [] }.map { material in
+                    guard let pbr = material as? PhysicallyBasedMaterial else {
+                        return String(describing: type(of: material))
+                    }
+                    let name: String
+                    if #available(iOS 18.0, *) { name = material.name ?? "unnamed" }
+                    else { name = "unnamed" }
+                    return "\(name):roughness=\(pbr.roughness.scale):textured=\(pbr.baseColor.texture != nil)"
+                }
+                throw ImportFailure.missingDorsalMaterial(materials: materials)
             }
             model = imported
             loadedSkin = candidate
@@ -196,9 +209,9 @@ final class BossRig {
         }
         fallbackJoints = Dictionary(uniqueKeysWithValues: required)
         requiredJoints = loadedSkin == nil ? required.count : Self.jointNames.count
-        let plates = (0..<8).map { Self.dorsalSurfaces($0, in: boss) }
-        dorsalGroupCount = plates.filter { !$0.isEmpty }.count
-        dorsal = plates.flatMap { $0 }
+        let surfaces = model == nil ? Self.fallbackDorsalSurfaces(in: boss) : importedDorsal
+        dorsal = surfaces
+        dorsalSlotCount = surfaces.reduce(0) { $0 + $1.slots.count }
     }
 
     private static func usdName(_ name: String) -> String {
@@ -209,12 +222,31 @@ final class BossRig {
         root.findEntity(named: usdName(name)) ?? root.findEntity(named: name)
     }
 
-    private static func dorsalSurfaces(_ index: Int, in root: Entity) -> [DorsalSurface] {
-        let name = "boss-dorsal-\(index)"
-        let plate = find(name, in: root) ?? root.findEntity(named: usdName(name) + "_mesh")
-        guard let plate else { return [] }
-        return models(in: plate).compactMap { mesh in
-            mesh.model.map { DorsalSurface(mesh: mesh, materials: $0.materials) }
+    private static func dorsalSurfaces(in meshes: [ModelEntity]) -> [DorsalSurface] {
+        meshes.compactMap { mesh in
+            guard let materials = mesh.model?.materials else { return nil }
+            let slots = materials.indices.filter { index in
+                let material = materials[index]
+                guard let pbr = material as? PhysicallyBasedMaterial else { return false }
+                if #available(iOS 18.0, *),
+                   material.name?.split(separator: "/").last.map(String.init) == dorsalMaterialName {
+                    return true
+                }
+                // iOS 17 has no material name accessor. The exporter verifies
+                // this signature is unique among the boss's authored materials.
+                return pbr.baseColor.texture == nil && abs(pbr.roughness.scale - dorsalRoughness) < 0.005
+            }
+            guard !slots.isEmpty else { return nil }
+            return DorsalSurface(mesh: mesh, materials: materials, slots: slots)
+        }
+    }
+
+    private static func fallbackDorsalSurfaces(in root: Entity) -> [DorsalSurface] {
+        (0..<8).compactMap { find("boss-dorsal-\($0)", in: root) }.flatMap { plate in
+            models(in: plate).compactMap { mesh in
+                guard let materials = mesh.model?.materials, !materials.isEmpty else { return nil }
+                return DorsalSurface(mesh: mesh, materials: materials, slots: Array(materials.indices))
+            }
         }
     }
 
@@ -285,16 +317,18 @@ final class BossRig {
         let tint = CityArt.color(band == 2 ? 0xFAD8A0 : 0xD17D40)
         for surface in dorsal {
             guard var model = surface.mesh.model else { continue }
-            if band == 0 {
-                model.materials = surface.materials
-            } else {
-                model.materials = surface.materials.map { material in
-                    guard var skin = material as? PhysicallyBasedMaterial else { return material }
-                    skin.emissiveColor = .init(color: tint)
-                    skin.emissiveIntensity = band == 2 ? 0.75 : 0.35
-                    return skin
+            var materials = model.materials
+            for index in surface.slots {
+                let original = surface.materials[index]
+                if band == 0 {
+                    materials[index] = original
+                } else if var dorsal = original as? PhysicallyBasedMaterial {
+                    dorsal.emissiveColor = .init(color: tint)
+                    dorsal.emissiveIntensity = band == 2 ? 0.75 : 0.35
+                    materials[index] = dorsal
                 }
             }
+            model.materials = materials
             surface.mesh.model = model
         }
     }

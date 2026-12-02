@@ -115,8 +115,9 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
         echo "Mustang red body paint did not resolve to a verified single-material part" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"bossRig=true bossAsset=boss-reptile"* ]]; then
-        echo "The bundled reptile skin or its required articulation did not load" >&2
+    if [[ "$receipt_text" != *"bossRig=true bossAsset=boss-reptile bossImport=ok"* ]] ||
+       [[ ! "$receipt_text" =~ bossDorsalSlots=[1-9][0-9]*[[:space:]] ]]; then
+        echo "The bundled reptile, its articulation or dorsal material did not load" >&2
         failed=1
     fi
     if [[ ! "$receipt_text" =~ callbackSamples=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then

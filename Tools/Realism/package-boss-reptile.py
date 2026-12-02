@@ -7,6 +7,8 @@ from zipfile import ZIP_STORED, ZipFile
 from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdSkel, UsdUtils
 
 MARKERS = ("boss_breath_origin", "boss_left_sole", "boss_right_sole")
+DORSAL_MATERIAL = "Dorsal_osteoderm"
+DORSAL_ROUGHNESS = 0.75
 
 
 def package(source, asset, manifest):
@@ -51,7 +53,12 @@ def package(source, asset, manifest):
     meshes = [UsdGeom.Mesh(prim) for prim in stage.Traverse() if prim.IsA(UsdGeom.Mesh)]
     assert len(meshes) == 11
     triangle_count = 0
+    dorsal_groups = set()
     for mesh in meshes:
+        material, _ = UsdShade.MaterialBindingAPI(mesh).ComputeBoundMaterial()
+        parent_name = mesh.GetPrim().GetParent().GetName()
+        if material.GetPrim().GetName() == DORSAL_MATERIAL:
+            dorsal_groups.add(parent_name)
         binding = UsdSkel.BindingAPI(mesh.GetPrim())
         assert binding.GetSkeletonRel().GetTargets() == [skeleton.GetPath()]
         counts = mesh.GetFaceVertexCountsAttr().Get()
@@ -62,6 +69,16 @@ def package(source, asset, manifest):
         assert all(abs(sum(weights[start:start + influence_count]) - 1) < 0.0001
                    for start in range(0, len(weights), influence_count)), mesh.GetPath()
     assert triangle_count <= 15000
+    assert dorsal_groups == {f"boss_dorsal_{index}" for index in range(8)}
+    signature_matches = []
+    for prim in stage.Traverse():
+        if prim.IsA(UsdShade.Material):
+            shader = UsdShade.Material(prim).ComputeSurfaceSource()[0]
+            roughness = shader.GetInput("roughness").Get()
+            color = shader.GetInput("diffuseColor")
+            if roughness is not None and abs(roughness - DORSAL_ROUGHNESS) < 0.005 and not color.HasConnectedSource():
+                signature_matches.append(prim.GetName())
+    assert signature_matches == [DORSAL_MATERIAL], "Dorsal material signature must be unique"
 
     assert UsdUtils.CreateNewARKitUsdzPackage(Sdf.AssetPath(str(source)), str(asset))
     with ZipFile(asset) as archive:
