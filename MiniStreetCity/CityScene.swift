@@ -18,6 +18,9 @@ final class CityScene {
     private var money: [Int: Entity] = [:]
     private var effects: [ShotEffect] = []
     private var time: Float = 0
+    private let rex = CityExtras.rex()
+    private var walkers: [Figure] = []
+    private var recoil: Float = 0
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
@@ -30,12 +33,14 @@ final class CityScene {
     init(view: ARView, layout: CityLayout) {
         self.layout = layout
         patrol = PolicePatrol(layout: layout)
-        view.environment.background = .color(CityArt.color(0xA1DAF8))
+        view.environment.background = .color(CityArt.color(0x9EBAD0))
         view.renderOptions = [.disableMotionBlur, .disableDepthOfField]
 
-        addDaylight(from: [-6, 11, 5], intensity: 3600, tint: 0xFFF2D8)
-        addDaylight(from: [5, 5, -6], intensity: 1850, tint: 0xE3F2FF)
-        addDaylight(from: [3, 2, 7], intensity: 900, tint: 0xF0F9FF)
+        // One shadow-casting sun and weaker fill lights retain contrast without
+        // multiplying the cost of shadow rendering on mobile devices.
+        addDaylight(from: [-9, 13, 7], intensity: 4200, tint: 0xFFF1DB, castsShadows: true)
+        addDaylight(from: [5, 7, -6], intensity: 950, tint: 0xD9E8FF)
+        addDaylight(from: [3, 2, 7], intensity: 400, tint: 0xE9EEF5)
 
         root.addChild(CityArt.city(layout))
         root.addChild(CityLandmarks.make())
@@ -48,6 +53,9 @@ final class CityScene {
             .lada: StreetCarArt.lada(),
             .zhiguli: StreetCarArt.zhiguli(),
             .bentley: BentleyArt.makeCar(),
+            .monsterJeep: CityExtras.jeep(),
+            .tank: CityExtras.tank(),
+            .helicopter: CityExtras.helicopter(),
         ]
         for (id, entity) in vehicles {
             if id == .gelandewagen || id == .lada || id == .zhiguli {
@@ -64,23 +72,46 @@ final class CityScene {
             root.addChild(companion.root)
         }
         root.addChild(patrol.root)
+        root.addChild(rex)
+        for i in 0..<20 {
+            let walker = Figure(kind: .pedestrian(i))
+            walkers.append(walker); root.addChild(walker.root)
+        }
+        let shop = CityArt.roundedBox([2.2, 2.4, 1.5], at: world(GameState.weaponShopPosition, y: 1.2), color: 0x344759, radius: 0.12)
+        root.addChild(shop)
+        root.addChild(CityArt.box([1.8, 0.36, 0.12], at: world(GameState.weaponShopPosition + SIMD2(0, 0.8), y: 2.1), color: 0xE8C069))
         root.addChild(camera)
         view.scene.addAnchor(root)
     }
 
     func draw(_ game: GameState, yaw: Float, pitch: Float, delta: Float) {
         time += delta
+        recoil = max(0, recoil - delta * 8)
+        CityExtras.animateRex(rex, time: time)
+        for (i, figure) in walkers.enumerated() {
+            let road = layout.roadCenters[i % layout.roadCenters.count]
+            let span = layout.halfExtent - 8
+            let phase = (time * (1.1 + Float(i % 3) * 0.2) + Float(i) * 15).truncatingRemainder(dividingBy: span * 4)
+            let coordinate = phase < span * 2 ? -span + phase : span * 3 - phase
+            let direction: Float = phase < span * 2 ? 1 : -1
+            let position = SIMD2<Float>(road + (i % 2 == 0 ? 6.3 : -6.3), coordinate)
+            figure.root.position = world(position)
+            figure.root.orientation = orientation(direction > 0 ? .pi : 0)
+            figure.pose(phase: time * 5 + Float(i), stride: 0.26, lift: 0)
+        }
         let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
         walkPhase += traveled * 8
         lastPlayerPosition = game.player.position
         let walking = traveled > 0.001
         actor.pose(phase: walkPhase, stride: walking ? 0.52 : 0, lift: 0)
+        actor.aim(recoil: recoil)
         actor.root.isEnabled = !game.isDriving
         actor.root.position = world(game.player.position)
         actor.root.orientation = orientation(game.player.yaw)
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
-            entity.position = world(vehicle.position)
+            entity.position = world(vehicle.position, y: vehicle.altitude)
+            if id == .helicopter, let rotor = entity.findEntity(named: "rotor") { rotor.orientation = simd_quatf(angle: time * 22, axis: [0,1,0]) }
             entity.orientation = orientation(vehicle.yaw)
         }
         patrol.update(
@@ -89,6 +120,7 @@ final class CityScene {
         )
         for companion in game.companions {
             guard let figure = companions[companion.id] else { continue }
+            figure.root.isEnabled = !game.isDriving
             figure.root.position = world(companion.position)
             figure.root.orientation = orientation(companion.yaw)
             let phase = time * 11 + (companion.id == .tolik ? 0 : 1.7)
@@ -127,11 +159,11 @@ final class CityScene {
         }
 
         moveCamera(focus: game.player.position,
-                   yaw: yaw, pitch: pitch, driving: game.isDriving, delta: delta)
+                   yaw: yaw, pitch: pitch, driving: game.isDriving, altitude: game.activeCar?.altitude ?? 0, delta: delta)
     }
 
     func marker(for id: CompanionID, in view: ARView) -> CGPoint? {
-        guard !view.bounds.isEmpty, let figure = companions[id] else { return nil }
+        guard !view.bounds.isEmpty, let figure = companions[id], figure.root.isEnabled else { return nil }
         let head = figure.root.position + SIMD3(0, 1.93 + figure.bobHeight, 0)
         let cameraForward = camera.orientation.act([0, 0, -1])
         guard simd_dot(head - camera.position, cameraForward) > 0.25 else { return nil }
@@ -145,10 +177,17 @@ final class CityScene {
         return view.project(head)
     }
 
-    private func addDaylight(from source: SIMD3<Float>, intensity: Float, tint: UInt32) {
+    private func addDaylight(
+        from source: SIMD3<Float>, intensity: Float, tint: UInt32, castsShadows: Bool = false
+    ) {
         let light = DirectionalLight()
         light.light.color = CityArt.color(tint)
         light.light.intensity = intensity
+        if castsShadows {
+            light.components.set(DirectionalLightComponent.Shadow(maximumDistance: 40, depthBias: 1))
+        } else {
+            light.components.remove(DirectionalLightComponent.Shadow.self)
+        }
         light.look(at: .zero, from: source, relativeTo: nil)
         root.addChild(light)
     }
@@ -156,21 +195,19 @@ final class CityScene {
     func show(_ events: [GameEvent]) {
         for event in events {
             guard case let .shot(origin, end, hitEnemy) = event else { continue }
-            let start = world(origin, y: 1.32)
-            let finish = world(end, y: 1.32)
-            let length = simd_length(finish - start)
-            if length > 0.03 {
-                let beam = CityArt.box([0.038, 0.038, length], at: .zero,
-                                       color: hitEnemy ? 0xFFCF81 : 0x76F9D8, glow: true)
-                beam.look(at: finish, from: (start + finish) * 0.5, relativeTo: root)
-                addEffect(beam, for: 0.085)
-            }
-            let muzzle = CityArt.box([0.14, 0.14, 0.14], at: start, color: 0xE1FFF2, glow: true)
-            addEffect(muzzle, for: 0.095)
+            recoil = 1
+            let direction = end - origin
+            let unit = direction / max(0.001, simd_length(direction))
+            let muzzle = world(origin + unit * 0.64, y: 1.32)
+            let flash = CityArt.box([0.13,0.11,0.16], at: muzzle, color: 0xFFD18A, glow: true)
+            addEffect(flash, for: 0.045)
+            let smoke = CityArt.sphere(radius: 0.075, color: 0xA8A4A1)
+            smoke.position = muzzle + SIMD3(0,0.08,0)
+            addEffect(smoke, for: 0.17)
             if hitEnemy {
-                let impact = CityArt.box([0.33, 0.33, 0.33], at: finish, color: 0xFFC47C, glow: true)
-                impact.orientation = orientation(time * 7)
-                addEffect(impact, for: 0.15)
+                let impact = CityArt.sphere(radius: 0.08, color: 0xCBB49A)
+                impact.position = world(end, y: 1.1)
+                addEffect(impact, for: 0.10)
             }
         }
     }
@@ -189,7 +226,7 @@ final class CityScene {
         time = 0
     }
 
-    private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, delta: Float) {
+    private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {
         let smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
@@ -198,8 +235,8 @@ final class CityScene {
         let clear = layout.clearDistance(from: smoothed, direction: back, maximum: horizontalDistance, padding: 0.24)
         let height: Float = driving ? 1.25 : 1.42
         let raised = height + distance * sin(pitch)
-        let eye = world(smoothed + back * clear, y: raised)
-        let target = world(smoothed - back * (driving ? 3 : 6), y: driving ? 0.85 : 0.30)
+        let eye = world(smoothed + back * (altitude > 3 ? horizontalDistance : clear), y: raised + altitude)
+        let target = world(smoothed - back * (driving ? 3 : 6), y: altitude + (driving ? 0.85 : 0.30))
         camera.look(at: target, from: eye, relativeTo: root)
     }
 
@@ -271,6 +308,7 @@ private final class Figure {
         case player
         case companion(CompanionID)
         case robot
+        case pedestrian(Int)
     }
 
     let root = Entity()
@@ -287,13 +325,15 @@ private final class Figure {
 
         switch kind {
         case .player:
-            addHuman(jacket: 0x198D7D, shirt: 0xDDFFF0, trousers: 0x304A64, skin: 0xDCA179, hair: 0x302D31)
+            addPhotoHuman(.danya)
         case .companion(.tolik):
-            addHuman(jacket: 0xED9635, shirt: 0xFFF4D7, trousers: 0x4E596C, skin: 0xD4916D, hair: 0x4B302A)
+            addPhotoHuman(.tolik)
         case .companion(.roma):
-            addHuman(jacket: 0x528ED4, shirt: 0xDDEEFF, trousers: 0x304459, skin: 0xBA805D, hair: 0x2B262B)
+            addPhotoHuman(.roma)
         case .robot:
             addRobot()
+        case .pedestrian(let index):
+            addPedestrian(index)
         }
     }
 
@@ -306,34 +346,283 @@ private final class Figure {
         arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
     }
 
-    private func addHuman(jacket: UInt32, shirt: UInt32, trousers: UInt32, skin: UInt32, hair: UInt32) {
-        part(torso, [0.44, 0.54, 0.27], [0, 1.12, 0], jacket, 0.13)
-        part(torso, [0.36, 0.19, 0.26], [0, 0.88, 0], trousers, 0.09)
-        part(torso, [0.18, 0.12, 0.06], [0, 1.32, -0.12], shirt, 0.028)
-        part(torso, [0.14, 0.18, 0.14], [0, 1.43, 0], skin, 0.065)
+    private enum PhotoLook { case danya, roma, tolik }
 
-        let head = CityArt.sphere(radius: 0.20, color: skin)
-        head.position = [0, 1.61, 0]
-        head.scale = [0.87, 1.09, 0.92]
-        torso.addChild(head)
-        let cap = CityArt.sphere(radius: 0.20, color: hair)
-        cap.position = [0, 1.73, 0.035]
-        cap.scale = [0.88, 0.48, 0.79]
-        torso.addChild(cap)
+    private func addPhotoHuman(_ look: PhotoLook) {
+        let skin: UInt32
+        let hair: UInt32
+        let shirt: UInt32
+        let shorts: UInt32
+        let width: Float
+        switch look {
+        case .danya:
+            skin = 0xE4B18F; hair = 0x806044; shirt = 0xF2F1EA; shorts = 0x4F5962; width = 0.36
+        case .roma:
+            skin = 0xD8A17D; hair = 0x302824; shirt = 0x222225; shorts = 0x232427; width = 0.60
+        case .tolik:
+            skin = 0xE1AD8A; hair = 0x9A7951; shirt = 0x656467; shorts = 0x292B31; width = 0.41
+        }
+
+        let depth: Float = look == .roma ? 0.40 : 0.24
+        part(torso, [width, 0.48, depth], [0, 1.15, 0], shirt, 0.095)
+        part(torso, [width * 0.92, 0.10, depth], [0, 0.90, 0], shirt, 0.035)
+        part(torso, [width * 0.82, 0.19, depth * 0.92], [0, 0.83, 0], shorts, 0.065)
+        part(torso, [0.125, 0.15, 0.13], [0, 1.42, 0], skin, 0.055)
+        part(torso, [0.16, 0.025, 0.14], [0, 1.393, -0.01], look == .danya ? 0xC8C8C5 : 0x343438, 0.010)
+
+        if look == .danya {
+            addPlayerHead(skin: skin, hair: hair)
+        } else {
+            addCompanionHead(look, skin: skin, hair: hair)
+        }
+        addBucketHat(look)
+
+        let front = -depth / 2 - 0.002
+        if look == .danya {
+            // Checkerboard and blue graphic on the white T-shirt.
+            for row in 0..<4 {
+                for col in 0..<4 where (row + col) % 2 == 0 {
+                    let x = (Float(col) - 1.5) * 0.043
+                    let y = 1.29 - Float(row) * 0.044
+                    part(torso, [0.041, 0.041, 0.006], [x, y, front], 0x303336, 0.002)
+                }
+            }
+            for (x, y) in [(Float(-0.055), Float(1.205)), (0.015, 1.205), (0.055, 1.15), (-0.02, 1.15)] {
+                part(torso, [0.065, 0.038, 0.010], [x, y, front - 0.009], 0x81B8D7, 0.009)
+            }
+            part(torso, [0.05, 0.036, 0.009], [-0.064, 1.29, front - 0.008], 0xE9B72F, 0.011)
+            addBackpack(width: width, depth: depth)
+        } else if look == .roma {
+            for i in 0..<7 {
+                let stripe = CityArt.roundedBox([0.017, 0.16, 0.009],
+                    at: [(Float(i) - 3) * 0.039, 1.02 + Float(i % 3) * 0.022, front],
+                    color: i % 2 == 0 ? 0x99999B : 0x5D6062, radius: 0.004)
+                stripe.orientation = simd_quatf(angle: i % 2 == 0 ? 0.64 : -0.50, axis: [0, 0, 1])
+                torso.addChild(stripe)
+            }
+            addBackpack(width: width, depth: depth)
+        } else {
+            let strap = CityArt.roundedBox([0.052, 0.46, 0.020], at: [0, 1.16, front - 0.014],
+                                          color: 0x28282B, radius: 0.008)
+            strap.orientation = simd_quatf(angle: -0.67, axis: [0, 0, 1])
+            torso.addChild(strap)
+            part(torso, [0.065, 0.050, 0.013], [0.05, 1.22, front - 0.029], 0x777B7E, 0.008)
+            part(torso, [0.16, 0.19, 0.10], [-0.17, 0.94, -0.11], 0x262629, 0.028)
+            part(torso, [0.12, 0.012, 0.012], [-0.17, 0.98, -0.166], 0x777B7E, 0.004)
+        }
 
         for side: Float in [-1, 1] {
-            part(torso, [0.033, 0.033, 0.023], [side * 0.072, 1.65, -0.164], 0x302D31, 0.01)
-            let arm = limb(at: [side * 0.23, 1.32, 0])
+            let arm = limb(at: [side * width * 0.49, 1.32, 0])
             arms.append(arm)
-            part(arm, [0.145, 0.29, 0.16], [side * 0.048, -0.09, 0], jacket, 0.07)
-            part(arm, [0.12, 0.22, 0.13], [side * 0.066, -0.285, -0.015], jacket, 0.059)
-            part(arm, [0.11, 0.13, 0.11], [side * 0.068, -0.405, -0.032], skin, 0.05)
+            part(arm, [0.135, 0.21, 0.15], [side * 0.046, -0.075, 0], shirt, 0.055)
+            if look == .tolik {
+                part(arm, [0.046, 0.18, 0.016], [side * 0.064, -0.075, -0.073], 0xE4E3DD, 0.007)
+            }
+            part(arm, [0.096, 0.20, 0.105], [side * 0.059, -0.247, 0], skin, 0.044)
+            part(arm, [0.10, 0.13, 0.105], [side * 0.060, -0.390, -0.019], skin, 0.045)
+            part(arm, [0.085, 0.10, 0.075], [side * 0.06, -0.472, -0.038], skin, 0.030)
+            part(arm, [0.029, 0.051, 0.040], [side * 0.024, -0.444, -0.066], skin, 0.012)
 
-            let leg = limb(at: [side * 0.112, 0.88, 0])
+            let leg = limb(at: [side * width * 0.26, 0.84, 0])
             legs.append(leg)
-            part(leg, [0.193, 0.47, 0.22], [0, -0.235, 0], trousers, 0.089)
-            part(leg, [0.16, 0.38, 0.185], [0, -0.60, 0.012], trousers, 0.078)
-            part(leg, [0.17, 0.12, 0.28], [0, -0.802, -0.048], 0xE7EFEC, 0.05)
+            let thigh: Float = look == .roma ? 0.235 : 0.16
+            part(leg, [thigh, 0.39, 0.20], [0, -0.17, 0], shorts, 0.060)
+            part(leg, [thigh * 0.98, 0.035, 0.20], [0, -0.355, 0], look == .danya ? 0x626E77 : 0x383A3D, 0.013)
+            part(leg, [0.12, 0.33, 0.125], [0, -0.51, 0.005], skin, 0.052)
+            if look != .danya {
+                part(leg, [0.123, 0.12, 0.135], [0, -0.675, 0.005], look == .tolik ? 0xEFEEE7 : 0xAEB0B2, 0.025)
+                if look == .tolik {
+                    part(leg, [0.035, 0.022, 0.009], [0.02, -0.66, -0.064], 0xD75B42, 0.004)
+                }
+            }
+            let shoe: UInt32 = look == .danya ? 0x26333B : 0x26272B
+            part(leg, [0.156, 0.103, 0.245], [0, -0.775, -0.045], shoe, 0.042)
+            part(leg, [0.161, 0.027, 0.251], [0, -0.817, -0.045], 0x424448, 0.011)
+            if look == .danya {
+                for i in 0..<3 {
+                    part(leg, [0.018, 0.008, 0.018], [(Float(i) - 1) * 0.035, -0.722, -0.098], 0x111C24, 0.003)
+                }
+            } else {
+                for i in 0..<3 {
+                    part(leg, [0.069, 0.009, 0.013], [0, -0.719, -0.033 - Float(i) * 0.027], 0x626266, 0.003)
+                }
+                if look == .tolik {
+                    part(leg, [0.027, 0.025, 0.047], [side * 0.077, -0.77, -0.075], 0xE47B3A, 0.007)
+                }
+            }
+        }
+    }
+
+    private func addBackpack(width: Float, depth: Float) {
+        let color: UInt32 = 0x292D32
+        part(torso, [width * 0.79, 0.39, 0.17], [0, 1.15, depth / 2 + 0.064], color, 0.06)
+        part(torso, [width * 0.64, 0.18, 0.05], [0, 1.075, depth / 2 + 0.152], 0x363A40, 0.028)
+        part(torso, [width * 0.48, 0.011, 0.012], [0, 1.145, depth / 2 + 0.18], 0x76797D, 0.004)
+        for side: Float in [-1, 1] {
+            part(torso, [0.052, 0.35, 0.030], [side * width * 0.36, 1.19, -depth / 2 - 0.015], color, 0.013)
+            part(torso, [0.055, 0.065, 0.27], [side * width * 0.36, 1.36, 0.015], color, 0.023)
+        }
+    }
+
+    private func faceOval(_ center: SIMD3<Float>, _ radii: SIMD3<Float>, _ tint: UInt32, tilt: Float = 0) {
+        let entity = CityArt.sphere(radius: 0.20, color: tint)
+        entity.position = center
+        entity.scale = radii / 0.20
+        entity.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
+        torso.addChild(entity)
+    }
+
+    private func addCompanionHead(_ look: PhotoLook, skin: UInt32, hair: UInt32) {
+        let w: Float = look == .roma ? 0.190 : 0.151
+        faceOval([0, 1.62, 0], [w, 0.199, 0.164], skin)
+        faceOval([0, 1.525, -0.025], [w * 0.76, 0.085, 0.131], skin)
+        faceOval([0, 1.605, -0.162], [0.025, 0.043, 0.035], skin)
+        faceOval([0, 1.548, -0.151], [0.058, 0.016, 0.013], 0x995D50)
+        faceOval([0, 1.553, -0.163], [0.042, 0.008, 0.004], 0xF3EAE0)
+        faceOval([0, 1.755, 0.04], [w * 0.99, 0.079, 0.14], hair)
+        for side: Float in [-1, 1] {
+            faceOval([side * w, 1.61, 0], [0.025, 0.048, 0.031], skin)
+            faceOval([side * w, 1.615, -0.017], [0.011, 0.024, 0.012], 0xBB806A)
+            faceOval([side * 0.067, 1.65, -0.149], [0.033, 0.017, 0.018], 0xF2E8D9)
+            faceOval([side * 0.067, 1.65, -0.168], [0.013, 0.014, 0.005], look == .roma ? 0x4A382E : 0x777D61)
+            faceOval([side * 0.067, 1.65, -0.173], [0.006, 0.008, 0.004], 0x282528)
+            faceOval([side * 0.067, 1.686, -0.145], [0.038, 0.008, 0.012], hair, tilt: side * 0.12)
+            faceOval([side * w * 0.86, 1.728, 0.029], [0.025, 0.052, 0.085], hair)
+            if look == .roma {
+                part(torso, [0.122, 0.079, 0.025], [side * 0.071, 1.655, -0.179], 0x1E2227, 0.020)
+                part(torso, [0.105, 0.061, 0.014], [side * 0.071, 1.655, -0.197], 0xB92E20, 0.016)
+                let shine = CityArt.roundedBox([0.071, 0.018, 0.006], at: [side * 0.072, 1.666, -0.206],
+                                                color: 0xFF9C39, radius: 0.003)
+                shine.orientation = simd_quatf(angle: 0.30, axis: [0, 0, 1])
+                torso.addChild(shine)
+                part(torso, [0.017, 0.015, 0.16], [side * 0.145, 1.666, -0.082], 0x1E2227, 0.005)
+            }
+        }
+        if look == .roma {
+            part(torso, [0.043, 0.015, 0.023], [0, 1.66, -0.189], 0x1E2227, 0.005)
+        }
+    }
+
+    // Lightweight, closed surface of revolution: a sloping brim, crown and seam.
+    private func addBucketHat(_ look: PhotoLook) {
+        let scale: Float = look == .roma ? 1.08 : 1.0
+        let profile: [SIMD2<Float>] = [
+            [0.002, 1.757], [0.178, 1.754], [0.226, 1.711], [0.228, 1.719],
+            [0.172, 1.790], [0.158, 1.873], [0.128, 1.899], [0.002, 1.905]
+        ]
+        let sides = 32
+        var positions: [SIMD3<Float>] = []
+        var normals: [SIMD3<Float>] = []
+        var indices: [UInt32] = []
+        for i in profile.indices {
+            let prev = profile[max(0, i - 1)]
+            let next = profile[min(profile.count - 1, i + 1)]
+            let dr = (next.x - prev.x) * scale
+            let dy = next.y - prev.y
+            let r = profile[i].x * scale
+            for j in 0..<sides {
+                let angle = 2 * Float.pi * Float(j) / Float(sides)
+                let c = cos(angle), sn = sin(angle)
+                positions.append([r * c, profile[i].y, r * sn])
+                normals.append(simd_normalize(SIMD3<Float>(dy * c, -dr, dy * sn)))
+            }
+        }
+        for i in 0..<(profile.count - 1) {
+            for j in 0..<sides {
+                let a = UInt32(i * sides + j)
+                let b = UInt32(i * sides + (j + 1) % sides)
+                let c = a + UInt32(sides)
+                let d = b + UInt32(sides)
+                indices += [a, c, b, b, c, d]
+            }
+        }
+        var descriptor = MeshDescriptor()
+        descriptor.positions = MeshBuffers.Positions(positions)
+        descriptor.normals = MeshBuffers.Normals(normals)
+        descriptor.primitives = .triangles(indices)
+        if let mesh = try? MeshResource.generate(from: [descriptor]) {
+            let material = SimpleMaterial(color: CityArt.color(0xEBC22B), roughness: 0.92, isMetallic: false)
+            torso.addChild(ModelEntity(mesh: mesh, materials: [material]))
+        } else {
+            faceOval([0, 1.817, 0], [0.17 * scale, 0.091, 0.17 * scale], 0xEBC22B)
+            faceOval([0, 1.738, 0], [0.226 * scale, 0.021, 0.226 * scale], 0xEBC22B)
+        }
+        part(torso, [0.047, 0.032, 0.012], [0, 1.828, -0.169 * scale], 0xF6D95A, 0.005)
+        part(torso, [0.025, 0.010, 0.009], [0, 1.829, -0.178 * scale], 0x534D2F, 0.003)
+    }
+
+    // Original stylized geometry for the main character only. Front is -Z.
+    private func addPlayerHead(skin: UInt32, hair: UInt32) {
+        func oval(_ center: SIMD3<Float>, _ halfSize: SIMD3<Float>, _ tint: UInt32,
+                  tilt: Float = 0) {
+            let entity = CityArt.sphere(radius: 0.20, color: tint)
+            entity.position = center
+            entity.scale = halfSize / 0.20
+            entity.orientation = simd_quatf(angle: tilt, axis: [0, 0, 1])
+            torso.addChild(entity)
+        }
+
+        oval([0, 1.616, 0], [0.153, 0.207, 0.171], skin)
+        oval([0, 1.51, -0.022], [0.113, 0.094, 0.135], skin)
+        oval([0, 1.605, -0.166], [0.027, 0.049, 0.036], skin)
+        oval([0, 1.548, -0.164], [0.045, 0.008, 0.009], 0xA76D61)
+        for side: Float in [-1, 1] {
+            oval([side * 0.151, 1.61, 0.008], [0.028, 0.054, 0.035], skin)
+            oval([side * 0.169, 1.613, -0.014], [0.010, 0.029, 0.014], 0xC98C76)
+            oval([side * 0.063, 1.650, -0.151], [0.036, 0.022, 0.018], 0xF6F1E6)
+            oval([side * 0.063, 1.650, -0.168], [0.016, 0.017, 0.006], 0x637E76)
+            oval([side * 0.063, 1.650, -0.173], [0.007, 0.010, 0.004], 0x292A2D)
+            oval([side * 0.060, 1.655, -0.177], [0.003, 0.003, 0.002], 0xF6F1E6)
+            oval([side * 0.063, 1.694, -0.148], [0.043, 0.009, 0.012], 0x76523D,
+                 tilt: side * 0.07)
+
+            let x = side * 0.069
+            let frame: UInt32 = 0x222326
+            // Open black frames: eyes stay visible.
+            part(torso, [0.105, 0.012, 0.018], [x, 1.684, -0.180], frame, 0.005)
+            part(torso, [0.093, 0.011, 0.018], [x, 1.615, -0.180], frame, 0.005)
+            for edge: Float in [-1, 1] {
+                let rim = CityArt.roundedBox([0.012, 0.071, 0.018],
+                    at: [x + edge * 0.048, 1.649, -0.180], color: frame, radius: 0.005)
+                rim.orientation = simd_quatf(angle: -edge * 0.10, axis: [0, 0, 1])
+                torso.addChild(rim)
+            }
+            part(torso, [0.013, 0.013, 0.174], [side * 0.132, 1.671, -0.079], frame, 0.005)
+        }
+        part(torso, [0.035, 0.011, 0.018], [0, 1.664, -0.183], 0x222326, 0.005)
+
+        // Short sides and asymmetric layered swept hair.
+        oval([0, 1.745, 0.045], [0.154, 0.096, 0.137], hair)
+        oval([-0.132, 1.715, 0.022], [0.032, 0.069, 0.095], 0x74543B)
+        oval([0.132, 1.715, 0.025], [0.032, 0.069, 0.095], 0x74543B)
+        oval([0, 1.670, 0.115], [0.137, 0.101, 0.058], 0x74543B)
+        oval([-0.038, 1.793, -0.035], [0.123, 0.059, 0.130], 0x987454, tilt: -0.23)
+        oval([-0.062, 1.777, -0.079], [0.105, 0.041, 0.086], 0x8A6647, tilt: 0.31)
+        oval([-0.025, 1.808, -0.060], [0.106, 0.031, 0.076], 0xA07B56, tilt: -0.16)
+        oval([0.041, 1.782, -0.069], [0.094, 0.047, 0.087], 0x8C6847, tilt: -0.40)
+        oval([0.087, 1.758, -0.070], [0.055, 0.051, 0.081], hair, tilt: 0.31)
+    }
+
+    func aim(recoil: Float) {
+        if recoil > 0 {
+            arms[1].orientation = simd_quatf(angle: 1.35 + recoil * 0.28, axis: [1,0,0])
+        }
+    }
+
+    private func addPedestrian(_ i: Int) {
+        let shirts: [UInt32] = [0x486B8D,0x94604A,0x758965,0xDDD6C5,0x584C68]
+        let skin: UInt32 = i % 3 == 0 ? 0xAE7959 : 0xDDB090
+        let shirt = shirts[i % shirts.count]
+        part(torso, [0.39,0.52,0.26], [0,1.14,0], shirt, 0.08)
+        faceOval([0,1.62,0], [0.15,0.19,0.15], skin)
+        faceOval([0,1.74,0.02], [0.16,0.075,0.15], 0x45362B)
+        for side: Float in [-1,1] {
+            let a = limb(at:[side * 0.22,1.32,0]); arms.append(a)
+            part(a,[0.11,0.25,0.12],[0,-0.10,0],shirt,0.03)
+            part(a,[0.09,0.24,0.10],[0,-0.33,0],skin,0.03)
+            let l = limb(at:[side * 0.10,0.86,0]); legs.append(l)
+            part(l,[0.15,0.69,0.17],[0,-0.35,0],0x40464B,0.04)
+            part(l,[0.16,0.10,0.25],[0,-0.79,-0.05],0x303034,0.025)
         }
     }
 

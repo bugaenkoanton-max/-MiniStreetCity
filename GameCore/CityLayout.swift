@@ -32,7 +32,14 @@ public struct CityLayout: Sendable {
             }
         }
 
-        return CityLayout(halfExtent: 66, roadCenters: [-42, 0, 42], roadWidth: 10, buildings: buildings)
+        let outer: [Float] = [-105, -63, -21, 21, 63, 105]
+        for z in outer {
+            for x in outer where abs(x) >= 100 || abs(z) >= 100 {
+                buildings.append(BuildingLot(position: SIMD2(x,z), size: SIMD2(18,20),
+                    height: heights[buildings.count % heights.count], style: buildings.count % 5))
+            }
+        }
+        return CityLayout(halfExtent: 116, roadCenters: [-84, -42, 0, 42, 84], roadWidth: 10, buildings: buildings)
     }()
 
     public func clearDistance(

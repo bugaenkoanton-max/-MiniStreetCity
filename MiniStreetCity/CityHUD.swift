@@ -51,6 +51,7 @@ final class CityHUD: UIView {
     private let restartButton = UIButton(type: .system)
 
     private var isDriving = false
+    private var isTank = false
     private var canEnterCar = false
     private var canExitCar = false
     private var canStopCar = false
@@ -83,18 +84,20 @@ final class CityHUD: UIView {
         fpsReadout.update(fps > 0 ? String(fps) : "—")
     }
 
-    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool) {
-        guard isDriving != driving || canEnterCar != canEnter || canExitCar != canExit || canStopCar != canStop else {
+    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool, tank: Bool = false) {
+        guard isTank != tank || isDriving != driving || canEnterCar != canEnter || canExitCar != canExit || canStopCar != canStop else {
             return
         }
         isDriving = driving
+        isTank = tank
         canEnterCar = canEnter
         canExitCar = canExit
         canStopCar = canStop
         updateControls()
     }
 
-    func setShop(nearby: Bool, canBuy: Bool, message: String?) {
+    func setShop(nearby: Bool, canBuy: Bool, message: String?, weapon: Bool = false) {
+        shopButton.configuration?.title = weapon ? "Купить оружие · $\(GameState.weaponPrice)" : "Купить Lipton · $\(GameState.liptonPrice)"
         shopButton.isHidden = !nearby
         shopButton.isEnabled = canBuy
         if shopMessage.text != message {
@@ -144,7 +147,7 @@ final class CityHUD: UIView {
 
     private func updateControls() {
         let isPlaying = displayedOutcome == .playing
-        let canFire = isPlaying && !isDriving
+        let canFire = isPlaying && (!isDriving || isTank)
         if !canFire {
             endFire()
         }

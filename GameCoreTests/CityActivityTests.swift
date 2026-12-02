@@ -79,12 +79,10 @@ final class CityActivityTests: XCTestCase {
         advance(&state, for: 2)
         for bot in state.companions {
             XCTAssertLessThan(length(bot.position - state.player.position), 7)
-            XCTAssertTrue(state.layout.isClear(at: bot.position, radius: CompanionRoute.radius))
-            XCTAssertTrue(VehicleID.allCases.allSatisfy { id in
-                length(state.vehicle(id).position - bot.position) >= CompanionRoute.carGap - 0.01
-            })
+            XCTAssertEqual(bot.position, state.player.position)
+            XCTAssertFalse(bot.isMoving)
         }
-        XCTAssertGreaterThan(length(state.companions[0].position - state.companions[1].position), 0.9)
+        XCTAssertEqual(state.companions[0].position, state.companions[1].position)
         XCTAssertEqual(state.enemiesDefeated, 0)
     }
 

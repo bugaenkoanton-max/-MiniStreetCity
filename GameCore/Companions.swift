@@ -23,12 +23,32 @@ struct CompanionGroup: Sendable {
         CompanionState(id: .roma, position: SIMD2(1.5, 22.9)),
     ]
     private var guidance = [Guidance(), Guidance()]
+    private var wasDriving = false
     private var headingToFollow = SIMD2<Float>(0, -1)
 
     mutating func update(
         leaderFrom previous: SIMD2<Float>, to leader: SIMD2<Float>, isDriving: Bool,
         cars: [SIMD2<Float>], enemies: [SIMD2<Float>], deltaTime: Float
     ) {
+        if isDriving {
+            for index in members.indices {
+                members[index].position = leader
+                members[index].isMoving = false
+            }
+            guidance = [Guidance(), Guidance()]
+            wasDriving = true
+            return
+        }
+        if wasDriving {
+            wasDriving = false
+            let candidates = (0..<16).map { leader + forward(Float($0) * .pi / 8) * 2.0 }
+            for index in members.indices {
+                if let spot = candidates.first(where: { candidate in
+                    CompanionRoute.downtown.canTravel(from: candidate, to: candidate, blockedBy: cars) &&
+                    (index == 0 || length(candidate - members[0].position) > 1)
+                }) { members[index].position = spot }
+            }
+        }
         let leaderTravel = leader - previous
         let leaderDistance = length(leaderTravel)
         if leaderDistance > 0.003 { headingToFollow = leaderTravel / leaderDistance }

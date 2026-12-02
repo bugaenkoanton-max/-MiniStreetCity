@@ -11,6 +11,7 @@ public struct CarState: Sendable {
     public internal(set) var position: SIMD2<Float>
     public internal(set) var yaw: Float = 0
     public internal(set) var speed: Float = 0
+    public internal(set) var altitude: Float = 0
 }
 
 public enum VehicleID: CaseIterable, Hashable, Sendable {
@@ -20,6 +21,9 @@ public enum VehicleID: CaseIterable, Hashable, Sendable {
     case lada
     case zhiguli
     case bentley
+    case monsterJeep
+    case tank
+    case helicopter
 }
 
 public struct EnemyState: Identifiable, Sendable {
@@ -48,6 +52,8 @@ public struct GameState: Sendable {
     private static let shotRange: Float = 28
     public static let liptonShopPosition = SIMD2<Float>(10.8, 17)
     public static let liptonPrice = 10
+    public static let weaponShopPosition = SIMD2<Float>(-6.5, -84)
+    public static let weaponPrice = 100
 
     public let layout: CityLayout
     public internal(set) var player = PlayerState(position: SIMD2(0, 20))
@@ -62,6 +68,12 @@ public struct GameState: Sendable {
     public internal(set) var drivenVehicle: VehicleID?
     public internal(set) var money = 0
     public private(set) var liptonCount = 0
+    public private(set) var upgradedWeapon = false
+    public var isNearWeaponShop: Bool { !isDriving && !isGameOver && !isVictory && length(player.position - Self.weaponShopPosition) <= 3 }
+    public var canBuyWeapon: Bool { isNearWeaponShop && !upgradedWeapon && money >= Self.weaponPrice }
+    @discardableResult public mutating func buyWeapon() -> Bool {
+        guard canBuyWeapon else { return false }; money -= Self.weaponPrice; upgradedWeapon = true; return true
+    }
     public internal(set) var enemies: [EnemyState]
     public internal(set) var pickups: [PickupState]
     public let totalEnemies: Int
@@ -165,6 +177,7 @@ public struct GameState: Sendable {
 
             if let drivenVehicle {
                 drive(drivenVehicle, input: input, deltaTime: step)
+                if drivenVehicle == .tank && fire && fireCooldown == 0 { events.append(shoot(cameraYaw: player.yaw)) }
             } else {
                 walk(input, cameraYaw: lookYaw, deltaTime: step)
                 if fire && fireCooldown == 0 {
@@ -207,7 +220,7 @@ public struct GameState: Sendable {
     }
 
     private func exitPosition(from vehicle: CarState) -> SIMD2<Float>? {
-        guard abs(vehicle.speed) < 1.8 else { return nil }
+        guard abs(vehicle.speed) < 1.8, vehicle.altitude < 0.1 else { return nil }
 
         let facing = forward(vehicle.yaw)
         let right = SIMD2(-facing.y, facing.x)
@@ -221,6 +234,23 @@ public struct GameState: Sendable {
 
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
         var current = vehicle(id)
+        if id == .helicopter {
+            let moving = abs(input.y) > 0.08 || abs(input.x) > 0.08
+            current.yaw += input.x * deltaTime * 1.5
+            let speed: Float = moving ? input.y * 24 : 0
+            let target = current.position + forward(current.yaw) * speed * deltaTime
+            let inside = abs(target.x) < layout.halfExtent - 3 && abs(target.y) < layout.halfExtent - 3
+            if moving {
+                current.altitude = min(23, current.altitude + deltaTime * 7)
+                if inside && (current.altitude > 20 || layout.isClear(at: target, radius: Self.carRadius)) { current.position = target }
+            } else if layout.isClear(at: current.position, radius: Self.carRadius) &&
+                      isClearOfCars(at: current.position, radius: Self.carRadius, except: id) {
+                current.altitude = max(0, current.altitude - deltaTime * 5)
+            }
+            current.speed = speed
+            updateVehicle(id, to: current); player.position = current.position; player.yaw = current.yaw
+            return
+        }
         let maximumSpeed = id.maximumSpeed
         let reverseSpeed: Float = id == .ferrari ? 7 : 6
         let targetSpeed = input.y >= 0 ? input.y * maximumSpeed : input.y * reverseSpeed
@@ -276,7 +306,7 @@ public struct GameState: Sendable {
     }
 
     private mutating func shoot(cameraYaw: Float) -> GameEvent {
-        fireCooldown = 0.23
+        fireCooldown = drivenVehicle == .tank ? 1.1 : (upgradedWeapon ? 0.15 : 0.23)
         let origin = player.position
         let aim = forward(cameraYaw)
         var direction = aim
@@ -306,8 +336,8 @@ public struct GameState: Sendable {
         }
 
         if let hitIndex {
-            enemies[hitIndex].health -= 1
-            if enemies[hitIndex].health == 0 {
+            enemies[hitIndex].health -= (drivenVehicle == .tank || upgradedWeapon) ? 2 : 1
+            if enemies[hitIndex].health <= 0 {
                 let defeated = enemies.remove(at: hitIndex)
                 pickups.append(PickupState(id: 100 + defeated.id, position: defeated.position, amount: 50))
             }
@@ -317,7 +347,7 @@ public struct GameState: Sendable {
 
     private func shotClearance(from origin: SIMD2<Float>, direction: SIMD2<Float>, maximum: Float) -> Float {
         var clearance = layout.clearDistance(from: origin, direction: direction, maximum: maximum)
-        for id in VehicleID.allCases {
+        for id in VehicleID.allCases where id != drivenVehicle {
             let center = vehicle(id).position
             if let carHit = rayCircleDistance(origin: origin, direction: direction, center: center, radius: Self.carRadius) {
                 clearance = min(clearance, carHit)

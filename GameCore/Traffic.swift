@@ -9,6 +9,9 @@ extension VehicleID {
         case .lada: return 18
         case .zhiguli: return 15.5
         case .bentley: return 20
+        case .monsterJeep: return 19
+        case .tank: return 10
+        case .helicopter: return 30
         }
     }
 }
@@ -57,6 +60,9 @@ struct Traffic: Sendable {
     static let initialFleet: [VehicleID: CarState] = {
         var fleet = spawns.mapValues(\.pose)
         fleet[.cityCar] = CarState(position: SIMD2(2.5, 15))
+        fleet[.monsterJeep] = CarState(position: SIMD2(84, 22))
+        fleet[.tank] = CarState(position: SIMD2(-84, 24))
+        fleet[.helicopter] = CarState(position: SIMD2(0, -84))
         return fleet
     }()
 

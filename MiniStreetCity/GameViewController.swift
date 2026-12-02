@@ -43,6 +43,7 @@ final class GameViewController: UIViewController {
             ])
         }
 
+        installVersionLabel()
         city = CityScene(view: arView, layout: game.layout)
         connectHUD()
         refreshHUD()
@@ -51,6 +52,29 @@ final class GameViewController: UIViewController {
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             self?.tick(frameDuration: event.deltaTime)
         }
+    }
+
+    private func installVersionLabel() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        let label = UILabel()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.text = "  v\(version) (\(build))  "
+        label.accessibilityLabel = "Версия \(version), сборка \(build)"
+        label.isAccessibilityElement = true
+        label.font = .monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        label.textColor = .white
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.65)
+        label.layer.cornerRadius = 5
+        label.clipsToBounds = true
+        label.isUserInteractionEnabled = false
+        view.addSubview(label)
+        let safe = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            label.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -12),
+            label.topAnchor.constraint(equalTo: safe.topAnchor, constant: 47),
+            label.heightAnchor.constraint(equalToConstant: 20)
+        ])
     }
 
     func suspendGame() {
@@ -72,7 +96,8 @@ final class GameViewController: UIViewController {
         }
         hud.onInteract = { [weak self] in self?.interactPressed = true }
         hud.onBuyLipton = { [weak self] in
-            guard let self, self.active, self.game.buyLipton() else { return }
+            guard let self, self.active else { return }
+            guard self.game.isNearWeaponShop ? self.game.buyWeapon() : self.game.buyLipton() else { return }
             self.purchaseMessageTime = 2.2
             self.refreshHUD()
         }
@@ -132,10 +157,10 @@ final class GameViewController: UIViewController {
             hostiles: game.enemies.count, moneyRemaining: game.pickups.count
         )
         hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
-                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle)
+                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank)
         hud.setVehicleName((game.drivenVehicle ?? game.nearbyVehicle).map(\.displayName))
-        hud.setShop(nearby: game.isNearLiptonShop, canBuy: game.canBuyLipton,
-                    message: purchaseMessageTime > 0 ? "Lipton куплен · \(game.liptonCount) шт." : nil)
+        hud.setShop(nearby: game.isNearLiptonShop || game.isNearWeaponShop, canBuy: game.isNearWeaponShop ? game.canBuyWeapon : game.canBuyLipton,
+                    message: purchaseMessageTime > 0 ? "Покупка выполнена" : nil, weapon: game.isNearWeaponShop)
         let outcome: CityHUD.Outcome = game.isVictory ? .won : (game.isGameOver ? .lost : .playing)
         hud.setOutcome(outcome)
     }
@@ -178,6 +203,9 @@ private extension VehicleID {
         case .lada: "Lada"
         case .zhiguli: "Жигули"
         case .bentley: "Bentley"
+        case .monsterJeep: "Огромный джип"
+        case .tank: "Танк"
+        case .helicopter: "Вертолёт · отпусти газ для посадки"
         }
     }
 }
