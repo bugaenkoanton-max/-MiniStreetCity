@@ -1,9 +1,19 @@
 import Foundation
+import GameCore
 import RealityKit
 import simd
 
 @MainActor enum CityExtras {
+    static let tankAssetName = "battle-tank"
+    static let tankTreadsPerSide = 40
     static let helicopterAssetName = "light-helicopter"
+
+    private struct TankTrackRig: Decodable {
+        let centerX: Float
+        let loopYZ: [[Float]]
+        let muzzle: [Float]
+        let linkCount: Int
+    }
     static func jeep() -> Entity {
         let e = Entity()
         e.addChild(VehicleDamageArt.tag(CityArt.roundedBox([2.55,1.0,3.7], at:[0,1.03,0],color:0x394D3C,radius:0.12), "paint"))
@@ -19,9 +29,10 @@ import simd
         StreetCarArt.addWheels(to: e, radius: 0.76, width: 0.78, offset: 1.12, wheelbase: 1.15, hub: 0x92999D)
         return e
     }
-    // Original intermediate vehicle geometry. Final licensed models remain stage 4 work.
-    static func tank() -> Entity {
+    static func tank() -> (root: Entity, trackPath: VehicleVisualMotion.TrackPath?) {
+        if let imported = importedTank() { return (imported.root, imported.trackPath) }
         let e = Entity()
+        e.name = "tank-proxy"
         let olive: UInt32 = 0x687451, dark: UInt32 = 0x354139
         for side: Float in [-1,1] {
             let x = side * 1.05
@@ -55,7 +66,46 @@ import simd
         barrel.addChild(CityArt.roundedBox([0.19,0.20,2.05],at:[0,0.33,-1.42],color:dark,radius:0.07))
         let muzzle = Entity(); muzzle.name = "tank-muzzle"; muzzle.position = [0,0.33,-2.47]
         barrel.addChild(muzzle); turret.addChild(barrel); e.addChild(turret)
-        return e
+        return (e, nil)
+    }
+
+    private static func importedTank() -> (root: Entity, trackPath: VehicleVisualMotion.TrackPath)? {
+        guard let url = Bundle.main.url(forResource: tankAssetName, withExtension: "usdz"),
+              let trackURL = Bundle.main.url(forResource: tankAssetName + "-tracks", withExtension: "json"),
+              let data = try? Data(contentsOf: trackURL),
+              let rig = try? JSONDecoder().decode(TankTrackRig.self, from: data),
+              rig.centerX.isFinite, rig.centerX > 0, rig.linkCount == tankTreadsPerSide,
+              rig.muzzle.count == 3, rig.muzzle.allSatisfy(\.isFinite),
+              rig.loopYZ.allSatisfy({ $0.count == 2 }),
+              let path = VehicleVisualMotion.TrackPath(points: rig.loopYZ.map({ [$0[0], $0[1]] })),
+              let imported = try? Entity.load(contentsOf: url),
+              let turret = imported.findEntity(named: "tank_turret"),
+              let barrel = turret.findEntity(named: "tank_barrel"),
+              let tread = imported.findEntity(named: "tank_tread"),
+              tread.visualBounds(relativeTo: tread).extents.z > 0.02 else { return nil }
+
+        let root = Entity()
+        root.name = tankAssetName
+        root.addChild(imported)
+        turret.name = "tank-turret"
+        barrel.name = "tank-barrel"
+        let muzzle = barrel.findEntity(named: "tank_muzzle") ?? Entity()
+        muzzle.name = "tank-muzzle"
+        if muzzle.parent == nil {
+            muzzle.position = [rig.muzzle[0], rig.muzzle[1], rig.muzzle[2]]
+            barrel.addChild(muzzle)
+        }
+
+        // Share the imported mesh resources across the two independently posed tracks.
+        tread.removeFromParent()
+        for side: Float in [-1, 1] {
+            let track = Entity()
+            track.name = side < 0 ? "tank-track-left" : "tank-track-right"
+            track.position.x = side * rig.centerX
+            for _ in 0..<rig.linkCount { track.addChild(tread.clone(recursive: true)) }
+            root.addChild(track)
+        }
+        return (root, path)
     }
 
     static func helicopter() -> Entity {

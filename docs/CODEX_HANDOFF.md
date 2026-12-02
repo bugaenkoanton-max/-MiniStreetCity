@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The [0.8.7 (66) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46822265118) passed all eight scenarios with the skinned reptile and its dorsal material. Current source 0.8.8 (67) integrates the licensed light helicopter and requires its rotor pivots in the capture gate. See [the checkpoint](REALISM_PROGRESS.md) for verification and remaining device and motion checks.
+The [0.8.8 (68) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149) passed all eight scenarios with the licensed light helicopter, skinned reptile and red Mustang. Current source 0.8.9 (69) adds the licensed tank and requires loaded tracks, turret and barrel pivots in the capture gate. See [the checkpoint](REALISM_PROGRESS.md) for verification and remaining device and motion checks.
 
 ## When to transfer
 
@@ -37,7 +37,7 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Review the 0.8.8 transport import and flight presentation alongside the remaining boss motion checks.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Review the 0.8.9 tank import and motion alongside the remaining aircraft and boss motion checks.
 
 ## Stage 6 integration boundary
 The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.

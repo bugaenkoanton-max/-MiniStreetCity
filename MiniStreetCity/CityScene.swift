@@ -78,8 +78,10 @@ final class CityScene {
     private var trackTravel: Float = 0
     private var renderedTrackTravel: Float?
     private var tankTracks: [[Entity]] = []
+    private var tankTrackPath: VehicleVisualMotion.TrackPath?
     private var tankTurret: Entity?
     private var tankBarrel: Entity?
+    private var tankBarrelRestPosition: SIMD3<Float> = .zero
     private var helicopterRotor: Entity?
     private var helicopterTailRotor: Entity?
     private var renderedRotorAngle: Float?
@@ -159,6 +161,8 @@ final class CityScene {
         root.addChild(actor.root)
         buildCar()
         mark("primaryCar")
+        let tankArt = CityExtras.tank()
+        tankTrackPath = tankArt.trackPath
         vehicles = [
             .cityCar: car,
             .ferrari: CityArt.imported("ferrari", height: 1.244, length: 4.54) ?? FerrariArt.makeCar(),
@@ -167,7 +171,7 @@ final class CityScene {
             .zhiguli: StreetCarArt.zhiguli(),
             .bentley: BentleyArt.makeCar(),
             .monsterJeep: CityExtras.jeep(),
-            .tank: CityExtras.tank(),
+            .tank: tankArt.root,
             .helicopter: CityExtras.helicopter(),
         ]
         if let tank = vehicles[.tank] {
@@ -176,6 +180,7 @@ final class CityScene {
             }
             tankTurret = tank.findEntity(named:"tank-turret")
             tankBarrel = tank.findEntity(named:"tank-barrel")
+            tankBarrelRestPosition = tankBarrel?.position ?? .zero
         }
         helicopterRotor = vehicles[.helicopter]?.findEntity(named:"rotor")
         helicopterTailRotor = vehicles[.helicopter]?.findEntity(named:"tail-rotor")
@@ -286,17 +291,19 @@ final class CityScene {
                 }
             }
             if id == .tank {
-                trackTravel = VehicleVisualMotion.wrappedTrackTravel(trackTravel + vehicle.speed * delta)
+                let nextTravel = trackTravel + vehicle.speed * delta
+                trackTravel = tankTrackPath?.wrappedTravel(nextTravel) ?? VehicleVisualMotion.wrappedTrackTravel(nextTravel)
                 tankKick = max(0, tankKick - delta * 5)
                 tankYaw = vehicle.yaw
                 let relativeYaw = game.drivenVehicle == .tank ? yaw - vehicle.yaw : 0
                 tankTurret?.orientation = orientation(relativeYaw)
-                tankBarrel?.position.z = tankKick * 0.19
+                tankBarrel?.position = tankBarrelRestPosition + [0, 0, tankKick * 0.19]
                 if renderedTrackTravel != trackTravel {
                     renderedTrackTravel = trackTravel
                     for track in tankTracks {
                         for (index,tread) in track.enumerated() {
-                            let pose = VehicleVisualMotion.trackPose(travel:trackTravel,index:index,count:track.count)
+                            let pose = tankTrackPath?.pose(travel: trackTravel, index: index, count: track.count) ??
+                                VehicleVisualMotion.trackPose(travel: trackTravel, index: index, count: track.count)
                             tread.position = [0,pose.y,pose.z]
                             tread.orientation = simd_quatf(angle:pose.pitch,axis:[1,0,0])
                         }
@@ -449,12 +456,14 @@ final class CityScene {
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
+        let tankAsset = tank?.name ?? "missing"
+        let tankTrackLinks = tankTracks.reduce(0) { $0 + $1.count }
         let helicopterAsset = heli?.name ?? "missing"
-        let vehicleArtOK = tank?.findEntity(named: "tank-track-left")?.children.count == 24 &&
-            tank?.findEntity(named: "tank-track-right")?.children.count == 24 &&
-            tank?.findEntity(named: "tank-turret") != nil &&
+        let linksPerTrack = tankTrackPath == nil ? 24 : CityExtras.tankTreadsPerSide
+        let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
+            tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.

@@ -8,12 +8,12 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
-| 4. Transport | 75% | Confirm helicopter import and flight presentation, improve tank and fleet detail |
+| 4. Transport | 82% | Verify tracked tank in RealityKit, check flight presentation and improve street fleet |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
-| 7. Integration and release | 55% | 0.8.8 iOS validation, real-device performance, signed installation |
+| 7. Integration and release | 58% | 0.8.9 iOS validation, real-device performance, signed installation |
 
-Equal-weight planning estimate: 76% rounded. The current source is 0.8.8 (67), and the current verified simulator and IPA baseline is 0.8.7 (66). Next: verify helicopter import, rotor motion and landing presentation, then continue with tank and street transport. Append changes, evidence and blockers after each session.
+Equal-weight planning estimate: 78% rounded. The current source is 0.8.9 (69), and the current verified simulator and IPA baseline is 0.8.8 (68). Next: verify tank import and motion in RealityKit, then continue with remaining street transport. Append changes, evidence and blockers after each session.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -265,3 +265,10 @@ Run 46751921619 passed 23/23 tests in both Debug and optimized Linux Release wit
 - Simulator scene setup median 3,473.5 ms for 0.8.7 (2,972–5,643 ms) versus 3,610 ms for 0.8.4 (3,286–6,556 ms). The 0.8.7 `bossArt` phase median was 122 ms. Callback rates in steady boss and collapse fixtures were 40.6 and 40.2 per second. Different CI launches can vary, and these measurements do not establish iPhone performance or the cost of the new helicopter.
 - This commit bundles the CC0 Tevy Light Helicopter at the existing 5.8 m main rotor sweep. The USDZ contains a glazed cockpit, separate rotors, landing skids, and 21,926 triangles with three 1024² maps. Reused the existing rotor, flight/landing and damage logic. The fallback remains available if the import fails, and the eight capture receipts now require the bundled helicopter plus both rotor pivots. See [ASSETS.md](../ASSETS.md) for provenance and export tools. Checked the USDZ via Blender renders, ZIP integrity and all 30 OpenUSD validators. All 16 targeted vehicle animation and boss mission tests passed. The 0.8.8 iOS build and gameplay are pending. Source build 67, preview build 68.
 - Estimates 95/70/80/75/75/85/55, overall 76%. Codex used, exact credits unavailable. Next: confirm the helicopter in RealityKit and check takeoff, landing, camera and both rotors, then continue with remaining vehicle art. Device profiling and signed installation remain open.
+
+## 0.8.9 — Licensed articulated tank
+
+- [0.8.8 (68) run 46823773149](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149) passed 76 Swift tests, both iOS builds and all eight simulator scenarios. All receipts report `helicopterAsset=light-helicopter` and valid rotor nodes. Reptile, red Mustang and collapse checks passed. Verified the [unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149/artifacts/15576432155) against its recorded SHA-256, embedded version and model byte checks. Helicopter takeoff and landing appearance and iPhone performance remain open.
+- Median simulator setup time was 3,243.5 ms for 0.8.8 (3,007–6,031 ms) and 3,473.5 ms for 0.8.7. Fleet setup medians were 526 and 422 ms, respectively. This is a comparison across varied simulator launches. The cost of 0.8.9 and actual iPhone frame time still need measurement.
+- This commit adds the offline CC0 Tevy tank with textured hull, separate turret and barrel pivots, and original plates and pins reused across 40 moving modules per side. The tracked path comes from the source mesh and handles forward and reverse travel. Barrel recoil preserves its authored rest position. Existing controls, collision and damage math carry forward. CI now requires the tank, turret, barrel and 80 animated track modules in its usual scenarios. See [ASSETS.md](../ASSETS.md) for provenance and budgets.
+- All 17 targeted Swift tests passed, including a new non-symmetric path and reverse-wrap regression. The asset passed 30 OpenUSD validators and ZIP validation. Checked exported poses and materials in Blender. 0.8.9 iOS compilation, gameplay and a new unsigned IPA are pending. Source build 69, automated preview build 70. Estimates 95/70/80/82/75/85/58, overall 78%. Codex used, exact credits unavailable. Next: verify the tank in the simulator, then improve remaining street vehicles.

@@ -2,14 +2,70 @@ import Foundation
 
 /// Render-only motion for fictional vehicle previews. No collision or damage changes.
 public enum VehicleVisualMotion {
+    /// A closed track centerline in the vehicle's Y/Z plane, starting on the lower run.
+    public struct TrackPath: Sendable {
+        private struct Segment: Sendable {
+            let point: SIMD2<Float>
+            let delta: SIMD2<Float>
+            let start: Float
+            let end: Float
+            let pitch: Float
+        }
+
+        private let segments: [Segment]
+        public let length: Float
+
+        public init?(points: [SIMD2<Float>]) {
+            guard points.count >= 3 else { return nil }
+            var segments: [Segment] = []
+            var length: Float = 0
+            for index in points.indices {
+                let point = points[index]
+                let delta = points[(index + 1) % points.count] - point
+                let distance = hypot(delta.x, delta.y)
+                let end = length + distance
+                guard end.isFinite, distance > 0.0001 else { return nil }
+                segments.append(Segment(point: point, delta: delta, start: length, end: end,
+                                        pitch: atan2(-delta.x, delta.y)))
+                length = end
+            }
+            self.segments = segments
+            self.length = length
+        }
+
+        public func wrappedTravel(_ travel: Float) -> Float {
+            VehicleVisualMotion.wrappedDistance(travel, length: length)
+        }
+
+        public func pose(travel: Float, index: Int, count: Int) -> (y: Float, z: Float, pitch: Float) {
+            let distance = wrappedTravel(travel + Float(index) * length / Float(max(count, 1)))
+            var lower = 0
+            var upper = segments.count - 1
+            while lower < upper {
+                let middle = (lower + upper) / 2
+                if distance < segments[middle].end { upper = middle }
+                else { lower = middle + 1 }
+            }
+            let segment = segments[lower]
+            let fraction = (distance - segment.start) / (segment.end - segment.start)
+            let point = segment.point + fraction * segment.delta
+            return (point.x, point.y, segment.pitch)
+        }
+    }
+
     private static let straight: Float = 2.60
     private static let radius: Float = 0.34
     private static var loopLength: Float { 2 * straight + 2 * .pi * radius }
 
     public static func wrappedTrackTravel(_ travel: Float) -> Float {
+        wrappedDistance(travel, length: loopLength)
+    }
+
+    private static func wrappedDistance(_ travel: Float, length: Float) -> Float {
         guard travel.isFinite else { return 0 }
-        let remainder = travel.truncatingRemainder(dividingBy: loopLength)
-        return remainder < 0 ? remainder + loopLength : remainder
+        let remainder = travel.truncatingRemainder(dividingBy: length)
+        let wrapped = remainder < 0 ? remainder + length : remainder
+        return wrapped < length ? wrapped : 0
     }
 
     public static func trackPose(travel: Float, index: Int, count: Int) -> (y: Float, z: Float, pitch: Float) {

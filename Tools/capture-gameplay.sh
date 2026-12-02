@@ -107,6 +107,10 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
         echo "The offline helicopter and its rotor pivots did not load" >&2
         failed=1
     fi
+    if [[ "$receipt_text" != *"tankAsset=battle-tank tankTrackLinks=80 "* ]]; then
+        echo "The bundled tank or its animated track assemblies did not load" >&2
+        failed=1
+    fi
     if [[ "$receipt_text" != *"streetWheels=true streetWheelCount=16"* ]]; then
         echo "Street vehicle wheel groups missing" >&2
         failed=1

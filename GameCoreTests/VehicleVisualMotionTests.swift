@@ -2,6 +2,19 @@ import XCTest
 @testable import GameCore
 
 final class VehicleVisualMotionTests: XCTestCase {
+    func testAuthoredTrackPathInterpolatesAndWrapsTravel() throws {
+        let path = try XCTUnwrap(VehicleVisualMotion.TrackPath(points: [[0, -2], [0, 1], [1, 2], [1, -1]]))
+        let slope = path.pose(travel: 3 + sqrt(0.5), index: 0, count: 24)
+        XCTAssertEqual(slope.y, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(slope.z, 1.5, accuracy: 0.0001)
+        XCTAssertEqual(slope.pitch, -.pi / 4, accuracy: 0.0001)
+        let reverse = path.pose(travel: -0.2, index: 0, count: 24)
+        let wrapped = path.pose(travel: path.length - 0.2, index: 0, count: 24)
+        XCTAssertEqual(reverse.y, wrapped.y, accuracy: 0.0001)
+        XCTAssertEqual(reverse.z, wrapped.z, accuracy: 0.0001)
+        XCTAssertNil(VehicleVisualMotion.TrackPath(points: [[0, -2], [0, -2], [1, 2]]))
+    }
+
     func testTrackPoseStaysOnLoopAndReverses() {
         let start = VehicleVisualMotion.trackPose(travel: 0, index: 0, count: 24)
         let next = VehicleVisualMotion.trackPose(travel: 0.2, index: 0, count: 24)

@@ -59,3 +59,9 @@ https://tevy.dev/models/light-helicopter
 CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 Adapted with game-scale rotor pivots and USDZ materials.
+
+Main Battle Tank v1 LOD1 by tevy.dev
+https://tevy.dev/models/main-battle-tank
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+Adapted with game-scale turret, barrel and track pivots and USDZ materials.

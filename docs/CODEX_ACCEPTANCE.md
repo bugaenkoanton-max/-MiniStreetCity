@@ -1,4 +1,4 @@
-# Remaining specialist acceptance — baseline 0.8.7 / candidate 0.8.8
+# Remaining specialist acceptance — baseline 0.8.8 / candidate 0.8.9
 
 Do one task per session. Use one agent by default. Read AGENTS.md, the current checkpoint and the relevant stage spec only. Preserve native Swift/RealityKit, existing gameplay, offline packaging, and the red Mustang. No final release tag yet.
 
@@ -12,13 +12,13 @@ Do one task per session. Use one agent by default. Read AGENTS.md, the current c
 - Compare actual face and clothing renders from multiple angles. Preserve three seating anchors: Danya driver, Tolik front, Roma rear. Verify hand/foot/seat contact and six clips (idle, walk, run, seated, boarding, alighting). No body clipping through doors; no claim of likeness without review.
 
 ## C. Transport and environment
-- Preserve the current red Mustang geometry, four wheels, door motion and seating. The 0.8.8 helicopter import requires both rotor pivots and the `helicopterAsset=light-helicopter` capture receipt. Check takeoff, landing, rotor motion and cockpit visibility. Continue replacing remaining primitive vehicles with licensed assets, preserving articulated track/turret functionality and damage cues.
+- Preserve the current red Mustang geometry, four wheels, door motion and seating. Verify that `helicopterAsset=light-helicopter` and both rotor pivots remain present. The tank requires `tankAsset=battle-tank`, `tankTrackLinks=80` and valid turret and barrel pivots. Review track travel in both directions, ground contact, turret motion, and recoil in gameplay. Check helicopter takeoff, landing and cockpit visibility. Continue replacing remaining primitive vehicles with licensed assets.
 - Improve facade/roof variety, sidewalks, furnishings, vegetation and natural sunny appearance. Preserve lot indices, clearances and existing textures/normal maps. Do not change the city layout without verifying destruction/collision.
 - Improve building collapse debris and breath effects; use bounded resources rather than unlimited particles. Compare actual before/after gameplay, not palette changes alone.
 
 ## D. Performance and delivery
-- Verified baseline: [0.8.7 (66) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46822265118) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46822265118/artifacts/15576671090). Preserve all eight successful gates, including `bossAsset=boss-reptile`, `bossImport=ok` and a nonzero `bossDorsalSlots` count. Use `bossImport` to diagnose a fallback.
-- 0.8.7 simulator setup median was 3,473.5 ms across eight scenario launches (2,972–5,643 ms). 0.8.4 median was 3,610 ms (3,286–6,556 ms). The fixtures use different scenes. Compare equivalent receipts and distinguish CPU setup, simulator callbacks and device display/GPU timing.
+- Verified baseline: [0.8.8 (68) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149/artifacts/15576432155). Preserve all eight successful gates, including the boss and helicopter import checks. Use `bossImport` to diagnose a boss fallback.
+- 0.8.8 simulator setup median was 3,243.5 ms across eight scenario launches (3,007–6,031 ms). The 0.8.7 median was 3,473.5 ms (2,972–5,643 ms). The fixtures use different scenes. Compare equivalent receipts and distinguish CPU setup, simulator callbacks and device display/GPU timing.
 - On target iPhone, record at least three cold launches and three warm launches separately; report median and worst setup/first-interactive frame, memory, thermal state, device and iOS version. Measure 60-second walking, driving and boss combat windows with displayed-frame or GPU timing when available. Target stable 60 FPS, p95 frame time near 16.7 ms; report actual measurements and stalls rather than claiming success if target missed. Preserve appearance and gameplay when optimizing. User device testing and signing are required, not available through simulator CI.
 - Before delivery: all core tests, eight mandatory simulator scenarios (including red paint, seat rigs, damage, destruction, clear sky and facade textures for 0.8.4+), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.
 
