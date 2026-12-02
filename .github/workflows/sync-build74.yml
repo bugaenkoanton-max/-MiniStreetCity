@@ -1,0 +1,97 @@
+name: Assemble verified build 74
+on:
+  push:
+    branches: [sync-build74-upload]
+    paths: ['.github/workflows/sync-build74.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: sync-build74-once
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify and assemble original archives on the working-branch baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_NAME" = sync-build74-upload
+          mkdir -p "$RUNNER_TEMP/build74"
+          cp MiniStreetCity-0.8.13-build74-part*-of-2.zip "$RUNNER_TEMP/build74/"
+          cd "$RUNNER_TEMP/build74"
+          sha256sum -c <<'SUMS'
+          977fa3803294a23fd216a45d2eaf4485aa76848bf1a67f4e5ce248fb8c25b309  MiniStreetCity-0.8.13-build74-part1-of-2.zip
+          356332ef5429a5413b546c844b1791d96a15a9e65fcafdcebcd5645c930789aa  MiniStreetCity-0.8.13-build74-part2-of-2.zip
+          SUMS
+          cd "$GITHUB_WORKSPACE"
+          git fetch origin realitykit-realism-0.6.0
+          test "$(git rev-parse FETCH_HEAD)" = 4ea2c7ee9c10a0bd2c8f58626effadab5892ef59
+          git switch --detach FETCH_HEAD
+          python3 - <<'PY'
+          import hashlib, os, pathlib, stat, subprocess, zipfile
+          root = pathlib.Path.cwd()
+          prefix = 'MiniStreetCity-0.8.13-build74/'
+          archives = sorted((pathlib.Path(os.environ['RUNNER_TEMP']) / 'build74').glob('*.zip'))
+          assert len(archives) == 2
+          files, modes, manifest = {}, {}, None
+          for archive in archives:
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None
+                  for info in z.infolist():
+                      if info.is_dir(): continue
+                      if info.filename == 'SHA256SUMS.txt':
+                          assert manifest is None
+                          manifest = z.read(info).decode()
+                          continue
+                      assert info.filename.startswith(prefix)
+                      name = info.filename[len(prefix):]
+                      p = pathlib.PurePosixPath(name)
+                      assert name and not p.is_absolute() and '..' not in p.parts and '.git' not in p.parts and chr(92) not in name and name not in files
+                      assert not stat.S_ISLNK(info.external_attr >> 16)
+                      files[name] = z.read(info)
+                      modes[name] = (info.external_attr >> 16) & 0o777 or 0o644
+          expected = {}
+          for line in manifest.splitlines():
+              sha, name = line.split('  ', 1)
+              assert name.startswith(prefix) and name[len(prefix):] not in expected
+              expected[name[len(prefix):]] = sha
+          assert len(files) == len(expected) == 130 and files.keys() == expected.keys()
+          assert all(hashlib.sha256(files[n]).hexdigest() == expected[n] for n in files)
+          tracked = set(subprocess.check_output(['git','ls-files'], text=True).splitlines())
+          assert tracked <= files.keys()
+          doc = 'docs/REALISM_PROGRESS.md'
+          old = (root/doc).read_text()
+          candidate = files[doc].decode()
+          marker = '## 2026-12-01 — Stage 1 checkpoint (ChatGPT)'
+          assert marker in old and marker in candidate
+          header = old.split(marker,1)[0]
+          header = header.replace('**Local candidate:** 0.8.13 (74), verified archive and Linux core tests. **GitHub runtime source:** 0.8.9 (69), preview build 70, base commit `dda90d2b793d927072ade59f2ff321b3cad974de`. Build 74 runtime files are NOT yet uploaded.', '**Source candidate:** 0.8.13 (74), assembled from verified archives; iOS CI pending. Previous preview baseline: build 70.')
+          header = header.replace('Sync G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify', 'Verify G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify')
+          header = header.replace('Remote runtime estimate remains 78% (transport 82%) until source sync.', 'All four new vehicle assets are in the assembled source; runtime verification remains open.')
+          header = header.replace('Upload complete 74 source, run iOS CI', 'Run iOS CI')
+          files[doc] = (header + '## Build 74 archive assembly\n- Both archive SHA-256 hashes and all 130 manifest entries matched. No existing paths removed. This commit contains source and assets; iOS verification remains pending.\n\n' + marker + candidate.split(marker,1)[1]).encode()
+          for name, data in files.items():
+              p = root/name
+              assert not p.is_symlink() and all(not parent.is_symlink() for parent in p.parents if parent != root and root in parent.parents)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_bytes(data)
+              p.chmod(modes[name])
+          for name in files:
+              if name != doc:
+                  assert hashlib.sha256((root/name).read_bytes()).hexdigest() == expected[name]
+          subprocess.check_call(['git','add','--',*sorted(files)])
+          assert not subprocess.check_output(['git','diff','--cached','--diff-filter=D','--name-only'],text=True).strip()
+          print('Verified 130/130 original entries; progress document reconciled after verification.')
+          PY
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Sync verified MiniStreetCity 0.8.13 build 74"
+          git push origin HEAD:refs/heads/sync-build74-ready
+          echo "Candidate $(git rev-parse HEAD) prepared; working branch unchanged."
