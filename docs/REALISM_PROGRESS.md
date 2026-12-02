@@ -17,7 +17,7 @@ Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. Remote runtime es
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
-- Compared against archived upstream dda90d2: 113 original files, 130 candidate files, no removed paths, 34 added/modified paths (including seven USDZ files and four studio renders). Four original street vehicle models are present. Mustang and GameCore source are unchanged.
+- Compared against archived upstream dda90d2: 113 original files, 130 candidate files, no removed paths, 32 added/modified paths (17 added, 15 modified) (including seven USDZ files and four studio renders). Four original street vehicle models are present. Mustang and GameCore source are unchanged.
 - Ran `swift test` on Linux Swift 6.2.1: 77 tests passed, zero failures. Four street USDZ package/mesh checks, workflow YAML parsing, and capture shell syntax passed. These are not RealityKit import or iPhone tests.
 - Build 70 CI completed successfully: character preparation, gameplay tests, simulator and unsigned iPhone compilation, IPA validation/upload and gameplay captures. Build 74 iOS CI has not run.
 - Binary assets must be transferred together with their matching code and resources. Ordinary chat connector can write documentation but has no direct container-to-GitHub binary upload path; direct git network lookup failed. No partial runtime update made. Preserve the existing branch and history; apply the verified full overlay in an authenticated Git checkout and run the iOS workflow.
