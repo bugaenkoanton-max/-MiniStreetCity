@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The [0.8.4 (60) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) completed all eight mandatory simulator scenarios. It is the latest verified iOS baseline. Current source 0.8.5 (61) integrates the skinned reptile asset and uses the existing iOS workflow for the new import/capture gates. See [the checkpoint](REALISM_PROGRESS.md) for local validation and the remaining iOS, visual and device acceptance. Review those gates before moving from boss art to licensed transport art.
+The [0.8.4 (60) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) completed all eight mandatory simulator scenarios and remains the latest verified iOS baseline. [0.8.5 (62)](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46761233020) compiled and packaged, but all eight captures exposed the fallback boss. Current source 0.8.6 (63) adds a neutral USD Skel clip, per-mesh joint mapping and import diagnostics. See [the checkpoint](REALISM_PROGRESS.md) for local validation. Verify `bossAsset=boss-reptile` and in-game poses before moving from boss art to licensed transport art.
 
 ## When to transfer
 
@@ -37,7 +37,7 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Boss art first. The 0.8.4 gates passed. The 0.8.5 integration needs actual iOS and gameplay verification.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Boss art first. The 0.8.6 import repair needs actual iOS and gameplay verification.
 
 ## Stage 6 integration boundary
 The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.

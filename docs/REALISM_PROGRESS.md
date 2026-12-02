@@ -1,5 +1,5 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-01
+Updated: 2026-12-02
 
 Documentation modularized; stage 1 gameplay code is now under development. Existing Mustang visual progress was reported by the user; no fresh device verification in this task.
 
@@ -11,9 +11,9 @@ Documentation modularized; stage 1 gameplay code is now under development. Exist
 | 4. Transport | 70% | Licensed tank, helicopter and fleet detail, audio and device review |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 75% | In-game gait and attack review, grounded contact, breath and collapse effects |
-| 7. Integration and release | 50% | 0.8.5 iOS validation, real-device performance, signed installation |
+| 7. Integration and release | 50% | 0.8.6 iOS validation, real-device performance, signed installation |
 
-Equal-weight planning estimate: 74% rounded. The current source is 0.8.5 (61), and the current verified iOS baseline is 0.8.4 (60). Next: review 0.8.5 boss import, attack and collapse captures, then continue with transport art. Append changes, evidence and blockers after each session.
+Equal-weight planning estimate: 74% rounded. The current source is 0.8.6 (63), and the current verified iOS baseline is 0.8.4 (60). Next: verify the 0.8.6 boss import, attacks and collapse, then continue with transport art. Append changes, evidence and blockers after each session.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -245,3 +245,10 @@ Run 46751921619 passed 23/23 tests in both Debug and optimized Linux Release wit
 - Passed 18 targeted Swift motion and boss mission tests on Linux, Swift iOS-target syntax parsing, shell syntax and 30 OpenUSD validators. Checked jaw, head, leg and tail deformation on the shipped skin offline. Inspected [static front, side and back renders of the exported USDZ](REALISM_BOSS_USDZ.jpg) in Blender. New runtime capture gates require the bundled rig and distinguish it from the emergency fallback. The iOS compile, new gameplay visuals and signed iPhone install remain unverified for 0.8.5. Repository build 61, CI character-preview build 62.
 - Baseline comparison across eight simulator fixtures: median setup was 3,610 ms for 0.8.4 (range 3,286–6,556), versus 3,525.5 ms for 0.8.3 (3,284–6,225). Steady boss callback rates were 38.9 and 42.4 per second respectively. These are simulator measurements. Added a `bossArt` setup phase for the next comparison. No 0.8.5 timing, device FPS or measured speedup yet.
 - Estimates 95/70/80/70/75/75/50, overall 74%. Codex used for this stage. Exact credit accounting was unavailable. Next: verify the rig in gameplay and inspect walking, warning, breath, tail, shove, defeat and collapse before taking up remaining vehicle art.
+
+## 0.8.6 — RealityKit skeletal import repair
+
+- [0.8.5 run 46761233020](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46761233020) passed 76 Swift tests, simulator and optimized iPhone builds, and unsigned IPA packaging. Its eight simulator receipts all showed `bossAsset=fallback`, so visual acceptance failed. The other capture checks passed, including red Mustang, facade textures and collapse with collision removal. The receipts had no details from the asset loader. Their median scene setup was 3,502.5 ms in the simulator with the fallback, versus 3,610 ms for 0.8.4. These numbers do not measure the textured rig or iPhone performance.
+- This commit repackages the same mesh with a bound neutral USD Skel clip, matching the shape of the working character asset exports. The previous loader expected the complete 41-joint list on each accepted mesh. The new loader maps each imported joint palette independently, preserves imported rest transforms, and requires joint coverage for its motion and eight dorsal groups. Canonical rest translations keep the muzzle and sole anchors in asset space. The `bossImport` receipt reports the failure and mesh inventory if the fallback is used again. The cause of the original fallback remains unconfirmed until a simulator import succeeds or reports a specific error.
+- Locally passed all 30 OpenUSD checks and Swift iOS-target syntax parsing. Both clip keys match the authored rest pose. Compared against 0.8.5 and confirmed unchanged mesh points, topology, weights and all four PBR maps. No GameCore changes. Source 0.8.6 (63), automatic iOS preview build 64 pending. No new IPA, gameplay or iPhone acceptance claim yet.
+- Estimates remain 95/70/80/70/75/75/50, overall 74%. Codex used for this stage, exact credits unavailable. Next: use the new captures or import diagnostic, then review boss motion and continue with transport.

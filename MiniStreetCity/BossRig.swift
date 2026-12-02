@@ -14,15 +14,23 @@ final class BossRig {
     private struct AssetRig: Decodable {
         let heightMeters: Float
         let joints: [String]
+        let restTranslations: [[Float]]
         let anchors: [String: [Float]]
+    }
+
+    private enum ImportFailure: Error {
+        case missingResources
+        case invalidRestPose
+        case missingJoints(names: [String], meshes: [String])
+        case missingDorsals(groups: [Int], meshes: [String])
     }
 
     @MainActor
     private final class SkinPose {
         private struct Target {
             let mesh: ModelEntity
-            let order: [Int]
-            let usesCanonicalOrder: Bool
+            let jointIndices: [Int?]
+            let bind: [Transform]
         }
 
         private struct Anchor {
@@ -34,16 +42,22 @@ final class BossRig {
         private let indices: [String: Int]
         private let parents: [Int?]
         private let order: [Int]
-        private let bind: [Transform]
-        private let modelToRig: simd_float4x4
-        private let parentBases: [simd_quatf]
         private let anchors: [String: Anchor]
         private var local: [Transform]
         private var world: [simd_float4x4]
 
-        init?(root: Entity, data: AssetRig) {
+        init(meshes: [ModelEntity], data: AssetRig, required: Set<String>) throws {
             let names = data.joints.map(Self.leaf)
-            guard !names.isEmpty, Set(names).count == names.count else { return nil }
+            guard !names.isEmpty, Set(names).count == names.count,
+                  data.restTranslations.count == names.count else { throw ImportFailure.invalidRestPose }
+            let bind = try data.restTranslations.map { translation -> Transform in
+                guard translation.count == 3, translation.allSatisfy(\.isFinite) else {
+                    throw ImportFailure.invalidRestPose
+                }
+                var transform = Transform()
+                transform.translation = [translation[0], translation[1], translation[2]]
+                return transform
+            }
             let indices = Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, $0) })
             let pathIndices = Dictionary(uniqueKeysWithValues: data.joints.enumerated().map { ($1, $0) })
             let parents = data.joints.map { path in
@@ -53,18 +67,19 @@ final class BossRig {
                 data.joints[$0].split(separator: "/").count < data.joints[$1].split(separator: "/").count
             }
 
-            let targets = Self.skinnedMeshes(in: root).compactMap { mesh -> Target? in
-                let mapped = mesh.jointNames.compactMap { indices[Self.leaf($0)] }
-                guard mapped.count == names.count, Set(mapped).count == names.count,
-                      mesh.jointTransforms.count == names.count else { return nil }
-                return Target(mesh: mesh, order: mapped, usesCanonicalOrder: mapped.elementsEqual(names.indices))
+            // RealityKit can expose different joint palettes for different meshes.
+            let targets = meshes.compactMap { mesh -> Target? in
+                let jointIndices = mesh.jointNames.map { indices[Self.leaf($0)] }
+                let transforms = mesh.jointTransforms
+                guard jointIndices.count == transforms.count,
+                      jointIndices.contains(where: { $0 != nil }) else { return nil }
+                return Target(mesh: mesh, jointIndices: jointIndices, bind: transforms)
             }
-            guard let reference = targets.first else { return nil }
-            var bind = Array(repeating: Transform(), count: names.count)
-            for (source, destination) in reference.order.enumerated() {
-                bind[destination] = reference.mesh.jointTransforms[source]
+            let coverage = Set(targets.flatMap { target in target.jointIndices.compactMap { $0 } })
+            let missing = required.filter { name in indices[name].map(coverage.contains) != true }
+            guard missing.isEmpty else {
+                throw ImportFailure.missingJoints(names: missing.sorted(), meshes: BossRig.meshInventory(meshes))
             }
-            let modelToRig = reference.mesh.transformMatrix(relativeTo: root)
             let world = Self.worldTransforms(bind, parents: parents, order: order)
             let points = [
                 "boss_breath_origin": "boss_head",
@@ -74,20 +89,15 @@ final class BossRig {
             var anchors: [String: Anchor] = [:]
             for (name, jointName) in points {
                 guard let value = data.anchors[name], value.count == 3, value.allSatisfy(\.isFinite),
-                      let index = indices[jointName] else { return nil }
+                      let index = indices[jointName] else { throw ImportFailure.invalidRestPose }
                 let position = SIMD4<Float>(value[0], value[1], value[2], 1)
-                let point = simd_inverse(modelToRig * world[index]) * position
+                let point = simd_inverse(world[index]) * position
                 anchors[name] = Anchor(joint: index, point: point)
-            }
-            parentBases = parents.map {
-                Transform(matrix: modelToRig * ($0.map { world[$0] } ?? matrix_identity_float4x4)).rotation
             }
             self.targets = targets
             self.indices = indices
             self.parents = parents
             self.order = order
-            self.bind = bind
-            self.modelToRig = modelToRig
             self.anchors = anchors
             local = bind
             self.world = world
@@ -95,12 +105,6 @@ final class BossRig {
 
         private static func leaf(_ path: String) -> String {
             path.split(separator: "/").last.map(String.init) ?? path
-        }
-
-        private static func skinnedMeshes(in entity: Entity) -> [ModelEntity] {
-            var meshes = entity.children.flatMap { skinnedMeshes(in: $0) }
-            if let model = entity as? ModelEntity, !model.jointNames.isEmpty { meshes.append(model) }
-            return meshes
         }
 
         private static func worldTransforms(
@@ -114,26 +118,27 @@ final class BossRig {
             return world
         }
 
-        func contains(_ name: String) -> Bool {
-            indices[name] != nil || anchors[name] != nil
-        }
-
         func rotate(_ name: String, by angle: Float, axis: SIMD3<Float>) {
             guard let index = indices[name] else { return }
-            let localAxis = parentBases[index].inverse.act(axis)
-            local[index].rotation = simd_quatf(angle: angle, axis: localAxis) * bind[index].rotation
+            local[index].rotation = simd_quatf(angle: angle, axis: axis)
         }
 
         func update() {
             world = Self.worldTransforms(local, parents: parents, order: order)
             for target in targets {
-                target.mesh.jointTransforms = target.usesCanonicalOrder ? local : target.order.map { local[$0] }
+                var transforms = target.bind
+                for (index, joint) in target.jointIndices.enumerated() {
+                    if let joint {
+                        transforms[index].rotation = local[joint].rotation * target.bind[index].rotation
+                    }
+                }
+                target.mesh.jointTransforms = transforms
             }
         }
 
         func anchor(_ name: String) -> SIMD4<Float>? {
             guard let anchor = anchors[name] else { return nil }
-            return modelToRig * world[anchor.joint] * anchor.point
+            return world[anchor.joint] * anchor.point
         }
     }
 
@@ -144,6 +149,7 @@ final class BossRig {
 
     let root: Entity
     let assetLoaded: Bool
+    let importStatus: String
     let height: Float
     let requiredJoints: Int
     let dorsalGroupCount: Int
@@ -156,24 +162,34 @@ final class BossRig {
         var model: Entity?
         var loadedSkin: SkinPose?
         var authoredHeight: Float?
-        if let url = Bundle.main.url(forResource: Self.assetName, withExtension: "usdz"),
-           let metadata = Bundle.main.url(forResource: Self.assetName + "-rig", withExtension: "json"),
-           let data = try? Data(contentsOf: metadata),
-           let recipe = try? JSONDecoder().decode(AssetRig.self, from: data),
-           let imported = try? Entity.load(contentsOf: url) {
-            if (10...20).contains(recipe.heightMeters),
-               let candidate = SkinPose(root: imported, data: recipe),
-               Self.jointNames.allSatisfy({ candidate.contains(Self.usdName($0)) }),
-               (0..<8).allSatisfy({ !Self.dorsalSurfaces($0, in: imported).isEmpty }) {
-                model = imported
-                loadedSkin = candidate
-                authoredHeight = recipe.heightMeters
+        var failure: String?
+        do {
+            guard let url = Bundle.main.url(forResource: Self.assetName, withExtension: "usdz"),
+                  let metadata = Bundle.main.url(forResource: Self.assetName + "-rig", withExtension: "json") else {
+                throw ImportFailure.missingResources
             }
+            let recipe = try JSONDecoder().decode(AssetRig.self, from: Data(contentsOf: metadata))
+            guard (10...20).contains(recipe.heightMeters) else { throw ImportFailure.invalidRestPose }
+            let imported = try Entity.load(contentsOf: url)
+            let meshes = Self.models(in: imported)
+            let required = Self.jointNames.filter { $0 != "boss-breath-origin" } +
+                ["boss-left-knee", "boss-right-knee", "boss-left-foot", "boss-right-foot"]
+            let candidate = try SkinPose(meshes: meshes, data: recipe, required: Set(required.map(Self.usdName)))
+            let missing = (0..<8).filter { Self.dorsalSurfaces($0, in: imported).isEmpty }
+            guard missing.isEmpty else {
+                throw ImportFailure.missingDorsals(groups: missing, meshes: Self.meshInventory(meshes))
+            }
+            model = imported
+            loadedSkin = candidate
+            authoredHeight = recipe.heightMeters
+        } catch {
+            failure = String(describing: error).split(whereSeparator: \.isWhitespace).joined(separator: "_")
         }
         let boss = model ?? BossPreview.make()
         root = boss
         skin = loadedSkin
         assetLoaded = model != nil
+        importStatus = failure ?? "ok"
         height = authoredHeight ?? boss.visualBounds(relativeTo: boss).extents.y
         let required = Self.jointNames.compactMap { name in
             Self.find(name, in: boss).map { (name, $0) }
@@ -194,16 +210,24 @@ final class BossRig {
     }
 
     private static func dorsalSurfaces(_ index: Int, in root: Entity) -> [DorsalSurface] {
-        guard let plate = find("boss-dorsal-\(index)", in: root) else { return [] }
-        return modelSurfaces(in: plate)
+        let name = "boss-dorsal-\(index)"
+        let plate = find(name, in: root) ?? root.findEntity(named: usdName(name) + "_mesh")
+        guard let plate else { return [] }
+        return models(in: plate).compactMap { mesh in
+            mesh.model.map { DorsalSurface(mesh: mesh, materials: $0.materials) }
+        }
     }
 
-    private static func modelSurfaces(in entity: Entity) -> [DorsalSurface] {
-        var surfaces = entity.children.flatMap { modelSurfaces(in: $0) }
-        if let mesh = entity as? ModelEntity, let model = mesh.model {
-            surfaces.append(DorsalSurface(mesh: mesh, materials: model.materials))
+    private static func models(in entity: Entity) -> [ModelEntity] {
+        var meshes = entity.children.flatMap { models(in: $0) }
+        if let mesh = entity as? ModelEntity { meshes.append(mesh) }
+        return meshes
+    }
+
+    private static func meshInventory(_ meshes: [ModelEntity]) -> [String] {
+        meshes.prefix(16).map { mesh in
+            "\(mesh.name):\(mesh.jointNames.count)/\(mesh.jointTransforms.count):\(mesh.jointNames.prefix(2))"
         }
-        return surfaces
     }
 
     func apply(_ pose: BossVisualMotion.Pose, time: Float, tailAttack: Float) {

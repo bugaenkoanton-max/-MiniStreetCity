@@ -1,4 +1,4 @@
-# Remaining specialist acceptance — baseline 0.8.4 / candidate 0.8.5
+# Remaining specialist acceptance — baseline 0.8.4 / candidate 0.8.6
 
 Do one task per session. Use one agent by default. Read AGENTS.md, the current checkpoint and the relevant stage spec only. Preserve native Swift/RealityKit, existing gameplay, offline packaging, and the red Mustang. No final release tag yet.
 
@@ -17,7 +17,7 @@ Do one task per session. Use one agent by default. Read AGENTS.md, the current c
 - Improve building collapse debris and breath effects; use bounded resources rather than unlimited particles. Compare actual before/after gameplay, not palette changes alone.
 
 ## D. Performance and delivery
-- Verified baseline: [0.8.4 (60) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518/artifacts/15545455384). 0.8.5 requires the same eight gates plus a verified import of `boss-reptile`.
+- Verified baseline: [0.8.4 (60) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46753678518/artifacts/15545455384). 0.8.6 requires all eight gates and `bossAsset=boss-reptile`. Use the `bossImport` receipt field to investigate any fallback.
 - 0.8.4 simulator setup median was 3,610 ms across eight scenario launches (3,286–6,556 ms). 0.8.3 median was 3,525.5 ms (3,284–6,225 ms). The fixtures use different scenes. Compare equivalent receipts and distinguish CPU setup, simulator callbacks and device display/GPU timing.
 - On target iPhone, record at least three cold launches and three warm launches separately; report median and worst setup/first-interactive frame, memory, thermal state, device and iOS version. Measure 60-second walking, driving and boss combat windows with displayed-frame or GPU timing when available. Target stable 60 FPS, p95 frame time near 16.7 ms; report actual measurements and stalls rather than claiming success if target missed. Preserve appearance and gameplay when optimizing. User device testing and signing are required, not available through simulator CI.
 - Before delivery: all core tests, eight mandatory simulator scenarios (including red paint, seat rigs, damage, destruction, clear sky and facade textures for 0.8.4+), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.

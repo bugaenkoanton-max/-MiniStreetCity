@@ -26,6 +26,20 @@ def package(source, asset, manifest):
     assert all(all(abs(matrix[i][j] - (i == j)) < 0.00001
                    for i in range(3) for j in range(3)) for matrix in rest), "Wrong rest basis"
 
+    # Follow the animated USD Skel layout used by the in-game characters.
+    # This clip only establishes the neutral skin. The game drives every pose.
+    neutral = UsdSkel.Animation.Define(stage, skeleton.GetPath().AppendChild("Neutral"))
+    neutral.CreateJointsAttr(joints)
+    translations, rotations, scales = UsdSkel.DecomposeTransforms(rest)
+    channels = (neutral.CreateTranslationsAttr(), neutral.CreateRotationsAttr(), neutral.CreateScalesAttr())
+    for channel, values in zip(channels, (translations, rotations, scales)):
+        for frame in (0, 1):
+            channel.Set(values, frame)
+    UsdSkel.BindingAPI.Apply(skeleton.GetPrim()).CreateAnimationSourceRel().SetTargets([neutral.GetPath()])
+    stage.SetStartTimeCode(0)
+    stage.SetEndTimeCode(1)
+    stage.GetRootLayer().Save()
+
     cache = UsdGeom.XformCache()
     markers = {prim.GetName(): list(cache.GetLocalToWorldTransform(prim).ExtractTranslation())
                for prim in stage.Traverse() if prim.GetName() in MARKERS}
@@ -71,7 +85,8 @@ def package(source, asset, manifest):
     dimensions = bounds.GetSize()
     assert abs(bounds.GetMin()[1]) < 0.02 and 15 < dimensions[1] < 16
     manifest.write_text(json.dumps({
-        "joints": joints, "anchors": markers, "heightMeters": dimensions[1],
+        "joints": joints, "restTranslations": [list(translation) for translation in translations],
+        "anchors": markers, "heightMeters": dimensions[1],
     }, indent=2) + "\n")
     print(f"{len(joints)} skin joints, {len(meshes)} meshes, {triangle_count} triangles")
     print(f"Neutral dimensions XYZ: {dimensions} m")
