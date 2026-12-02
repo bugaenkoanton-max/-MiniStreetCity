@@ -65,3 +65,10 @@ https://tevy.dev/models/main-battle-tank
 CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 Adapted with game-scale turret, barrel and track pivots and USDZ materials.
+
+G-Class street SUV geometry and textures: original MiniStreetCity project artwork, CC0 1.0.
+Mercedes-Benz and its emblem are trademarks of their respective owner. CC0 does not grant trademark rights.
+
+Lada sedan model and textures: original MiniStreetCity artwork, CC0 1.0. LADA and Vesta are vehicle identifiers; trademark rights are reserved by their owners.
+
+Classic Zhiguli sedan geometry and textures: original MiniStreetCity artwork, CC0 1.0. Vehicle names and marks are reserved by their respective owners.

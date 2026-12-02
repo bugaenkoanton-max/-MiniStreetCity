@@ -1,19 +1,19 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-03
 
-**Local candidate:** 0.8.13 (74), verified archive and Linux core tests. **GitHub runtime source:** 0.8.9 (69), preview build 70, base commit `dda90d2b793d927072ade59f2ff321b3cad974de`. Build 74 runtime files are NOT yet uploaded. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) completed successfully. No build 74 iOS or iPhone validation yet.
+**Source candidate:** 0.8.13 (74), assembled from verified archives; iOS CI pending. Previous preview baseline: build 70. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) completed successfully. No build 74 iOS or iPhone validation yet.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
-| 4. Transport | 91% | Sync G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify all four in RealityKit, driving, impacts and damage restoration; check tracks and flight on device |
+| 4. Transport | 91% | G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify all four in RealityKit, driving, impacts and damage restoration; check tracks and flight on device |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
-| 7. Integration and release | 58% | Upload complete 74 source, run iOS CI and targeted captures, profile on iPhone and verify installation |
+| 7. Integration and release | 58% | Run iOS CI and targeted captures, profile on iPhone and verify installation |
 
-Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. Remote runtime estimate remains 78% (transport 82%) until source sync. Estimates are not verified completion. Do not redo builds 71–74.
+Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. All four new vehicle assets are in the assembled source; runtime verification remains open. Estimates are not verified completion. Do not redo builds 71–74.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -22,6 +22,9 @@ Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. Remote runtime es
 - Build 70 CI completed successfully: character preparation, gameplay tests, simulator and unsigned iPhone compilation, IPA validation/upload and gameplay captures. Build 74 iOS CI has not run.
 - Binary assets must be transferred together with their matching code and resources. Ordinary chat connector can write documentation but has no direct container-to-GitHub binary upload path; direct git network lookup failed. No partial runtime update made. Preserve the existing branch and history; apply the verified full overlay in an authenticated Git checkout and run the iOS workflow.
 - Next: check `gclass`, `lada`, `zhiguli`, `monster-jeep` captures and default eight scenarios on the uploaded candidate. Then test steering, impacts, forward/reverse motion, installation and FPS on target iPhone. Codex credits used in reconciliation: 0.
+
+## Build 74 archive assembly
+- Both archive SHA-256 hashes and all 130 manifest entries matched. No existing paths removed. This commit contains source and assets; the updated iOS workflow must be applied separately before integration and iOS verification.
 
 ## 2026-12-01 — Stage 1 checkpoint (ChatGPT)
 - Inspected GameState, CityLayout, CityScene, CityArt, CityExtras, CityHUD, GameViewController, existing tests, and iOS workflow. Existing release remains 0.6.0 (14). Existing enemies are robot/drone-like figures; the old wandering rex is rendered separately.
@@ -280,3 +283,47 @@ Run 46751921619 passed 23/23 tests in both Debug and optimized Linux Release wit
 - Median simulator setup time was 3,243.5 ms for 0.8.8 (3,007–6,031 ms) and 3,473.5 ms for 0.8.7. Fleet setup medians were 526 and 422 ms, respectively. This is a comparison across varied simulator launches. The cost of 0.8.9 and actual iPhone frame time still need measurement.
 - This commit adds the offline CC0 Tevy tank with textured hull, separate turret and barrel pivots, and original plates and pins reused across 40 moving modules per side. The tracked path comes from the source mesh and handles forward and reverse travel. Barrel recoil preserves its authored rest position. Existing controls, collision and damage math carry forward. CI now requires the tank, turret, barrel and 80 animated track modules in its usual scenarios. See [ASSETS.md](../ASSETS.md) for provenance and budgets.
 - All 17 targeted Swift tests passed, including a new non-symmetric path and reverse-wrap regression. The asset passed 30 OpenUSD validators and ZIP validation. Checked exported poses and materials in Blender. 0.8.9 iOS compilation, gameplay and a new unsigned IPA are pending. Source build 69, automated preview build 70. Estimates 95/70/80/82/75/85/58, overall 78%. Codex used, exact credits unavailable. Next: verify the tank in the simulator, then improve remaining street vehicles.
+
+## 0.8.10 (71) — G-Class street vehicle
+
+- Input was the local archive of upstream `dda90d2b793d927072ade59f2ff321b3cad974de` on `realitykit-realism-0.6.0`, with the supplied build-70 character overlay. The archive has no upstream Git history. Local import snapshot `e3ddf97`, G-Class integration commit `117d04f4e0bf`. Both Xcode configurations now use 0.8.10 (71), after source build 69 and the user-verified CI build 70.
+- Replaced the procedural appearance on the normal G-Class spawn and driving path with an original, self-contained model. Four separately rigged wheels, open arches, enamel body, glazing, dashboard and seats, headlamps, grille, door seams and hinges, side steps and rear spare. See [asset details and regeneration instructions](../ASSETS.md) and [two studio renders of the packaged geometry](media/G-Class-build71.jpg).
+- Existing traffic and driver steering address the same four yaw and roll pivots as before. Bumper assemblies carry their trim and plates together. Existing paint, light, glass, scuff, crack and condition restoration logic is used. The local resource check validates four grounded wheel positions and the 0.370 m radius, both bumpers, paint/glass/light materials, UVs, three embedded PNGs, normals, non-degenerate triangles and USDZ alignment/CRC. Mesh budget: 36,568 triangles, 48 batches, 15 finishes, 4,739,493 bytes.
+- Static checks passed for Debug/Release version settings, the synchronized resource directory, CI YAML and shell syntax, a valid capture receipt and rejection of fallback or missing materials. All GameCore Swift sources, the red Mustang and all four character overlay files match the baseline byte for byte. The default iOS workflow uses the bundled character overlay and validates the G-Class resource in the app and IPA. Building an alternate character preview remains an explicit workflow option.
+- No Swift compiler, Xcode, iOS SDK, simulator or iPhone was available here. Swift tests, the iOS build, RealityKit import, live damage/steering, device FPS and installation remain unverified for 71. Blender renders show the authored geometry and materials under studio lighting. No IPA was built.
+- Next acceptance check on macOS: run `bash Tools/capture-gameplay.sh <Debug-simulator.app> <output-dir> gclass` for the G-Class alone. The camera tracks the actual street vehicle. Its receipt requires the imported model, paint/glass/lamp groups and all four rolling wheels. Inspect front steering while driving, reverse, scuffs/cracks, both bumpers after impact and restoration after restart. Next independent asset: the Lada. Preserve build 70 for comparison.
+- Stage estimates: 95 / 70 / 80 / 85 / 75 / 85 / 58. Equal-weight total 78% (78.29% before rounding). One Codex work session. The exact credit count was unavailable.
+
+## 0.8.11 (72) — Lada sedan
+
+Based on project 71, local commit `f2ae52f87c0a`. Lada integration commit `5f2e7651c52f`. The separate `.lada` vehicle now loads an original blue Vesta-style sedan at its existing traffic spawn, retaining the 0.33 m wheel radius, half-track and axle locations. Four rolling wheels and front steering use the established street-car animation. The two bumper assemblies, scuffs, windscreen cracks, paint, lights and glass use the existing damage system. The G-Class continues to use its own marks and materials. The shared exporter reproduced the build-71 G-Class USDZ byte for byte.
+
+Offline checks passed for the Lada mesh, materials, UVs, textures, wheel origins, ground contact, bumpers and damage groups. Its largest horizontal vertex radius is 1.8418 m inside the existing 1.85 m traffic collision circle. Two studio renders are in [the project](media/Lada-build72.jpg). Both Xcode build configurations specify 0.8.11 (72). Four shell receipt cases passed, plus shell syntax and workflow YAML. These cases test the capture script's acceptance criteria.
+
+The new optional simulator fixture follows the moving Lada and checks all four wheel rolls, a light scuff, severe damage to glass and both bumpers, then restoration. Run `bash Tools/capture-gameplay.sh <Debug-simulator.app> <output-dir> lada` on macOS. Use `gclass` for the previous vehicle. The default eight scenario selections are preserved. No Swift compiler, Xcode, simulator or iPhone was available in this run. Swift tests, iOS compilation, runtime captures, installation and real-device FPS are pending. No IPA produced.
+
+Planning estimates for the seven stages: 95 / 70 / 80 / 87 / 75 / 85 / 58. Overall 79% rounded. Next independent asset: classic Zhiguli. One agent; exact Codex credits unavailable.
+
+## 0.8.12 (73) — classic Zhiguli
+
+Parent checkpoint `0f9b9c591a57` (build 72); local integration commit `f95e4af57237`. Replaced the procedural appearance of the existing traffic/drivable Zhiguli with an original ochre VAZ-2101-style sedan. Four wheel pivots use the original 0.31 m radius, 0.765 m lateral offset and 1.045 m fore/aft offsets. Chrome bumpers move as assemblies, the number plates follow their mounts, and the scuff/crack groups are hidden until the appropriate condition band. The game uses the existing traffic, steering, physics and damage rules.
+
+The packaged asset passed offline checks for triangle integrity, normals, material and UV bindings, textures, wheel contact, pivots, damage groups and USDZ alignment. Footprint radius is 1.8402 m versus the existing 1.85 m collision radius. Geometry and texture counts, reproduction instructions and [studio views](media/Zhiguli-build73.jpg) are recorded in ASSETS.md. Seven synthetic capture receipts passed acceptance/rejection checks. Both Xcode configurations use 0.8.12 (73); workflow YAML and shell syntax passed.
+
+New opt-in simulator scenario: `bash Tools/capture-gameplay.sh <Debug-simulator.app> <output-dir> zhiguli`. It follows the moving car and requires the intended asset, wheel roll and a successful cosmetic damage/restoration cycle. Runtime import, motion, impacts and gameplay visuals await macOS/iOS. This Linux environment lacked Swift, Xcode, iOS Simulator and a connected iPhone. No Swift tests, device measurements or IPA in this checkpoint. The previous verified CI baseline is build 70 as reported by the user.
+
+Planning estimates: mission 95, characters 70, city 80, transport 89, pedestrians/damage 75, boss visuals/destruction 85, integration/release 58 percent. Equal-weight total 78.86%, rounded to 79%. Next independent asset: the monster jeep. One Codex agent; exact credits unavailable.
+
+## 0.8.13 (74) — Monster jeep
+
+Verified all 127 files in the supplied complete build 73 against its SHA-256 manifest. Independently reconstructed build 70 from the archived source and character overlay, then applied the 70→73 overlay at the Xcode project root. The resulting source matched all 127 files of the complete build 73. Both configurations reported 0.8.12 (73), and the G-Class, Lada and Zhiguli assets were present. Build 74 was developed in a separate local copy, with the verified build 73 retained.
+
+Added an original offline monster jeep with a glazed two-seat cab, visible chassis and suspension, directional tread lugs, and separate four-wheel and bumper pivots. The regular spawn calls the shared street vehicle loader and retains the earlier procedural model as a fallback. GameCore Swift files, the existing models and the character seating settings match build 73 byte for byte. Debug and Release use 0.8.13 (74).
+
+The four street USDZs passed local package and mesh validation. The jeep check covers CRC and alignment, referenced PNGs and UVs, triangle and normal integrity, Y-up metres, wheel centers, ground contact, materials and damage assemblies. Workflow YAML, Python and capture shell checks passed. Six synthetic capture receipt cases covered acceptance plus missing model, damage bindings, wheel pivots and damage restoration. The [Blender render](media/Monster-Jeep-build74.jpg) uses the serialized model. The Blender build lacks its native USD import operator. Swift, Xcode, the simulator and an iPhone were unavailable. iOS compilation, actual RealityKit import, forward/reverse driving, impacts, installation and device FPS remain open. No IPA was built.
+
+Next: run `bash Tools/capture-gameplay.sh <Debug-simulator.app> <output-dir> monster-jeep` on macOS. That parked fixture checks the imported resource, pivots and cosmetic damage restoration. Then drive the jeep forward and in reverse through turns and check actual impacts on iPhone.
+
+Planning estimates: mission 95%, characters 70%, city 80%, transport and weapons 91%, pedestrians and damage 75%, boss visuals and destruction 85%, integration and release 58%. Equal-weight mean 79.14%, rounded to 79%. One local Codex agent. Exact credit usage unavailable.
+
+Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`.

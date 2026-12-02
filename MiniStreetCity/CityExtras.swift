@@ -14,8 +14,14 @@ import simd
         let muzzle: [Float]
         let linkCount: Int
     }
+    static let jeepAssetName = "monster-jeep"
+
     static func jeep() -> Entity {
+        if let imported = StreetCarArt.importedVehicleWithDamageOverlays(named: jeepAssetName) {
+            return imported
+        }
         let e = Entity()
+        e.name = "monster-jeep-fallback"
         e.addChild(VehicleDamageArt.tag(CityArt.roundedBox([2.55,1.0,3.7], at:[0,1.03,0],color:0x394D3C,radius:0.12), "paint"))
         VehicleDamageArt.addScuffs(to: e, x: 1.275, y: 1.24)
         e.addChild(CityArt.roundedBox([2.0,0.75,2.0], at:[0,1.82,0.15],color:0x506D7F,radius:0.12))

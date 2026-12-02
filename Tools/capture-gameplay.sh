@@ -47,7 +47,13 @@ container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
 
-for stage in walking parked driving boarding alighting damage boss collapse; do
+stages=(walking parked driving boarding alighting damage boss collapse)
+case "${3:-}" in
+    "") ;;
+    gclass|lada|zhiguli|monster-jeep) stages=("$3") ;;
+    *) echo "Unknown vehicle capture: $3" >&2; exit 2 ;;
+esac
+for stage in "${stages[@]}"; do
     rm -f "$receipt"
     launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
     pid=${launch##*: }
@@ -109,6 +115,30 @@ for stage in walking parked driving boarding alighting damage boss collapse; do
     fi
     if [[ "$receipt_text" != *"tankAsset=battle-tank tankTrackLinks=80 "* ]]; then
         echo "The bundled tank or its animated track assemblies did not load" >&2
+        failed=1
+    fi
+    if [[ "$receipt_text" != *"gClassAsset=g-class gClassMaterials=true "* ]]; then
+        echo "G-Class import or its paint, glass and lamp damage bindings are missing" >&2
+        failed=1
+    fi
+    if [[ "$receipt_text" != *"ladaAsset=lada ladaMaterials=true "* ]]; then
+        echo "Lada import or damage material bindings are missing" >&2
+        failed=1
+    fi
+    if [[ "$receipt_text" != *"zhiguliAsset=zhiguli zhiguliMaterials=true "* ]]; then
+        echo "Zhiguli import or damage material bindings are missing" >&2
+        failed=1
+    fi
+    if [[ ( "$stage" == lada || "$stage" == zhiguli ) && "$receipt_text" != "ready $stage rollingWheels=4 damageCycle=true "* ]]; then
+        echo "$stage wheel motion or cosmetic damage/reset cycle failed" >&2
+        failed=1
+    fi
+    if [[ "$receipt_text" != *"monsterJeepAsset=monster-jeep monsterJeepMaterials=true "* ]]; then
+        echo "Monster jeep import or damage material bindings are missing" >&2
+        failed=1
+    fi
+    if [[ "$stage" == monster-jeep && "$receipt_text" != "ready monster-jeep wheelPivots=4 damageCycle=true "* ]]; then
+        echo "Monster jeep wheel pivots or cosmetic damage/reset cycle failed" >&2
         failed=1
     fi
     if [[ "$receipt_text" != *"streetWheels=true streetWheelCount=16"* ]]; then

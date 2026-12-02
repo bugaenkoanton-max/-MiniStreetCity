@@ -14,7 +14,48 @@ enum StreetCarArt {
     private static let cylinderMesh = makeCylinder()
 
     static func gelandewagen() -> Entity {
+        guard let car = importedStreetCar(named: "g-class") else { return fallbackGelandewagen() }
+        VehicleDamageArt.addScuffs(to: car, x: 0.802, y: 0.70)
+        VehicleDamageArt.addCracks(to: car,
+            lowerLeft: [-0.731, 1.075, -0.657], lowerRight: [0.731, 1.075, -0.657],
+            upperLeft: [-0.722, 1.565, -0.450], upperRight: [0.722, 1.565, -0.450])
+        return car
+    }
+
+    private static func importedStreetCar(named name: String) -> Entity? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+              let body = try? Entity.load(contentsOf: url),
+              let frontBumper = body.findEntity(named: "bumper_front"),
+              let rearBumper = body.findEntity(named: "bumper_rear") else { return nil }
+
+        // The unscaled, Y-up file uses local axle centres and the same X roll
+        // axis as the existing traffic and driving animation.
+        for side in 0..<2 {
+            for axle in 0..<2 {
+                guard let wheel = body.findEntity(named: "wheel_\(side)_\(axle)"),
+                      let parent = wheel.parent else { return nil }
+                let steering = Entity()
+                steering.name = "street-wheel-\(side)-\(axle)"
+                steering.position = wheel.position
+                parent.addChild(steering)
+                let spin = Entity()
+                spin.name = "street-wheel-spin"
+                steering.addChild(spin)
+                spin.addChild(wheel)
+                wheel.position = .zero
+            }
+        }
+        frontBumper.name = "damage-bumper-front"
+        rearBumper.name = "damage-bumper-rear"
         let car = Entity()
+        car.name = name
+        car.addChild(body)
+        return car
+    }
+
+    private static func fallbackGelandewagen() -> Entity {
+        let car = Entity()
+        car.name = "g-class-fallback"
         let paint: UInt32 = 0x263B35
         let trim: UInt32 = 0x202D2E
 
@@ -69,7 +110,23 @@ enum StreetCarArt {
     }
 
     static func lada() -> Entity {
+        importedVehicleWithDamageOverlays(named: "lada") ?? fallbackLada()
+    }
+
+    static func importedVehicleWithDamageOverlays(named name: String) -> Entity? {
+        guard let car = importedStreetCar(named: name),
+              let scuffs = car.findEntity(named: "scuff_marks"),
+              let cracks = car.findEntity(named: "windshield_cracks") else { return nil }
+        scuffs.name = "damage-scuffs"
+        cracks.name = "damage-cracks"
+        scuffs.isEnabled = false
+        cracks.isEnabled = false
+        return car
+    }
+
+    private static func fallbackLada() -> Entity {
         let car = Entity()
+        car.name = "lada-fallback"
         let paint: UInt32 = 0x327ECE
         let trim: UInt32 = 0x244561
 
@@ -109,7 +166,12 @@ enum StreetCarArt {
     }
 
     static func zhiguli() -> Entity {
+        importedVehicleWithDamageOverlays(named: "zhiguli") ?? fallbackZhiguli()
+    }
+
+    private static func fallbackZhiguli() -> Entity {
         let car = Entity()
+        car.name = "zhiguli-fallback"
         let paint: UInt32 = 0xD9B77C
         let cream: UInt32 = 0xF2D9A4
 

@@ -54,6 +54,13 @@ final class VehicleDamageArt {
             case nil: declared = nil
             }
         }
+        // A bumper can own several material batches. Move its pivot once,
+        // so its number plate, inserts and trim follow the same impact.
+        if declared == .bumper {
+            parts.append(Part(entity: entity, kind: .bumper, originalModel: model,
+                              originalTransform: entity.transform, originalEnabled: entity.isEnabled))
+            return
+        }
         let resolved = declared ?? inherited
         if let kind = resolved {
             let overlay = kind == .scuff || kind == .crack

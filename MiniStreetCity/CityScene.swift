@@ -453,6 +453,16 @@ final class CityScene {
         let redPaintParts = vehicleDamageArt[.cityCar]?.recoloredPaintCount ?? 0
         let damageInventory = damageParts == 0 ? (vehicleDamageArt[.cityCar]?.diagnosticPaths ?? "missing") : "matched"
         let damageGroups = vehicleDamageArt.values.filter { $0.hasPaint && $0.hasGlass && $0.hasLight }.count
+        func streetAssetReport(_ id: VehicleID, label: String) -> String {
+            let name = vehicles[id]?.name ?? "missing"
+            let art = vehicleDamageArt[id]
+            let bindings = art?.hasPaint == true && art?.hasGlass == true && art?.hasLight == true
+            return "\(label)Asset=\(name) \(label)Materials=\(bindings)"
+        }
+        let gClassReport = streetAssetReport(.gelandewagen, label: "gClass")
+        let ladaReport = streetAssetReport(.lada, label: "lada")
+        let zhiguliReport = streetAssetReport(.zhiguli, label: "zhiguli")
+        let jeepReport = streetAssetReport(.monsterJeep, label: "monsterJeep")
         let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
@@ -463,7 +473,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
@@ -515,9 +525,44 @@ final class CityScene {
         camera.look(at:target,from:eye,relativeTo:root)
     }
 
-    func inspectPrimaryCar(yaw: Float, pitch: Float) {
-        let target = car.position + [0, 0.77, 0]
-        let distance: Float = 5.8
+    func captureWheelsRolling(_ id: VehicleID, asset: String) -> Bool {
+        guard vehicles[id]?.name == asset,
+              let wheels = streetWheels[id], wheels.count == 4 else { return false }
+        return wheels.allSatisfy { abs($0.spin.orientation.imag.x) > 0.1 }
+    }
+
+    func captureMonsterJeepReady(condition: Int) -> Bool {
+        guard vehicles[.monsterJeep]?.name == CityExtras.jeepAssetName,
+              streetWheels[.monsterJeep]?.count == 4 else { return false }
+        return captureStreetDamageCycle(.monsterJeep, condition: condition)
+    }
+
+    /// Simulator fixture: exercise the imported cosmetic hierarchy and restore
+    /// the current condition before the next frame is displayed.
+    func captureStreetDamageCycle(_ id: VehicleID, condition: Int) -> Bool {
+        guard let car = vehicles[id], let art = vehicleDamageArt[id],
+              let scuffs = car.findEntity(named: "damage-scuffs"),
+              let cracks = car.findEntity(named: "damage-cracks"),
+              let front = car.findEntity(named: "damage-bumper-front"),
+              let rear = car.findEntity(named: "damage-bumper-rear") else { return false }
+        defer { art.apply(condition: condition) }
+        art.apply(condition: 100)
+        let frontRest = front.position
+        let rearRest = rear.position
+        guard !scuffs.isEnabled && !cracks.isEnabled else { return false }
+        art.apply(condition: 75)
+        guard scuffs.isEnabled && !cracks.isEnabled else { return false }
+        art.apply(condition: 20)
+        guard scuffs.isEnabled && cracks.isEnabled,
+              front.position.z > frontRest.z, rear.position.z < rearRest.z else { return false }
+        art.apply(condition: 100)
+        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest && rear.position == rearRest
+    }
+
+    func inspectCar(_ id: VehicleID, yaw: Float, pitch: Float) {
+        guard let subject = vehicles[id] else { return }
+        let target = subject.position + [0, id == .monsterJeep ? 1.16 : 0.77, 0]
+        let distance: Float = id == .monsterJeep ? 7.2 : 5.8
         let eye = target + SIMD3(-sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * distance
         camera.look(at: target, from: eye, relativeTo: root)
     }

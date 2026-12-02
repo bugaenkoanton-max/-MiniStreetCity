@@ -1,0 +1,20 @@
+{
+  "danya": {
+    "height": 1.5327798366546632,
+    "seatHipHeight": 0.4851153223514557,
+    "seatedHeight": 1.1973732316533239,
+    "standingSideOffset": -0.8037206305621457
+  },
+  "tolik": {
+    "height": 1.5535931110382082,
+    "seatHipHeight": 0.4486515326499939,
+    "seatedHeight": 1.1752969985511088,
+    "standingSideOffset": 0.8141387531499767
+  },
+  "roma": {
+    "height": 1.5775801181793214,
+    "seatHipHeight": 0.4603323581218719,
+    "seatedHeight": 1.1988485530195518,
+    "standingSideOffset": null
+  }
+}

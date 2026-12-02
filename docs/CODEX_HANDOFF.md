@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The [0.8.8 (68) run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149) passed all eight scenarios with the licensed light helicopter, skinned reptile and red Mustang. Current source 0.8.9 (69) adds the licensed tank and requires loaded tracks, turret and barrel pivots in the capture gate. See [the checkpoint](REALISM_PROGRESS.md) for verification and remaining device and motion checks.
+Local candidate 0.8.13 (74) adds the monster jeep alongside the Zhiguli, Lada and G-Class. The user-verified CI baseline is 0.8.9 (70). On macOS run the targeted monster-jeep capture for RealityKit import and cosmetic damage restoration, then check forward/reverse driving and impacts in gameplay. The three earlier vehicle captures are also pending. See the [checkpoint](REALISM_PROGRESS.md) for available offline checks and the [studio render](media/Monster-Jeep-build74.jpg) for geometry and materials.
 
 ## When to transfer
 

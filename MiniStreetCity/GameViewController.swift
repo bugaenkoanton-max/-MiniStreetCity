@@ -31,7 +31,18 @@ final class GameViewController: UIViewController {
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
-        case walking, parked, driving, boarding, alighting, damage, boss, collapse
+        case walking, parked, driving, boarding, alighting, damage, boss, collapse, gclass, lada, zhiguli
+        case monsterJeep = "monster-jeep"
+
+        var inspectedVehicle: VehicleID {
+            switch self {
+            case .gclass: return .gelandewagen
+            case .lada: return .lada
+            case .zhiguli: return .zhiguli
+            case .monsterJeep: return .monsterJeep
+            default: return .cityCar
+            }
+        }
     }
 
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
@@ -195,6 +206,8 @@ final class GameViewController: UIViewController {
             advanceCapture(captureStage, delta: delta)
             switch captureStage {
             case .walking, .boss, .collapse: (renderYaw, renderPitch) = (2.58, 0.25)
+            case .gclass, .lada, .zhiguli, .monsterJeep:
+                (renderYaw, renderPitch) = (game.vehicle(captureStage.inspectedVehicle).yaw + 2.36, 0.28)
             case .parked, .damage: (renderYaw, renderPitch) = (2.30, 0.39)
             case .driving:
                 (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 2.12, 0.53)
@@ -239,7 +252,7 @@ final class GameViewController: UIViewController {
                 if let index = captureDestroyedIndex { city.inspectCollapse(index: index) }
                 else { city.inspectBoss() }
             } else {
-                city.inspectPrimaryCar(yaw: renderYaw, pitch: renderPitch)
+                city.inspectCar(captureStage.inspectedVehicle, yaw: renderYaw, pitch: renderPitch)
                 if captureStage == .damage { captureDamageReady = city.inspectDamagePreview() }
             }
         }
@@ -273,7 +286,7 @@ final class GameViewController: UIViewController {
         switch stage {
         case .walking:
             movement = [0, 0.40]
-        case .boss, .collapse:
+        case .boss, .collapse, .gclass, .lada, .zhiguli, .monsterJeep:
             movement = .zero
         case .parked, .damage:
             movement = captureElapsed < 0.6 ? [0.2, 1] : .zero
@@ -311,6 +324,21 @@ final class GameViewController: UIViewController {
             message = "ready walking companions=\(game.companions.count)"
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
+        case .gclass where captureElapsed >= 0.95 && city.captureWheelsRolling(.gelandewagen, asset: "g-class"):
+            message = "ready gclass rollingWheels=4"
+        case .lada, .zhiguli:
+            let vehicle = stage.inspectedVehicle
+            guard captureElapsed >= 0.95 else { return }
+            if city.captureWheelsRolling(vehicle, asset: stage.rawValue) {
+                let restored = city.captureStreetDamageCycle(vehicle, condition: game.vehicle(vehicle).condition)
+                message = restored ? "ready \(stage.rawValue) rollingWheels=4 damageCycle=true" : "failed \(stage.rawValue) damage cycle"
+            } else {
+                guard captureElapsed >= 8 else { return }
+                message = "failed \(stage.rawValue) rolling wheels"
+            }
+        case .monsterJeep where captureElapsed >= 0.95:
+            let ready = city.captureMonsterJeepReady(condition: game.vehicle(.monsterJeep).condition)
+            message = ready ? "ready monster-jeep wheelPivots=4 damageCycle=true" : "failed monster-jeep import or damage cycle"
         case .damage where captureElapsed >= 0.95 && captureDamageReady:
             message = "ready damage cosmeticPreview=true"
         case .boss where captureElapsed >= 0.95 && (game.bossMission?.attackSerial ?? 0) > 0:
