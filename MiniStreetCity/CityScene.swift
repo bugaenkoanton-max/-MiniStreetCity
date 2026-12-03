@@ -436,6 +436,7 @@ final class CityScene {
     }
 
 #if DEBUG && targetEnvironment(simulator)
+    var captureDriverStrideTransfers: Int { actor.movingStrideTransfers }
     var captureDriverDoorOpenness: Float { actor.doorOpenness }
     var captureDriverBoardingProgress: Float { actor.boardingProgress }
     var captureSeatedRigCount: Int {
@@ -947,6 +948,9 @@ private final class Figure {
     }
 
     let root = Entity()
+#if DEBUG && targetEnvironment(simulator)
+    var movingStrideTransfers: Int { human?.movingStrideTransfers ?? 0 }
+#endif
     var isRigged: Bool { human != nil }
     var isRenderedSeated: Bool {
         root.isEnabled && isSeated && placementBlend == 0 && boarding == nil
@@ -1127,7 +1131,7 @@ private final class Figure {
         }
         shadow.isEnabled = !seated && human == nil
         if let human {
-            human.update(walkingSpeed: walkingSpeed, seated: seated)
+            human.update(walkingSpeed: walkingSpeed, height: humanHeight, seated: seated)
         } else {
             pose(phase: phase, stride: walkingSpeed > 0.1 ? 0.52 : 0, lift: 0)
         }

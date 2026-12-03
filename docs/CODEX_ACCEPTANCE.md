@@ -10,6 +10,7 @@ Integration baseline: all 12 scenarios passed on iOS 18.5 in [run `47078858674`]
 - Record model provenance/license, dimensions, material/texture budgets and animation clips. Run relevant core tests and one cumulative iOS capture after integration. Do not substitute generated concept art for a playable model.
 
 ## B. Character appearance and contact
+- From build 76 the Walking fixture exercises the normal joystick across both gait transitions and checks that stride time transfers to each incoming clip. Inspect foot sliding and left/right support in motion on iPhone. A simulator receipt establishes controller behavior.
 - Use user-supplied reference photos privately, never commit the photos. Three 12-year-old characters, height 150–160 cm, yellow bucket hats, Danya slim, Tolik average, Roma moderately full.
 - Compare actual face and clothing renders from multiple angles. Preserve three seating anchors: Danya driver, Tolik front, Roma rear. Verify hand/foot/seat contact and six clips (idle, walk, run, seated, boarding, alighting). No body clipping through doors; no claim of likeness without review.
 

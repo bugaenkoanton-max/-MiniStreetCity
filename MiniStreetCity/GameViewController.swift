@@ -295,7 +295,8 @@ final class GameViewController: UIViewController {
         cameraYaw = 0
         switch stage {
         case .walking:
-            movement = [0, 0.40]
+            // Cross the gait boundary in both directions through the normal joystick path.
+            movement = [0, (0.30..<0.60).contains(captureElapsed) ? 0.68 : 0.40]
         case .boss, .collapse, .gclass, .lada, .zhiguli:
             movement = .zero
         case .monsterJeep:
@@ -336,9 +337,9 @@ final class GameViewController: UIViewController {
     private func reportCaptureFrame(_ stage: CaptureStage) {
         let message: String
         switch stage {
-        case .walking where captureElapsed >= 0.72 && game.player.position.y <= 19
+        case .walking where captureElapsed >= 0.85 && city.captureDriverStrideTransfers >= 2 && game.player.position.y <= 19
             && game.companions.allSatisfy(\.isMoving):
-            message = "ready walking companions=\(game.companions.count)"
+            message = "ready walking companions=\(game.companions.count) strideTransfers=\(city.captureDriverStrideTransfers)"
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
         case .gclass, .lada, .zhiguli, .monsterJeep:
@@ -377,7 +378,7 @@ final class GameViewController: UIViewController {
             message = "ready alighting door=\(city.captureDriverDoorOpenness)"
         default:
             guard captureElapsed >= (stage == .collapse ? 15 : 8) else { return }
-            message = "failed \(stage.rawValue): gameplay state was never reached; occupied=\(game.occupiedSeats.count) seated=\(city.captureSeatedRigCount) door=\(city.captureDriverDoorOpenness) boarding=\(city.captureDriverBoardingProgress)"
+            message = "failed \(stage.rawValue): strideTransfers=\(city.captureDriverStrideTransfers) gameplay state was never reached; occupied=\(game.occupiedSeats.count) seated=\(city.captureSeatedRigCount) door=\(city.captureDriverDoorOpenness) boarding=\(city.captureDriverBoardingProgress)"
         }
 
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }

@@ -3,6 +3,8 @@ Updated: 2026-12-03
 
 **Verified simulator baseline:** 0.8.14 (75), revision `c258bc5`. [Build 75 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674) passed 78 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Signed installation and hardware testing remain open. Next priority: character appearance and movement.
 
+**Current candidate** 0.8.15 (76) calibrates walk and run playback on the three existing rigs. The build 75 simulator results above are the comparison point.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
@@ -343,3 +345,10 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - The G-Class, Lada, Zhiguli and monster jeep each reported four rolling wheels, original model/material bindings and cosmetic damage/restoration. Driving reported all three seated rigs and red Mustang paint. Collapse reported visible rubble and collision removal. Median scene setup across the eight standard scenes was 4,300 ms (range 3,504–9,060 ms) in the simulator. Device FPS still needs measurement.
 - Verified the [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674/artifacts/15705097193) by SHA-256, ZIP integrity, version 0.8.14 (75), ARM64 executable and matching bytes of the four street models. SHA-256 `c9e278cc2b8dc5841c640dda60ad2feac10e8553dc439644304473b93dda0eab`. One integration run for this acceptance step. Source game version remains 0.8.14 (75). Signed installation and physical iPhone gameplay remain open.
 - Estimates 95/70/80/93/75/85/61, mean 79.86%. Next: stage 2 faces, hair, clothing and motion while retaining the verified three-seat arrangement. One agent. Exact Codex credit usage unavailable.
+
+## 0.8.15 (76) — On-foot stride timing
+
+- Sampled longitudinal toe-base travel in the shipped rig animations with OpenUSD. At 30 source frames/s the walk samples covered frames 5–11 (right) and 22–28 (left), measured from the start of the clip. Run used frames 5–7 and 16–18. Mean backward speeds for walking/running in m/s were Danya 1.270/3.033, Tolik 1.292/3.081 and Roma 1.312/3.143. The former common playback references were 1.45 and 4.10 m/s.
+- Set cadence from world speed and rig height. Separate walk/run thresholds reduce clip restarts around the transition. Both recordings pass right midstance near one quarter of the cycle, so switching gait can carry the normalized stride time into the incoming clip. Fast companion catch-up has a bounded playback rate. The existing models, seat anchors and all six source clips are preserved.
+- All four selected Linux Swift tests passed. Tests compare both sampled feet for all three characters at 1.4 m/s walking and 4.1 m/s running, check threshold stability, stride wraparound and seating isolation. Swift syntax checks passed for the three changed RealityKit app files. The Walking fixture now requires a walk–run–walk sequence with two nonzero controller time transfers, two moving companions and forward travel.
+- Source candidate awaits the single iOS integration run. Next character work is facial appearance and hair with private references, then contact at the doors and seats. Real-device ground contact, AltStore installation and performance remain open. One agent. Exact credit usage unavailable.
