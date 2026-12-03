@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The [0.8.14 (75) iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506) built and validated the unsigned IPA. Walking and Parked confirmed all four new street models and stopped later during Driving when the iOS 26.2 simulator lost its SimMetalHost connection. The capture harness now selects a runtime on the active SDK's major/minor line. For Xcode 16.4 the hosted runner has iOS 18.5. Verify the eight mandatory scenarios and four vehicle fixtures on that pairing. See the [checkpoint](REALISM_PROGRESS.md) for evidence. After acceptance, resume character realism and seating on the existing roadmap.
+The [0.8.14 (75) iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674) passed 78 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. The four street vehicles passed import, wheel roll and cosmetic restoration. All three Mustang seats passed the driving check. See the [checkpoint](REALISM_PROGRESS.md) for evidence. Resume stage 2 character appearance and movement while preserving the seating and other verified behavior. Device profiling and AltStore installation remain open.
 
 ## When to transfer
 
@@ -37,7 +37,7 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Complete the walking and street vehicle checks for build 75 before taking on additional art.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Use the verified build 75 checks as the baseline for the next character task.
 
 ## Stage 6 integration boundary
 The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.

@@ -1,19 +1,19 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-03
 
-**Source candidate:** 0.8.14 (75). [Build 75 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506) passed 78 Swift tests, iOS builds and unsigned IPA validation. Walking and Parked passed with all four street vehicles loaded. Driving stopped on a SimMetalHost connection loss. The capture harness now selects the SDK-compatible simulator runtime. This change needs iOS verification. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) is the latest baseline with complete simulator acceptance.
+**Verified simulator baseline:** 0.8.14 (75), revision `c258bc5`. [Build 75 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674) passed 78 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Signed installation and hardware testing remain open. Next priority: character appearance and movement.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
-| 4. Transport | 91% | G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify all four in RealityKit, driving, impacts and damage restoration; check tracks and flight on device |
+| 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
-| 7. Integration and release | 58% | Resolve the walking launch gate, complete integrated captures, verify IPA installation and profile on iPhone |
+| 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. All four new vehicle assets are in the assembled source; runtime verification remains open. Estimates are not verified completion. Do not redo builds 71–74.
+Planning estimate: 559 / 7 = **79.86%**. Transport and integration estimates reflect the completed simulator gate. Keep the four street vehicles and build 75 behavior as the baseline for character work.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -336,3 +336,10 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - [The single iOS integration run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506), job `144109717982` at `1aec3eb`, passed 78 Swift tests, iOS Simulator and iPhone builds, and IPA validation. The Walking and Parked receipts both confirmed all four street models and paint/glass/lamp bindings, 16 street wheel pivots, red Mustang paint, the helicopter, tank and boss. Driving finished scene setup in 4,841 ms. The app then logged `Connection to SimMetalHost ... was lost: XPC_ERROR_CONNECTION_INTERRUPTED` and RunningBoard reported `domain:metal(21) code:102`. The console wrapper's status was zero. No app crash or Jetsam report was archived. The evidence establishes a simulator GPU service disconnect during Driving. The immediate cause of the service failure and the cause of the older Walking exit remain unproven. The [capture artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506/artifacts/15699930151) contains the console and simulator log.
 - The run used Xcode 16.4 / SDK 18.5 with the automatically selected iOS 26.2 runtime. The [runner image inventory](https://github.com/actions/runner-images/blob/macos-15-arm64/20261123.0558/images/macos/macos-15-arm64-Readme.md) confirms that iOS 18.5 is installed. The follow-up harness change selects the newest installed patch on the selected SDK's major/minor line. It fails explicitly if that runtime is unavailable and captures SimMetalHost logs on connection loss. Local shell fixtures verified matching selection and explicit failure for a missing runtime. No second integration run was started. The four dynamic street car fixtures, six remaining mandatory scenarios and iPhone acceptance remain unverified.
 - The [unsigned 0.8.14 (75) IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506/artifacts/15698814548) passed SHA-256, version and all four embedded street asset byte checks. Gameplay acceptance is incomplete. Estimates stay 95/70/80/91/75/85/58, mean 79.14%. Next: run the twelve gates using the matched runtime. After clearing the gate, resume character faces, hair, clothing and motion, then seating, boss motion, city detail and pedestrians as tracked in the roadmap. Device performance and AltStore installation remain open. One agent, exact credit usage unavailable.
+
+## 0.8.14 (75) — Matched iOS runtime acceptance
+
+- [Run `47078858674`](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674), job `144157181904`, at `c258bc59dbc6118030916c3e4040a903cafe19e0`, passed all 78 Swift tests and the Simulator and iPhone builds. The capture script selected the SDK 18.5 and iOS 18.5 pairing on an iPhone 16 Pro simulator. All 12 receipts passed, including Driving after the prior simulator Metal 102 failure.
+- The G-Class, Lada, Zhiguli and monster jeep each reported four rolling wheels, original model/material bindings and cosmetic damage/restoration. Driving reported all three seated rigs and red Mustang paint. Collapse reported visible rubble and collision removal. Median scene setup across the eight standard scenes was 4,300 ms (range 3,504–9,060 ms) in the simulator. Device FPS still needs measurement.
+- Verified the [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674/artifacts/15705097193) by SHA-256, ZIP integrity, version 0.8.14 (75), ARM64 executable and matching bytes of the four street models. SHA-256 `c9e278cc2b8dc5841c640dda60ad2feac10e8553dc439644304473b93dda0eab`. One integration run for this acceptance step. Source game version remains 0.8.14 (75). Signed installation and physical iPhone gameplay remain open.
+- Estimates 95/70/80/93/75/85/61, mean 79.86%. Next: stage 2 faces, hair, clothing and motion while retaining the verified three-seat arrangement. One agent. Exact Codex credit usage unavailable.
