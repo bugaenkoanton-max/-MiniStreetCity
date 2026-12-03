@@ -23,7 +23,8 @@ cleanup() {
 trap cleanup EXIT
 
 xcrun simctl list --json > "$scratch/simulators.json"
-selection=$(python3 - "$scratch/simulators.json" <<'PY'
+sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+selection=$(python3 - "$scratch/simulators.json" "$sdk_version" <<'PY'
 import json
 import sys
 
@@ -31,9 +32,18 @@ with open(sys.argv[1], encoding="utf-8") as source:
     inventory = json.load(source)
 runtimes = [runtime for runtime in inventory["runtimes"]
             if runtime["isAvailable"] and runtime["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
-if not runtimes:
-    sys.exit("No available iOS simulator runtime")
-runtime = max(runtimes, key=lambda item: tuple(map(int, item["version"].split("."))))
+
+def version_components(version):
+    return tuple(map(int, version.split(".")))
+
+# Build and run on the same SDK line. Picking the newest runtime independently
+# mixed the iOS 18.5 SDK with iOS 26.2 and its different SimMetalHost.
+sdk_line = version_components(sys.argv[2])[:2]
+compatible = [runtime for runtime in runtimes if version_components(runtime["version"])[:2] == sdk_line]
+if not compatible:
+    installed = ", ".join(runtime["version"] for runtime in runtimes) or "none"
+    sys.exit(f"No iOS Simulator runtime for SDK {sys.argv[2]}; available iOS runtimes: {installed}")
+runtime = max(compatible, key=lambda item: version_components(item["version"]))
 iphone_types = [item["identifier"] for item in inventory["devicetypes"]
                 if item["name"].startswith("iPhone")]
 preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
@@ -44,7 +54,7 @@ print(device_type, runtime["identifier"])
 PY
 )
 read -r device_type runtime <<< "$selection"
-printf 'Simulator runtime=%s type=%s\n' "$runtime" "$device_type"
+printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
 device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
@@ -61,11 +71,16 @@ capture_diagnostics() {
     xcrun simctl spawn "$device" log show --last 3m --style compact --predicate "$predicate" \
         > "$output/$stage-system.log" 2>&1 || true
     tail -n 60 "$output/$stage-system.log" >&2
+    if grep -q 'Connection to SimMetalHost.*was lost' "$output/$stage-system.log" && [[ -x /usr/bin/log ]]; then
+        /usr/bin/log show --last 3m --style compact --predicate 'process == "SimMetalHost"' \
+            > "$output/$stage-metal-host.log" 2>&1 || true
+    fi
     for report_dir in "$HOME/Library/Logs/DiagnosticReports" \
         "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Library/Logs/CrashReporter"; do
         [[ -d "$report_dir" ]] || continue
         find "$report_dir" -type f -newer "$scratch/$stage.started" \
-            \( -name 'MiniStreetCity*.ips' -o -name 'MiniStreetCity*.crash' -o -name 'JetsamEvent*.ips' \) \
+            \( -name 'MiniStreetCity*.ips' -o -name 'MiniStreetCity*.crash' -o -name 'JetsamEvent*.ips' \
+               -o -name 'SimMetalHost*.ips' -o -name 'SimMetalHost*.crash' \) \
             -exec cp -n {} "$output/" \; 2>/dev/null || true
     done
 }

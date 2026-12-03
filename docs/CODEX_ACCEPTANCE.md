@@ -2,10 +2,10 @@
 
 Do one task per session. Use one agent by default. Read AGENTS.md, the current checkpoint and the relevant stage spec only. Preserve native Swift/RealityKit, existing gameplay, offline packaging, and the red Mustang. No final release tag yet.
 
-Current integration gate: run `Tools/capture-gameplay.sh` with `all` on the CI simulator app. It retains walking, parked, driving, boarding, alighting, damage, boss and collapse, plus G-Class, Lada, Zhiguli and monster jeep. Each street vehicle must report the intended asset, paint/glass/lamp bindings, four rolling wheels and damage restoration. A missing receipt or early exit remains a failure. Review saved console output, simulator events and crash reports before changing gameplay or assets. Once the gate clears, resume character appearance and seating.
+Current integration gate: run `Tools/capture-gameplay.sh` with `all` on the CI simulator app. Run with a simulator runtime from the active SDK line. The prior Xcode 16.4 / iOS 26.2 pairing passed Walking and Parked, then lost SimMetalHost during Driving. The suite retains walking, parked, driving, boarding, alighting, damage, boss and collapse, plus G-Class, Lada, Zhiguli and monster jeep. Each street vehicle must report the intended asset, paint/glass/lamp bindings, four rolling wheels and damage restoration. A missing receipt or early exit remains a failure. Review saved console output, simulator events and crash reports before changing gameplay or assets. Once the gate clears, resume character appearance and seating.
 
-## A. Giant monster (first priority)
-- Replace the visibly toy-like proxy with original or properly licensed redistributable cinematic reptilian creature, with coherent skin, believable proportions and articulated jaw, legs, arms and tail. Preserve mission damage, radius, navigation, ten strikes per ordinary building, reward, countdown and three aggression phases.
+## A. Giant monster
+- Preserve the verified textured reptile and its articulated jaw, legs, arms and tail. Improve clarity of movement and attacks where gameplay evidence identifies a problem. Preserve mission damage, radius, navigation, ten strikes per ordinary building, reward, countdown and three aggression phases.
 - Verify actual close-up front/side/back renders and an unobstructed gameplay frame. Show walking, tail sweep, breath, shove and defeat, with grounded foot contact and non-graphic effects. Compare against the 0.8.3 collapse and boss frames. Do not accept a collection of crude primitive limbs as final art.
 - Record model provenance/license, dimensions, material/texture budgets and animation clips. Run relevant core tests and one cumulative iOS capture after integration. Do not substitute generated concept art for a playable model.
 

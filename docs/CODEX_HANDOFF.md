@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The working branch includes the four street cars in 0.8.13 (74). Its [iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46993558182) built and validated the unsigned IPA, then stopped at the first walking capture without a crash report. Source 0.8.14 (75) captures app and simulator failure diagnostics and runs the eight mandatory scenarios plus four moving vehicle fixtures together. Follow the [checkpoint](REALISM_PROGRESS.md) for the result and avoid re-exporting the validated cars. After the integration gate clears, resume character realism and the seating checks in the existing roadmap.
+The [0.8.14 (75) iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47065029506) built and validated the unsigned IPA. Walking and Parked confirmed all four new street models and stopped later during Driving when the iOS 26.2 simulator lost its SimMetalHost connection. The capture harness now selects a runtime on the active SDK's major/minor line. For Xcode 16.4 the hosted runner has iOS 18.5. Verify the eight mandatory scenarios and four vehicle fixtures on that pairing. See the [checkpoint](REALISM_PROGRESS.md) for evidence. After acceptance, resume character realism and seating on the existing roadmap.
 
 ## When to transfer
 
