@@ -1,21 +1,19 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-03
 
-**Verified simulator baseline:** 0.8.14 (75), revision `c258bc5`. [Build 75 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47078858674) passed 78 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Signed installation and hardware testing remain open. Next priority: character appearance and movement.
-
-**Current candidate** 0.8.15 (76) calibrates walk and run playback on the three existing rigs. The build 75 simulator results above are the comparison point.
+**Verified simulator baseline** 0.8.15 (76), revision `5fcf13d`. [Build 76 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Walking included both stride transfers. Next priority is character faces and hair. Signed installation and hardware testing remain open.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 70% | Faces, natural movement, hands and feet at seating and doors |
+| 2. Characters | 71% | Faces, hair, visual review of foot contact in motion and at the seats and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate: 559 / 7 = **79.86%**. Transport and integration estimates reflect the completed simulator gate. Keep the four street vehicles and build 75 behavior as the baseline for character work.
+Planning estimate: 560 / 7 = **80.00%**. The one-point change in characters reflects stride calibration and the two verified controller transitions. The other six estimates retain the preceding checkpoint values.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -351,4 +349,6 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - Sampled longitudinal toe-base travel in the shipped rig animations with OpenUSD. At 30 source frames/s the walk samples covered frames 5–11 (right) and 22–28 (left), measured from the start of the clip. Run used frames 5–7 and 16–18. Mean backward speeds for walking/running in m/s were Danya 1.270/3.033, Tolik 1.292/3.081 and Roma 1.312/3.143. The former common playback references were 1.45 and 4.10 m/s.
 - Set cadence from world speed and rig height. Separate walk/run thresholds reduce clip restarts around the transition. Both recordings pass right midstance near one quarter of the cycle, so switching gait can carry the normalized stride time into the incoming clip. Fast companion catch-up has a bounded playback rate. The existing models, seat anchors and all six source clips are preserved.
 - All four selected Linux Swift tests passed. Tests compare both sampled feet for all three characters at 1.4 m/s walking and 4.1 m/s running, check threshold stability, stride wraparound and seating isolation. Swift syntax checks passed for the three changed RealityKit app files. The Walking fixture now requires a walk–run–walk sequence with two nonzero controller time transfers, two moving companions and forward travel.
-- Source candidate awaits the single iOS integration run. Next character work is facial appearance and hair with private references, then contact at the doors and seats. Real-device ground contact, AltStore installation and performance remain open. One agent. Exact credit usage unavailable.
+- [Run 47083924472](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) at `5fcf13d20607834781f3edfdc3d38d92f1423d27` passed 81 Swift tests and both iOS builds. All 12 gameplay receipts passed on an iPhone 16 Pro simulator running iOS 18.5. Walking reported two moving companions and two stride transfers. Driving reported three seated rigs. Boarding and Alighting both reached full door opening. The eight standard scenarios had a simulator setup median of 4,129.5 ms (range 3,664–7,817 ms), compared with 4,300 ms in build 75. This is scene setup across separate CI runs.
+- Verified the [unsigned device IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472/artifacts/15706663902), SHA-256 `84fff4b73c932a27c1768b021b23c8d87608910d475af01050344dd1d6163c88`, ZIP CRCs, 0.8.15 (76), ARM64 header and byte identity of all three characters, their fit data and the Mustang. At the two test speeds, the largest calculated midstance speed discrepancy across the sampled feet fell from 13.45% to 1.52% walking and from 26.07% to 0.80% running. These are calculations from local animation samples.
+- Stage estimates are 95/71/80/93/75/85/61, equal-weight mean 80.00%. Next character work is facial appearance and hair with private references, then contact at the doors and seats. Real-device ground contact, AltStore installation and performance remain open. One agent. Exact credit usage unavailable.
