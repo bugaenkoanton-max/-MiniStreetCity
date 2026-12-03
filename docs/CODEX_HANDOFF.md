@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-The [0.8.15 (76) iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Walking confirmed a walk–run–walk transition with the active stride carried across both switches. Driving confirmed all three Mustang seat rigs. The four street cars passed wheel roll and cosmetic restoration. See the [checkpoint](REALISM_PROGRESS.md) for measurements. Next character subtask is facial appearance and hair using private references. Device profiling, visual contact review and AltStore installation remain open.
+The [0.8.16 (77) iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 tests, both builds, IPA validation and 12 simulator scenarios with the three reference-based torso fits and lined bucket hats. Walking confirmed both stride transfers; Driving confirmed three seated rigs. Next character subtask is Danya's dark everyday frames and Roma's orange-red sports sunglasses, then visible hair and faces, preserving Tolik's uncovered eyes. Keep the reference private. See the [checkpoint](REALISM_PROGRESS.md) for art and seat evidence. Device profiling and installation through AltStore remain open.
 
 ## When to transfer
 
@@ -37,7 +37,7 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Use the verified build 76 checks as the baseline for the next character task.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Use the verified build 77 checks as the baseline for the next character task.
 
 ## Stage 6 integration boundary
 The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.

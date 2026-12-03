@@ -1,21 +1,19 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-03
 
-**Verified simulator baseline** 0.8.15 (76), revision `5fcf13d`. [Build 76 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Walking included both stride transfers. Next priority is character faces and hair. Signed installation and hardware testing remain open.
-
-**Current candidate** 0.8.16 (77) updates the three character silhouettes and bucket hats from the private reference.
+**Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Next priority is eyewear, faces and visible hair from the private reference. Signed installation and hardware testing remain open.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 71% | Faces, hair, visual review of foot contact in motion and at the seats and doors |
+| 2. Characters | 73% | Eyewear, faces, hair, visual review of foot contact in motion and at the seats and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate: 560 / 7 = **80.00%**. The one-point change in characters reflects stride calibration and the two verified controller transitions. The other six estimates retain the preceding checkpoint values.
+Planning estimate: 562 / 7 = **80.29%**. The two-point increase for characters reflects the three fitted silhouettes, lined hats, studio review and successful import into gameplay.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -360,4 +358,7 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - Used the private front reference for garment cuts and soft hats. Danya is slim, Roma has a fuller waist, and Tolik has a sturdier chest. Rest-pose shirt widths at 58% of body height are 35.2, 43.9 and 38.3 cm respectively. These describe the meshes only. Pelvis, lower body and facial geometry keep their existing fit.
 - Reshaped the three brim profiles and crown folds independently. The hats have a stitched yellow brim, closed crown and dark lining with a joined 1.5 mm rim. Danya and Tolik have distinct original embroidered marks, Roma's brim turns up in front. Each hat uses its existing material slots, two independently named 512² maps and 334 additional triangles. The three USDZs together are smaller than the originals. Source and asset provenance are recorded in ASSETS.md.
 - Targeted OpenUSD comparison passed for all three rigs. All authored animation samples, skeleton and facial blendshape data match build 76. Joint world coordinates at the six clip starts and both door endpoints agree. Original vertex weights match byte for byte and each lining point inherits its source brim weights. All face/material partitions, UV and normal lengths, texture paths, archive CRCs and 64-byte USDZ member alignments passed. The new colour and normal maps replace the two prior hat maps in each package.
-- Remaining reference work includes glasses, faces, hair, shirt details and physical-device review in motion and in the Mustang. The source photo stays private. iOS integration pending. One agent; exact credit usage unavailable.
+- Remaining reference work includes glasses, faces, hair, shirt details and physical-device review in motion and in the Mustang. The source photo stays private.
+- Reviewed the updated USDZs in two Blender studio renders from the front and below the brim. A direct skinned-vertex comparison against build 76 at 21, 23, 28.9 and 35.9 seconds found identical coordinates for the 3,622 hand-weighted skin vertices and 7,324 shoe vertices in each character.
+- [Integration run 47120780627](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) at `2e1fdd44dc0e9e0a025491009bf54ad3341b07f7` passed 81 Swift tests, both iOS builds and all 12 iPhone 16 Pro simulator fixtures on iOS 18.5. Walking logged both stride transfers; Driving logged three seated rigs. Median setup for the eight standard scenarios was 4,276 ms against 4,129.5 ms for build 76, across separate CI runs. Real-device timing remains open.
+- Verified SHA-256 `b1b3d5e4620e0424a1cd0c94553134fb03244496bbca4419d6241c470dd1be65` for the [unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627/artifacts/15731631093), ZIP integrity, version/build, ARM64 executable and the exact bytes of the three updated models, their fit data and the Mustang. The IPA is 37,255,158 bytes. Estimates 95/73/80/93/75/85/61. One agent. Exact credits unavailable.
