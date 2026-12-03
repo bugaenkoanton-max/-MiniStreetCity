@@ -8,10 +8,15 @@ mkdir -p "$output"
 
 scratch=$(mktemp -d)
 device=""
+console_pid=""
 cleanup() {
     if [[ -n "$device" ]]; then
         xcrun simctl shutdown "$device" || true
         xcrun simctl delete "$device" || true
+    fi
+    if [[ -n "$console_pid" ]]; then
+        kill "$console_pid" 2>/dev/null || true
+        wait "$console_pid" 2>/dev/null || true
     fi
     rm -rf "$scratch"
 }
@@ -39,6 +44,7 @@ print(device_type, runtime["identifier"])
 PY
 )
 read -r device_type runtime <<< "$selection"
+printf 'Simulator runtime=%s type=%s\n' "$runtime" "$device_type"
 device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b
@@ -47,24 +53,50 @@ container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
 
+capture_diagnostics() {
+    local stage=$1
+    local report_dir
+    local predicate='process == "MiniStreetCity" OR eventMessage CONTAINS[c] "com.ministreetcity.game" OR eventMessage CONTAINS[c] "Jetsam"'
+    tail -n 40 "$output/$stage-launch.txt" >&2
+    xcrun simctl spawn "$device" log show --last 3m --style compact --predicate "$predicate" \
+        > "$output/$stage-system.log" 2>&1 || true
+    tail -n 60 "$output/$stage-system.log" >&2
+    for report_dir in "$HOME/Library/Logs/DiagnosticReports" \
+        "$HOME/Library/Developer/CoreSimulator/Devices/$device/data/Library/Logs/CrashReporter"; do
+        [[ -d "$report_dir" ]] || continue
+        find "$report_dir" -type f -newer "$scratch/$stage.started" \
+            \( -name 'MiniStreetCity*.ips' -o -name 'MiniStreetCity*.crash' -o -name 'JetsamEvent*.ips' \) \
+            -exec cp -n {} "$output/" \; 2>/dev/null || true
+    done
+}
+
 stages=(walking parked driving boarding alighting damage boss collapse)
+vehicle_stages=(gclass lada zhiguli monster-jeep)
 case "${3:-}" in
     "") ;;
-    gclass|lada|zhiguli|monster-jeep) stages=("$3") ;;
-    *) echo "Unknown vehicle capture: $3" >&2; exit 2 ;;
+    all) stages+=("${vehicle_stages[@]}") ;;
+    walking|gclass|lada|zhiguli|monster-jeep) stages=("$3") ;;
+    *) echo "Unknown gameplay capture: $3" >&2; exit 2 ;;
 esac
 for stage in "${stages[@]}"; do
     rm -f "$receipt"
-    launch=$(SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" xcrun simctl launch "$device" "$bundle")
-    pid=${launch##*: }
-    [[ "$pid" =~ ^[0-9]+$ ]]
+    touch "$scratch/$stage.started"
+    printf 'Launching capture %s\n' "$stage"
+    SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
+        xcrun simctl launch --console "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1 &
+    console_pid=$!
 
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
         if [[ -s "$receipt" ]]; then break; fi
-        if ! kill -0 "$pid" 2>/dev/null; then
-            echo "Simulator app exited during the $stage capture" >&2
+        if ! kill -0 "$console_pid" 2>/dev/null; then
+            launch_exit=0
+            wait "$console_pid" || launch_exit=$?
+            console_pid=""
+            printf 'Simulator app exited during the %s capture (simctl status %s)\n' "$stage" "$launch_exit" | \
+                tee "$output/$stage.txt" >&2
+            capture_diagnostics "$stage"
             exit 1
         fi
         sleep 1
@@ -75,6 +107,7 @@ for stage in "${stages[@]}"; do
         receipt_text=$(cat "$receipt")
     else
         receipt_text="failed $stage: no gameplay receipt"
+        capture_diagnostics "$stage"
     fi
     printf '%s\n' "$receipt_text" | tee "$output/$stage.txt"
     # Retain screenshots and receipts even when a pose or resource check fails.
@@ -129,18 +162,18 @@ for stage in "${stages[@]}"; do
         echo "Zhiguli import or damage material bindings are missing" >&2
         failed=1
     fi
-    if [[ ( "$stage" == lada || "$stage" == zhiguli ) && "$receipt_text" != "ready $stage rollingWheels=4 damageCycle=true "* ]]; then
-        echo "$stage wheel motion or cosmetic damage/reset cycle failed" >&2
-        failed=1
-    fi
     if [[ "$receipt_text" != *"monsterJeepAsset=monster-jeep monsterJeepMaterials=true "* ]]; then
         echo "Monster jeep import or damage material bindings are missing" >&2
         failed=1
     fi
-    if [[ "$stage" == monster-jeep && "$receipt_text" != "ready monster-jeep wheelPivots=4 damageCycle=true "* ]]; then
-        echo "Monster jeep wheel pivots or cosmetic damage/reset cycle failed" >&2
-        failed=1
-    fi
+    case "$stage" in
+        gclass|lada|zhiguli|monster-jeep)
+            if [[ "$receipt_text" != "ready $stage rollingWheels=4 damageCycle=true "* ]]; then
+                echo "$stage wheel motion or cosmetic damage/reset cycle failed" >&2
+                failed=1
+            fi
+            ;;
+    esac
     if [[ "$receipt_text" != *"streetWheels=true streetWheelCount=16"* ]]; then
         echo "Street vehicle wheel groups missing" >&2
         failed=1
@@ -188,5 +221,8 @@ for stage in "${stages[@]}"; do
         sips --rotate 270 "$screenshot" >/dev/null
     fi
     xcrun simctl terminate "$device" "$bundle"
+    # The console stays attached until the deliberate termination above.
+    wait "$console_pid" || true
+    console_pid=""
 done
 exit "$failed"

@@ -120,9 +120,16 @@ final class CityScene {
         let start = ProcessInfo.processInfo.systemUptime
         var checkpoint = start
         var timings: [String] = []
+#if DEBUG && targetEnvironment(simulator)
+        let logsCaptureStartup = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"] != nil
+#endif
         func mark(_ name: String) {
             let now = ProcessInfo.processInfo.systemUptime
-            timings.append("\(name)=\(Int((now-checkpoint)*1000))ms")
+            let timing = "\(name)=\(Int((now-checkpoint)*1000))ms"
+            timings.append(timing)
+#if DEBUG && targetEnvironment(simulator)
+            if logsCaptureStartup { NSLog("MiniStreetCity capture setup: %@", timing) }
+#endif
             checkpoint = now
         }
         self.layout = layout
@@ -529,12 +536,6 @@ final class CityScene {
         guard vehicles[id]?.name == asset,
               let wheels = streetWheels[id], wheels.count == 4 else { return false }
         return wheels.allSatisfy { abs($0.spin.orientation.imag.x) > 0.1 }
-    }
-
-    func captureMonsterJeepReady(condition: Int) -> Bool {
-        guard vehicles[.monsterJeep]?.name == CityExtras.jeepAssetName,
-              streetWheels[.monsterJeep]?.count == 4 else { return false }
-        return captureStreetDamageCycle(.monsterJeep, condition: condition)
     }
 
     /// Simulator fixture: exercise the imported cosmetic hierarchy and restore

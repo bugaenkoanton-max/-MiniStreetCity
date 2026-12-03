@@ -223,6 +223,13 @@ public struct GameState: Sendable {
         fleet[id]!
     }
 
+#if DEBUG
+    /// Start the simulator fixture within interaction range of the parked jeep.
+    public mutating func prepareMonsterJeepCapture() {
+        player.position = vehicle(.monsterJeep).position + [0, 2.65]
+    }
+#endif
+
     public func isVehicleCruising(_ id: VehicleID) -> Bool { traffic.isCruising(id) }
 
     @discardableResult

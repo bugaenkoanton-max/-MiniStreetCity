@@ -212,7 +212,7 @@ jobs:
         run: |
           bash Tools/capture-gameplay.sh \
             "$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" \
-            "$BUILD_ROOT/gameplay"
+            "$BUILD_ROOT/gameplay" all
 
       - name: Upload simulator gameplay
         if: always()

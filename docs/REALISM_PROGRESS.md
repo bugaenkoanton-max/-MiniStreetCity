@@ -1,7 +1,7 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-03
 
-**Source candidate:** 0.8.13 (74), assembled from verified archives; iOS CI pending. Previous preview baseline: build 70. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) completed successfully. No build 74 iOS or iPhone validation yet.
+**Source candidate:** 0.8.14 (75). [Build 74 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46993558182) passed 77 Swift tests, both iOS builds and unsigned IPA validation, then stopped before the walking receipt. [Build 70 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) is the latest baseline with complete simulator acceptance.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -11,7 +11,7 @@ Updated: 2026-12-03
 | 4. Transport | 91% | G-Class (71), Lada (72), Zhiguli (73), monster jeep (74); verify all four in RealityKit, driving, impacts and damage restoration; check tracks and flight on device |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
-| 7. Integration and release | 58% | Run iOS CI and targeted captures, profile on iPhone and verify installation |
+| 7. Integration and release | 58% | Resolve the walking launch gate, complete integrated captures, verify IPA installation and profile on iPhone |
 
 Local planning estimate: 554 / 7 = 79.14%, rounded to **79%**. All four new vehicle assets are in the assembled source; runtime verification remains open. Estimates are not verified completion. Do not redo builds 71–74.
 
@@ -327,3 +327,9 @@ Next: run `bash Tools/capture-gameplay.sh <Debug-simulator.app> <output-dir> mon
 Planning estimates: mission 95%, characters 70%, city 80%, transport and weapons 91%, pedestrians and damage 75%, boss visuals and destruction 85%, integration and release 58%. Equal-weight mean 79.14%, rounded to 79%. One local Codex agent. Exact credit usage unavailable.
 
 Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`.
+
+## 0.8.14 (75) — Simulator launch diagnostics and integrated vehicle acceptance
+
+- Inspected run `46993558182`, job `143866760693`, on build 74 commit `3ec0d9870177f64ae71e38cc1067f51b5acfc48d`. Simulator boot completed, then the shell observed no live process before the first walking receipt. The original step archived no gameplay files, exit status from the app, crash report or memory data. The journal confirms the symptom. It cannot distinguish a watchdog or memory termination, RealityKit crash, or launcher issue.
+- The harness follows the `simctl` console, preserves exit status, app output, filtered simulator events and recent app crash or Jetsam reports, then fails if the app exits or a gate does not pass. A single iOS job runs the eight mandatory captures and four vehicle captures on the same build. The four vehicle fixtures require actual wheel roll, valid material groups and a cosmetic damage/restoration cycle. The monster jeep fixture starts nearby and uses normal interaction and driving inputs. Startup phase logging and the fixture spawn are limited to Debug simulator use. Production assets, controls and game rules are unchanged.
+- Source version 0.8.14 (75). All 10 targeted Linux Swift tests passed. A shell fixture verified the default eight scenarios, all twelve scenarios, and a fatal launch that preserved diagnostics and returned failure. One iOS integration run is pending. Do not treat an unsigned IPA as gameplay-accepted until simulator gates pass. Estimates stay 95/70/80/91/75/85/58, mean 79.14%. Next after clearing the gate: character faces, hair, clothing and motion, then seating, boss motion, city detail and pedestrians as tracked in the roadmap. Device performance and AltStore installation remain open. One agent, exact credit usage unavailable.

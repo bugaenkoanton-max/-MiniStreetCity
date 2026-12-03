@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Local candidate 0.8.13 (74) adds the monster jeep alongside the Zhiguli, Lada and G-Class. The user-verified CI baseline is 0.8.9 (70). On macOS run the targeted monster-jeep capture for RealityKit import and cosmetic damage restoration, then check forward/reverse driving and impacts in gameplay. The three earlier vehicle captures are also pending. See the [checkpoint](REALISM_PROGRESS.md) for available offline checks and the [studio render](media/Monster-Jeep-build74.jpg) for geometry and materials.
+The working branch includes the four street cars in 0.8.13 (74). Its [iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46993558182) built and validated the unsigned IPA, then stopped at the first walking capture without a crash report. Source 0.8.14 (75) captures app and simulator failure diagnostics and runs the eight mandatory scenarios plus four moving vehicle fixtures together. Follow the [checkpoint](REALISM_PROGRESS.md) for the result and avoid re-exporting the validated cars. After the integration gate clears, resume character realism and the seating checks in the existing roadmap.
 
 ## When to transfer
 
@@ -37,7 +37,7 @@ Second visual audit in REALISM_VISUAL_REVIEW.md confirms red Mustang and blue sk
 [Verified unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543500820) and [eight simulator captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46751193180/artifacts/15543661309). 73 tests and all eight scenarios passed, optimized iPhone compiler failure repaired. New weapon balance passed 24 targeted Debug/Release tests; 0.8.4 includes it and facade texture restoration/resource caching, pending full validation. Do not treat latest unverified source as a verified IPA. Scene setup 3.3–6.2 s in simulator with city and companions prominent; measure on device before choosing asset-decoding/GPU optimizations. Preserve all existing test gates. Specialist tasks remain boss first, then characters, vehicles, environment, device profiling.
 
 ## Current specialist acceptance checklist
-Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Review the 0.8.9 tank import and motion alongside the remaining aircraft and boss motion checks.
+Use [CODEX_ACCEPTANCE.md](CODEX_ACCEPTANCE.md) as the bounded task/acceptance specification. Complete the walking and street vehicle checks for build 75 before taking on additional art.
 
 ## Stage 6 integration boundary
 The verified 0.8.4 revision is `1993f619a4042eae7dac8a8b4847efc66152fb58`. It passed core tests, simulator and optimized iPhone compilation, unsigned IPA validation (artifact 15545455384) and all eight capture gates (job 143023478339). Preserve the current working branch, engine, offline bundle and red Mustang.

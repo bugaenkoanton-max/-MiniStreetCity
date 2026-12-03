@@ -1,6 +1,8 @@
-# Remaining specialist acceptance — baseline 0.8.8 / candidate 0.8.9
+# Remaining specialist acceptance — baseline 0.8.9 / candidate 0.8.14
 
 Do one task per session. Use one agent by default. Read AGENTS.md, the current checkpoint and the relevant stage spec only. Preserve native Swift/RealityKit, existing gameplay, offline packaging, and the red Mustang. No final release tag yet.
+
+Current integration gate: run `Tools/capture-gameplay.sh` with `all` on the CI simulator app. It retains walking, parked, driving, boarding, alighting, damage, boss and collapse, plus G-Class, Lada, Zhiguli and monster jeep. Each street vehicle must report the intended asset, paint/glass/lamp bindings, four rolling wheels and damage restoration. A missing receipt or early exit remains a failure. Review saved console output, simulator events and crash reports before changing gameplay or assets. Once the gate clears, resume character appearance and seating.
 
 ## A. Giant monster (first priority)
 - Replace the visibly toy-like proxy with original or properly licensed redistributable cinematic reptilian creature, with coherent skin, believable proportions and articulated jaw, legs, arms and tail. Preserve mission damage, radius, navigation, ten strikes per ordinary building, reward, countdown and three aggression phases.
@@ -17,7 +19,7 @@ Do one task per session. Use one agent by default. Read AGENTS.md, the current c
 - Improve building collapse debris and breath effects; use bounded resources rather than unlimited particles. Compare actual before/after gameplay, not palette changes alone.
 
 ## D. Performance and delivery
-- Verified baseline: [0.8.8 (68) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46823773149/artifacts/15576432155). Preserve all eight successful gates, including the boss and helicopter import checks. Use `bossImport` to diagnose a boss fallback.
+- Verified baseline: [0.8.9 (70) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/46829482549/artifacts/15578738338). Build 74 passed iOS builds and packaging, but its walking gate failed. Preserve all eight original gates, including boss and helicopter import checks. Use `bossImport` to diagnose a boss fallback.
 - 0.8.8 simulator setup median was 3,243.5 ms across eight scenario launches (3,007–6,031 ms). The 0.8.7 median was 3,473.5 ms (2,972–5,643 ms). The fixtures use different scenes. Compare equivalent receipts and distinguish CPU setup, simulator callbacks and device display/GPU timing.
 - On target iPhone, record at least three cold launches and three warm launches separately; report median and worst setup/first-interactive frame, memory, thermal state, device and iOS version. Measure 60-second walking, driving and boss combat windows with displayed-frame or GPU timing when available. Target stable 60 FPS, p95 frame time near 16.7 ms; report actual measurements and stalls rather than claiming success if target missed. Preserve appearance and gameplay when optimizing. User device testing and signing are required, not available through simulator CI.
 - Before delivery: all core tests, eight mandatory simulator scenarios (including red paint, seat rigs, damage, destruction, clear sky and facade textures for 0.8.4+), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.

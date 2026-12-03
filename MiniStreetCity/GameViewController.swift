@@ -43,6 +43,10 @@ final class GameViewController: UIViewController {
             default: return .cityCar
             }
         }
+
+        var streetAssetName: String {
+            self == .gclass ? "g-class" : rawValue
+        }
     }
 
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
@@ -75,6 +79,12 @@ final class GameViewController: UIViewController {
         }
 
         installVersionLabel()
+#if DEBUG && targetEnvironment(simulator)
+        if let captureStage {
+            NSLog("MiniStreetCity capture startup: %@", captureStage.rawValue)
+            if captureStage == .monsterJeep { game.prepareMonsterJeepCapture() }
+        }
+#endif
         let setupStart = ProcessInfo.processInfo.systemUptime
         city = CityScene(view: arView, layout: game.layout)
         sceneSetupMilliseconds = Int((ProcessInfo.processInfo.systemUptime-setupStart)*1000)
@@ -286,8 +296,15 @@ final class GameViewController: UIViewController {
         switch stage {
         case .walking:
             movement = [0, 0.40]
-        case .boss, .collapse, .gclass, .lada, .zhiguli, .monsterJeep:
+        case .boss, .collapse, .gclass, .lada, .zhiguli:
             movement = .zero
+        case .monsterJeep:
+            if game.drivenVehicle == .monsterJeep {
+                movement = [0, 0.54]
+            } else {
+                movement = .zero
+                interactPressed = game.nearbyVehicle == .monsterJeep && game.canEnterCar
+            }
         case .parked, .damage:
             movement = captureElapsed < 0.6 ? [0.2, 1] : .zero
         case .driving:
@@ -324,21 +341,17 @@ final class GameViewController: UIViewController {
             message = "ready walking companions=\(game.companions.count)"
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
-        case .gclass where captureElapsed >= 0.95 && city.captureWheelsRolling(.gelandewagen, asset: "g-class"):
-            message = "ready gclass rollingWheels=4"
-        case .lada, .zhiguli:
+        case .gclass, .lada, .zhiguli, .monsterJeep:
             let vehicle = stage.inspectedVehicle
             guard captureElapsed >= 0.95 else { return }
-            if city.captureWheelsRolling(vehicle, asset: stage.rawValue) {
+            let isDrivingJeep = game.drivenVehicle == vehicle && abs(game.vehicle(vehicle).speed) > 1
+            if (stage != .monsterJeep || isDrivingJeep) && city.captureWheelsRolling(vehicle, asset: stage.streetAssetName) {
                 let restored = city.captureStreetDamageCycle(vehicle, condition: game.vehicle(vehicle).condition)
                 message = restored ? "ready \(stage.rawValue) rollingWheels=4 damageCycle=true" : "failed \(stage.rawValue) damage cycle"
             } else {
                 guard captureElapsed >= 8 else { return }
                 message = "failed \(stage.rawValue) rolling wheels"
             }
-        case .monsterJeep where captureElapsed >= 0.95:
-            let ready = city.captureMonsterJeepReady(condition: game.vehicle(.monsterJeep).condition)
-            message = ready ? "ready monster-jeep wheelPivots=4 damageCycle=true" : "failed monster-jeep import or damage cycle"
         case .damage where captureElapsed >= 0.95 && captureDamageReady:
             message = "ready damage cosmeticPreview=true"
         case .boss where captureElapsed >= 0.95 && (game.bossMission?.attackSerial ?? 0) > 0:

@@ -2,6 +2,21 @@ import XCTest
 @testable import GameCore
 
 final class GameStateTests: XCTestCase {
+#if DEBUG
+    func testMonsterJeepCaptureEntersAndDrivesUsingNormalControls() {
+        var state = GameState(bossMissionEnabled: true)
+        state.prepareMonsterJeepCapture()
+        let parked = state.vehicle(.monsterJeep).position
+        XCTAssertEqual(state.nearbyVehicle, .monsterJeep)
+        XCTAssertTrue(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        advance(&state, for: 1, movement: [0, 0.54])
+        XCTAssertEqual(state.drivenVehicle, .monsterJeep)
+        XCTAssertGreaterThan(state.vehicle(.monsterJeep).speed, 1)
+        XCTAssertLessThan(state.vehicle(.monsterJeep).position.y, parked.y - 0.5)
+    }
+#endif
+
     func testCitySpawnsAreClearAndRoadsConnectTheMap() {
         let state = GameState()
         let layout = state.layout
