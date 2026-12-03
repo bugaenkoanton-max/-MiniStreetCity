@@ -3,6 +3,8 @@ Updated: 2026-12-03
 
 **Verified simulator baseline** 0.8.15 (76), revision `5fcf13d`. [Build 76 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5. Walking included both stride transfers. Next priority is character faces and hair. Signed installation and hardware testing remain open.
 
+**Current candidate** 0.8.16 (77) updates the three character silhouettes and bucket hats from the private reference.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
@@ -352,3 +354,10 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - [Run 47083924472](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472) at `5fcf13d20607834781f3edfdc3d38d92f1423d27` passed 81 Swift tests and both iOS builds. All 12 gameplay receipts passed on an iPhone 16 Pro simulator running iOS 18.5. Walking reported two moving companions and two stride transfers. Driving reported three seated rigs. Boarding and Alighting both reached full door opening. The eight standard scenarios had a simulator setup median of 4,129.5 ms (range 3,664–7,817 ms), compared with 4,300 ms in build 75. This is scene setup across separate CI runs.
 - Verified the [unsigned device IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47083924472/artifacts/15706663902), SHA-256 `84fff4b73c932a27c1768b021b23c8d87608910d475af01050344dd1d6163c88`, ZIP CRCs, 0.8.15 (76), ARM64 header and byte identity of all three characters, their fit data and the Mustang. At the two test speeds, the largest calculated midstance speed discrepancy across the sampled feet fell from 13.45% to 1.52% walking and from 26.07% to 0.80% running. These are calculations from local animation samples.
 - Stage estimates are 95/71/80/93/75/85/61, equal-weight mean 80.00%. Next character work is facial appearance and hair with private references, then contact at the doors and seats. Real-device ground contact, AltStore installation and performance remain open. One agent. Exact credit usage unavailable.
+
+## 0.8.16 (77) — Three silhouettes and reference bucket hats
+
+- Used the private front reference for garment cuts and soft hats. Danya is slim, Roma has a fuller waist, and Tolik has a sturdier chest. Rest-pose shirt widths at 58% of body height are 35.2, 43.9 and 38.3 cm respectively. These describe the meshes only. Pelvis, lower body and facial geometry keep their existing fit.
+- Reshaped the three brim profiles and crown folds independently. The hats have a stitched yellow brim, closed crown and dark lining with a joined 1.5 mm rim. Danya and Tolik have distinct original embroidered marks, Roma's brim turns up in front. Each hat uses its existing material slots, two independently named 512² maps and 334 additional triangles. The three USDZs together are smaller than the originals. Source and asset provenance are recorded in ASSETS.md.
+- Targeted OpenUSD comparison passed for all three rigs. All authored animation samples, skeleton and facial blendshape data match build 76. Joint world coordinates at the six clip starts and both door endpoints agree. Original vertex weights match byte for byte and each lining point inherits its source brim weights. All face/material partitions, UV and normal lengths, texture paths, archive CRCs and 64-byte USDZ member alignments passed. The new colour and normal maps replace the two prior hat maps in each package.
+- Remaining reference work includes glasses, faces, hair, shirt details and physical-device review in motion and in the Mustang. The source photo stays private. iOS integration pending. One agent; exact credit usage unavailable.
