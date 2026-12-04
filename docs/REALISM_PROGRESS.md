@@ -1,21 +1,21 @@
 # Mini Street City — checkpoint
 Updated: 2026-12-04
 
-**Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Next priority is eyewear, faces and visible hair from the private reference. Signed installation and hardware testing remain open.
+**Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. Likeness requires owner review.
+**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. The local resource preview uses the verified build 77 executable. GitHub billing prevented a new iOS job from starting. Likeness requires owner review.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 73% | Eyewear, faces, hair, visual review of foot contact in motion and at the seats and doors |
+| 2. Characters | 73% | Review the current portraits, shirt and pack fit, and skinning at seats and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate: 562 / 7 = **80.29%**. The two-point increase for characters reflects the three fitted silhouettes, lined hats, studio review and successful import into gameplay.
+Planning estimate: 562 / 7 = **80.29%**. The build 77 estimate is held pending owner review and build 78 simulator acceptance.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -371,3 +371,7 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - Sculpted cheeks, jawline, chin, nose and mouth separately for each rig. Registered CC0 facial controls include the jaw, lips, eyelids and teeth. Added Danya's dark everyday frames with transparent lenses, Roma's curved red-orange reflective sunglasses and shorter fringe. Tolik has uncovered eyes. Reshaped the sleeves, collar, side seams and hem, painted separate shirt artwork, and refitted the backpacks. Sewn webbing and adjustment hardware follow the actual shirt geometry. Tolik has a diagonal shoulder strap.
 - Checked three offline USDZ packages. The complete skeleton and animation samples match build 77. Shape-target data was refitted for the new faces. All previous joint positions at eight sampled times agree. Material partitions, resource paths, normals, UVs, weight sums, CRCs and USDZ member alignment passed. Triangle counts are 59,998 for Danya, 59,468 for Roma and 53,434 for Tolik. The former counts were 54,730, 54,224 and 50,670 respectively. Additional geometry belongs to the visible eyewear, straps and hardware.
 - Owner acceptance of the revised likeness, seated garment contact, actual iPhone installation and device measurements remain open. Keep the current planning percentages pending visual review. One agent. Exact credit use unavailable.
+
+- Visually reviewed the packaged models from the front, head close-up, full height and from behind in Blender. This is an art preview. The facial likeness and fabric drape remain provisional. Ran all 81 GameCore tests on Linux with zero failures.
+- [Run 47289452937](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47289452937), job 144894053887, stopped before any steps ran. GitHub's check annotation cites a failed account payment or a spending limit. Build 78 has no new Xcode or simulator result. Resume the single iOS workflow after runner access returns; check walking, seated and both door scenarios in particular.
+- Locally assembled an unsigned 0.8.17 (78) resource preview from the verified unsigned 0.8.16 (77) IPA. No game source changed. Its ARM64 executable is byte-identical (SHA-256 `5fb95b8c0a3f4b4eb0cff7fcab709eb64934953d7ce0e19e8cdbe5d1ab5bb439`). Verified every package member, original permissions, lack of signature, archive CRCs, the new models against commit `236086f10153145b2c80e8181cef990c84c05fa1`, and both version fields. The only changed members are the three character archives and Info.plist. Preview size 37,466,958 bytes, SHA-256 `2134e252dc94dc277330a3a1a6bb85fddb70fd20a718ffa351de290aa44df978`. Actual installation and hardware performance remain open.
