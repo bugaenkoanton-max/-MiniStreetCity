@@ -3,19 +3,19 @@ Updated: 2026-12-04
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. The local resource preview uses the verified build 77 executable. GitHub billing prevented a new iOS job from starting. Likeness requires owner review.
+**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. The local resource preview uses the verified build 77 executable. GitHub billing prevented a new iOS job from starting. The owner rejected the likeness and torso shapes in this revision.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 73% | Review the current portraits, shirt and pack fit, and skinning at seats and doors |
+| 2. Characters | 70% | Individually sculpt the three faces. Fit Roma’s and Tolik’s garments to their bodies and seat poses, including sleeves, waistband and straps |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate: 562 / 7 = **80.29%**. The build 77 estimate is held pending owner review and build 78 simulator acceptance.
+Planning estimate: 559 / 7 = **79.86%**. Character work returns to its pre-portrait planning estimate following the owner’s rejection. The accepted simulator baseline is build 77.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -375,3 +375,11 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - Visually reviewed the packaged models from the front, head close-up, full height and from behind in Blender. This is an art preview. The facial likeness and fabric drape remain provisional. Ran all 81 GameCore tests on Linux with zero failures.
 - [Run 47289452937](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47289452937), job 144894053887, stopped before any steps ran. GitHub's check annotation cites a failed account payment or a spending limit. Build 78 has no new Xcode or simulator result. Resume the single iOS workflow after runner access returns; check walking, seated and both door scenarios in particular.
 - Locally assembled an unsigned 0.8.17 (78) resource preview from the verified unsigned 0.8.16 (77) IPA. No game source changed. Its ARM64 executable is byte-identical (SHA-256 `5fb95b8c0a3f4b4eb0cff7fcab709eb64934953d7ce0e19e8cdbe5d1ab5bb439`). Verified every package member, original permissions, lack of signature, archive CRCs, the new models against commit `236086f10153145b2c80e8181cef990c84c05fa1`, and both version fields. The only changed members are the three character archives and Info.plist. Preview size 37,466,958 bytes, SHA-256 `2134e252dc94dc277330a3a1a6bb85fddb70fd20a718ffa351de290aa44df978`. Actual installation and hardware performance remain open.
+
+## 2026-12-04 — Owner rejected build 78 character art
+
+The owner reported similar faces, square torsos and an unconvincing backpack against the private group reference. Both rounds of edits retained a shared head shape and the same oversized shirt base. The frontal fit study used the existing Roma rig from game commit `236086f`, at the same pose, camera and lighting on both sides. It contains only renders of 3D assets. [Compare the two fits](media/Roma-shirt-fit-study.jpg).
+
+For a separate garment fitting, the upper connected piece of MakeHuman’s CC0 `male_casualsuit06` supplied 5,456 shirt triangles, UVs, a cloth normal map and skinning. The first fitting exposed missing upper-arm skin below the old sleeves. The second restored 688 skin triangles in the arm and neck region, adjusted the sleeves and hem and carried over the lower-front print. It removed the bulge at the old hem but left visible gaps at the sleeve openings, floating lower webbing and a shorts drawstring intersecting the shirt. The fitted sample fails visual acceptance. Game resources and IPA remain at their previous versions.
+
+The next art task is a manually fitted Roma torso with the shorts, arms and straps visible together, followed by a reference-led head sculpt. Inspect the neutral and bent-arm poses before replacing a game asset. Existing faces and the hat profile also need work. Validation for this study was a Blender studio comparison. The last simulator validation remains build 77. The build 78 GitHub runner was blocked by account billing. One agent worked on the study. Exact credit usage is unavailable.
