@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current art source is `236086f`, version 0.8.17 (78). The three portraits, shirt contours, glasses, backpacks and sling strap have been revised after the owner's rejection of build 77. Inspect the new models at face and full-body scale before accepting likeness. The local resource-only IPA reuses the verified build 77 executable. All 81 Linux tests and three offline USDZ checks passed. The [build 78 job](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47289452937) never acquired a runner due to the GitHub billing gate. The last successful simulator baseline is the [build 77 iOS run](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627). Next integration step is one iOS run with the revised characters, followed by inspection of clothing and straps at the car seats. Keep private references outside the repository.
+Current art version is 0.8.18 (79). The owner rejected the build 78 portraits. Roma’s fitted jersey and arm/strap corrections are in the game USDZ. OpenUSD compatibility checks, a Blender comparison in three poses and 81 Linux tests passed. The resource-only IPA reuses the verified build 77 executable. The [build 78 job](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47289452937) was blocked by GitHub billing. [Build 77](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) remains the last verified simulator baseline. Review Roma at the car seat and doors in RealityKit. The next visual task is his individual head sculpt. Keep the private photo outside the repository.
 
 ## When to transfer
 

@@ -3,12 +3,12 @@ Updated: 2026-12-04
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. The local resource preview uses the verified build 77 executable. GitHub billing prevented a new iOS job from starting. The owner rejected the likeness and torso shapes in this revision.
+**Current art revision** 0.8.18 (79) updates Roma’s jersey, exposed arm skin and backpack webbing. Four studio views of the bundled asset cover the idle, running and passenger poses. The local resource-preview IPA reuses the build 77 ARM64 executable. Portrait likeness is still rejected. The most recent verified iOS and simulator build is 77.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 70% | Individually sculpt the three faces. Fit Roma’s and Tolik’s garments to their bodies and seat poses, including sleeves, waistband and straps |
+| 2. Characters | 70% | Individually sculpt the three faces. Fit Tolik’s torso and review Roma’s clothing at the actual car seat and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
@@ -383,3 +383,12 @@ The owner reported similar faces, square torsos and an unconvincing backpack aga
 For a separate garment fitting, the upper connected piece of MakeHuman’s CC0 `male_casualsuit06` supplied 5,456 shirt triangles, UVs, a cloth normal map and skinning. The first fitting exposed missing upper-arm skin below the old sleeves. The second restored 688 skin triangles in the arm and neck region, adjusted the sleeves and hem and carried over the lower-front print. It removed the bulge at the old hem but left visible gaps at the sleeve openings, floating lower webbing and a shorts drawstring intersecting the shirt. The fitted sample fails visual acceptance. Game resources and IPA remain at their previous versions.
 
 The next art task is a manually fitted Roma torso with the shorts, arms and straps visible together, followed by a reference-led head sculpt. Inspect the neutral and bent-arm poses before replacing a game asset. Existing faces and the hat profile also need work. Validation for this study was a Blender studio comparison. The last simulator validation remains build 77. The build 78 GitHub runner was blocked by account billing. One agent worked on the study. Exact credit usage is unavailable.
+
+## 2026-12-04 — Roma’s fitted jersey in 0.8.18 (79)
+
+The previous fitting report is in `580a0be`. Build 79 replaces the oversized shirt on Roma’s bundled animated mesh with the fitted upper part of MakeHuman’s CC0 casualsuit06. Exposed arm skin shares seam vertices with the original body. The sleeves use weights transferred from the underlying arms. Backpack bands trace the shirt and their ends attach to the bag. The lower-front print uses the new cloth UV layout and the authored fabric normal map. The shorts cord was fully covered by the untucked hem and its external geometry was removed.
+
+- Imported the packaged USDZ in Blender and inspected the idle pose from front and rear, running at 14.4 s and the seated passenger at 21.4 s. In these samples the sleeve openings are continuous, the cord does not break the shirt surface and the refitted webbing follows the torso. [Front and seated comparison](media/Roma-jersey-build79.jpg)
+- OpenUSD checks matched every skeleton and animation attribute and time sample, all four nonzero facial deformation channels, and eight joint trajectory samples against build 78. All texture references resolved, skin weights normalized, material subsets partitioned every face and all ZIP entries had 64-byte alignment. From 78 to 79, Roma goes from 59,468 to 60,052 triangles, 35,288 to 35,246 stored vertices and 11,246,854 to 11,010,467 USDZ bytes. No device FPS or memory measurement.
+- Linux GameCore passed all 81 tests. The local unsigned IPA for AltStore is 37,395,864 bytes, SHA-256 `7526cdf1bd11b5f97917969ab705327b7c278b195c16f4c04f43e621490d8a1d`. Verified the archive members, CRC, file permissions, included character resources, Info.plist version and executable hash against the build-77 baseline; no in-game code changed. Signed installation, gameplay on iOS and device profiling for 79 remain open.
+- Stage 2 remains at 70%, overall 79.86%. Next art task is an individual head sculpt for Roma; Tolik’s torso, the other portraits and contact in the actual Mustang also remain open. One agent. Exact Codex credit usage is unavailable.
