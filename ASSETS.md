@@ -109,3 +109,11 @@ The USDZ is 2,617,213 bytes, with 20,150 triangles, 41 mesh batches, 15 PBR fini
 The source meshes and animation licences above also apply to the three revised characters. The project authored the torso fit, brim lining, stitching, original small embroidery and cotton maps. The user supplied a private visual reference. The repository and the game contain no part of that photograph.
 
 To reproduce the finishing pass, use Python with OpenUSD 26.11, NumPy and Pillow. Run `python Tools/Realism/fit-character-outfits.py <original-character-directory> <output-directory>` on the three USDZs from build 76 (revision `5fcf13d`). Use the resulting three offline USDZs with their existing fit file. The pass reuses the source head weights, material slots, skeleton, face targets and clips. Each character has a separately named 512 × 512 colour map and tangent-space normal map for the hat.
+
+## Build 78 character portraits and clothing
+
+The project authored the facial and garment fitting, eyewear geometry, backpack and sling webbing, hardware, and shirt prints. The original Ara/MakeHuman mesh, material and animation credits above still apply. The reference photograph is excluded from source and shipped assets.
+
+Run `python Tools/Realism/sculpt-character-portraits.py <build-77-character-directory> <output-directory>`. This offline tool uses OpenUSD 26.11, NumPy, SciPy, Pillow, and DejaVu Sans Condensed Bold for the rasterized shirt lettering. The font is available under the [DejaVu fonts licence](https://dejavu-fonts.github.io/License.html). No font files ship in the app.
+
+`character-expression-offsets.npz` contains sparse vertex indices and offsets in integer micrometres derived from the pinned MakeHuman CC0 expression units through Ara. The combined source targets are jawOpen, mouthUpperUp and bilateral eyeSquint, mixed separately for the three exported rigs. Source vertices were matched in the mesh bind frame within 0.05 mm. The final expression strengths and original jaw, cheek, chin and nose sculpt are in the fitting tool.

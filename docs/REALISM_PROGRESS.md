@@ -1,7 +1,9 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-03
+Updated: 2026-12-04
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Next priority is eyewear, faces and visible hair from the private reference. Signed installation and hardware testing remain open.
+
+**Current art revision** 0.8.17 (78) addresses the owner's rejection of the build 77 faces, torso shape and backpack. Likeness requires owner review.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -362,3 +364,10 @@ Local source snapshot: `984a4de`. Monster jeep integration checkpoint: `4639584`
 - Reviewed the updated USDZs in two Blender studio renders from the front and below the brim. A direct skinned-vertex comparison against build 76 at 21, 23, 28.9 and 35.9 seconds found identical coordinates for the 3,622 hand-weighted skin vertices and 7,324 shoe vertices in each character.
 - [Integration run 47120780627](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) at `2e1fdd44dc0e9e0a025491009bf54ad3341b07f7` passed 81 Swift tests, both iOS builds and all 12 iPhone 16 Pro simulator fixtures on iOS 18.5. Walking logged both stride transfers; Driving logged three seated rigs. Median setup for the eight standard scenarios was 4,276 ms against 4,129.5 ms for build 76, across separate CI runs. Real-device timing remains open.
 - Verified SHA-256 `b1b3d5e4620e0424a1cd0c94553134fb03244496bbca4419d6241c470dd1be65` for the [unsigned IPA](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627/artifacts/15731631093), ZIP integrity, version/build, ARM64 executable and the exact bytes of the three updated models, their fit data and the Mustang. The IPA is 37,255,158 bytes. Estimates 95/73/80/93/75/85/61. One agent. Exact credits unavailable.
+
+## 0.8.17 (78) — Face, garment and backpack revision
+
+- The owner rejected the build 77 resemblance. Reviewed the actual preceding portrait against the private group photo. The three faces shared the same tight mouth and lower-face outline. The oversized sleeves exaggerated the shoulder width and the shoulder straps on the dark and white shirts partly disappeared into the fabric.
+- Sculpted cheeks, jawline, chin, nose and mouth separately for each rig. Registered CC0 facial controls include the jaw, lips, eyelids and teeth. Added Danya's dark everyday frames with transparent lenses, Roma's curved red-orange reflective sunglasses and shorter fringe. Tolik has uncovered eyes. Reshaped the sleeves, collar, side seams and hem, painted separate shirt artwork, and refitted the backpacks. Sewn webbing and adjustment hardware follow the actual shirt geometry. Tolik has a diagonal shoulder strap.
+- Checked three offline USDZ packages. The complete skeleton and animation samples match build 77. Shape-target data was refitted for the new faces. All previous joint positions at eight sampled times agree. Material partitions, resource paths, normals, UVs, weight sums, CRCs and USDZ member alignment passed. Triangle counts are 59,998 for Danya, 59,468 for Roma and 53,434 for Tolik. The former counts were 54,730, 54,224 and 50,670 respectively. Additional geometry belongs to the visible eyewear, straps and hardware.
+- Owner acceptance of the revised likeness, seated garment contact, actual iPhone installation and device measurements remain open. Keep the current planning percentages pending visual review. One agent. Exact credit use unavailable.
