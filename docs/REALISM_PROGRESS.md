@@ -1,14 +1,14 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-04
+Updated: 2026-12-05
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current art revision** 0.8.18 (79) updates Roma’s jersey, exposed arm skin and backpack webbing. Four studio views of the bundled asset cover the idle, running and passenger poses. The local resource-preview IPA reuses the build 77 ARM64 executable. Portrait likeness is still rejected. The most recent verified iOS and simulator build is 77. [Build 79 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185) stopped before its first step.
+**Current art revision** 0.8.19 (80) fits Roma’s lower face and adds a smile driven by the existing gameplay clips. The actual USDZ has been reviewed from the front and at three quarters, with the glasses worn and hidden. The local IPA uses the verified build-77 executable. Build 77 is the last simulator baseline. GitHub billing stopped the previous two iOS jobs. Roma’s likeness still needs owner review.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 70% | Individually sculpt the three faces. Fit Tolik’s torso and review Roma’s clothing at the actual car seat and doors |
+| 2. Characters | 70% | Review Roma’s portrait. Sculpt Danya and Tolik, fit Tolik’s torso, and check clothing at the actual car seat and doors |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
@@ -394,3 +394,12 @@ The previous fitting report is in `580a0be`. Build 79 replaces the oversized shi
 - Stage 2 remains at 70%, overall 79.86%. Next art task is an individual head sculpt for Roma; Tolik’s torso, the other portraits and contact in the actual Mustang also remain open. One agent. Exact Codex credit usage is unavailable.
 
 The [iOS workflow for game commit `fbb3a03`](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185) completed with zero steps in job 145400193546. GitHub reported a failed account payment or a spending limit. Xcode and the simulator did not start. The separate local IPA contains exactly two changed members relative to the build-78 preview: `Info.plist` and `roma.usdz`. The latter matches the committed bytes.
+
+## 2026-12-05 — Roma’s lower face and smile in 0.8.19 (80)
+
+The character in `fbb3a03` provided the body and animation baseline. The new model shapes the upper cheeks, rounds the lower jaw into the chin and separates the relaxed mouth from the smile. The lip corners rise around the upper incisors. The smile follows the existing expression curve in the six gameplay clips, including its strongest pulse while seated. The central teeth are covered at rest. The CC0 dental atlas was regraded and reduced to 512². [Same-camera portrait comparison of builds 79 and 80](media/Roma-portrait-build80.jpg)
+
+- Reviewed the exported USDZ in Blender with the same lighting as the build-79 control. Checked an idle frame and the passenger smile at 24 s, from the front and three quarters and with the glasses hidden for inspection. A geometric test in the bind frame sampled 13 frontal columns across the central incisors at 0.25 mm intervals. Median exposed heights at rest were 0 mm for both arches. The smile exposed 5.5 mm of the upper arch and 0 mm of the lower arch. These measurements describe this mesh and do not measure resemblance.
+- Verified all skeleton and joint animation samples and all non-smile facial channels against build 79. Eight sampled joint trajectories matched exactly. Geometry outside the facial subset, indices, UVs and skin weights matched. Both versions have 69 joints, 35,246 vertices and 60,052 triangles. Roma’s USDZ changed from 11,010,467 to 10,195,416 bytes. All textures resolved; ZIP CRCs and USDZ 64-byte member alignment passed. Rebuilt the model from the tracked fitting inputs and compared the contents of every member to the reviewed package.
+- All 81 GameCore tests passed on Linux. Local AltStore resource-preview IPA: 36,877,871 bytes, SHA-256 `21538151a5bbf9562a5ce75f15646d11aa68a777946b751c17442f82b9d6d44d`. Verified the ARM64 executable, archive CRCs, permissions, resource contents and both version fields. Compared with the build-79 preview, only `Info.plist` and `roma.usdz` changed.
+- Build 80 has no fresh Xcode, simulator or iPhone result. The last branch iOS job remains [build 79](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185). It stopped before the first step with the same payment/spending-limit condition as 78. No third job was dispatched. Device installation, performance, actual seat contact and owner likeness review remain open. Character estimate stays at 70%, overall 79.86%. Next bounded art task is Danya’s head; Tolik’s portrait and torso remain open. One agent. Exact credit usage unavailable.
