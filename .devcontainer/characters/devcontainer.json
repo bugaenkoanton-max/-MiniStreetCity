@@ -1,11 +1,11 @@
 {
-  "name": "MiniStreetCity — character workbench",
+  "name": "MiniStreetCity — character studio",
   "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
   "hostRequirements": {
     "cpus": 2,
     "memory": "4gb"
   },
-  "postCreateCommand": "bash Tools/Realism/character-workbench.sh setup && bash Tools/Realism/codespace-blender-retry.sh",
+  "postCreateCommand": "bash Tools/Realism/character-studio-start.sh",
   "customizations": {
     "vscode": {
       "extensions": []
