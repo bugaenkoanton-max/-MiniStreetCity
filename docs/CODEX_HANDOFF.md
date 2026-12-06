@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current art version is 0.8.19 (80). Roma now has a fitted lower face and an animated smile, on the jersey and body from `fbb3a03`. The shipped USDZ passed geometry, skeleton, expression and texture checks; all 81 Linux tests passed. The local IPA uses the verified build-77 executable. [Build 79 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185) could not start due to the GitHub billing condition also seen on build 78. There is no new iOS or hardware result for build 80. Review Roma’s likeness and seat contact. The next bounded sculpt is Danya; Tolik’s head and torso remain outstanding. Keep the private photo outside the repository.
+Current art version is 0.8.20 (81). Roma wears the refitted bucket hat, original textured fringe and reshaped mirrored glasses over the build-80 face. Compare the [two packaged models](media/Roma-headwear-build81.jpg). The head rig and expression animation passed targeted checks. The local unsigned IPA uses the verified build-77 executable. The GitHub billing condition stopped iOS jobs for 78 and 79 before Xcode ran. Start the next portrait pass with the width of Roma’s smile and visible upper teeth in the seated pose. Danya, Tolik and the in-car contact check still need work. Keep the owner’s reference photos private.
 
 ## When to transfer
 
