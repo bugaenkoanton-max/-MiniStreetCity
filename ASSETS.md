@@ -135,3 +135,9 @@ The underlying head fit used the MakeHuman round-head, outer/inner-cheek volume,
 MiniStreetCity authored the revised cloth and eyewear fit. The fringe restores part of MakeHuman’s CC0 `short03` hair from `ara3d-data@1.2.0`, using its UVs, the existing hair atlas and the same head joint as the bundled hair. The pinned data collection credits Data Collection AB, Joel Palmius and Jonas Hauquier. The source patch contains mesh and UV data. The studio comparison contains only game models. [Pinned Ara source](https://github.com/olatunde85/3d-gen/tree/7c9659bab056642ccb79c5bdf5be09067ecb4803) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 To reproduce, export `MiniStreetCity/roma.usdz` from revision `d9a824b` and run `python Tools/Realism/fit-roma-headwear.py /path/to/build80/roma.usdz /path/to/output/roma.usdz` with NumPy and OpenUSD. The script checks the input SHA-256 and reads `roma-fringe.npz` from the same directory as the script.
+
+## Build 82 — Roma’s dental fit and smile
+
+The upper crowns and gum are fitted directly on the existing CC0 MakeHuman dental mesh. MiniStreetCity authored the placement and the local lip and cheek adjustments. The build-80 enamel texture is reused. The comparison contains game models.
+
+From the project root use NumPy and OpenUSD with `python Tools/Realism/fit-roma-smile.py /path/to/build81/roma.usdz /path/to/output/roma.usdz`. The input is the bundled asset from `da7b33a`. The script uses the existing head joint assignments to locate the upper dental arch and keeps each crown rigid.

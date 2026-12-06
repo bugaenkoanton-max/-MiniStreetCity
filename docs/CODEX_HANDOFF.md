@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current art version is 0.8.20 (81). Roma wears the refitted bucket hat, original textured fringe and reshaped mirrored glasses over the build-80 face. Compare the [two packaged models](media/Roma-headwear-build81.jpg). The head rig and expression animation passed targeted checks. The local unsigned IPA uses the verified build-77 executable. The GitHub billing condition stopped iOS jobs for 78 and 79 before Xcode ran. Start the next portrait pass with the width of Roma’s smile and visible upper teeth in the seated pose. Danya, Tolik and the in-car contact check still need work. Keep the owner’s reference photos private.
+Current art version is 0.8.21 (82). Roma’s upper dental fit and local smile shape were revised on top of the build-81 hat, fringe and glasses. The packaged model passed rig, animation and texture checks. The comparison includes a close view of the actual seated smile. [Compare models](media/Roma-smile-build82.jpg). The preview IPA reuses the verified build-77 executable. GitHub billing stopped the previous two iOS runner jobs. Pending owner review of Roma, the next focused character task is Danya’s individual face and optical frames using the private group reference. Tolik’s head and torso and the in-car contact checks remain open.
 
 ## When to transfer
 
