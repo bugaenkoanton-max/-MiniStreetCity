@@ -1,0 +1,14 @@
+{
+  "name": "MiniStreetCity — character workbench",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.11-bookworm",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "4gb"
+  },
+  "postCreateCommand": "bash Tools/Realism/codespace-character-start.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": []
+    }
+  }
+}
