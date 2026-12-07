@@ -1,21 +1,21 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-06
+Updated: 2026-12-07
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current art revision** 0.8.21 (82) fits Roma’s upper teeth, gum line and smile over the build-81 portrait. The visible upper enamel now spans 47.75 mm in the seated studio view, up from 33.25 mm. See the [same-pose portrait and mouth comparison](media/Roma-smile-build82.jpg). The unsigned IPA uses the build-77 executable. Owner review and an iPhone playtest remain open.
+**Current game revision** 0.8.22 (83) changes the boss walking animation. Linux tests and an offline forward-skinning comparison with the build-82 rig passed. A new iOS executable and IPA are pending. Build 82 is the most recent packaged art preview. The owner has closed further player-character art work.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
-| 2. Characters | 70% | Review Roma’s portrait. Sculpt Danya and Tolik, fit Tolik’s torso, and check clothing at the actual car seat and doors |
+| 2. Characters | 70% | Owner paused character work at build 82. Likeness and in-car contact remain unverified |
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
-| 6. Boss visuals and destruction | 85% | Unobstructed in-game gait, ground contact and full attack/defeat review |
+| 6. Boss visuals and destruction | 86% | Verify turning and contact through attacks and defeat in RealityKit and on iPhone |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate: 559 / 7 = **79.86%**. Character work returns to its pre-portrait planning estimate following the owner’s rejection. The accepted simulator baseline is build 77.
+Planning estimate across the seven stages is 560 / 7 = **80.00%**. Stage 6 gained one point for measured straight-line foot contact on the shipped mesh. Build 77 is still the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -442,3 +442,12 @@ The starting revision was `da7b33a`. Inspecting the original upper crowns and gu
 - Rebuild of the first Codespace created an additional local commit while remote setup updates advanced the same branch. Owner screenshots show 2 incoming and 1 outgoing commit and a separate untracked file. No reset, forced push, discard or deletion performed. Existing workspace preserved; no further synchronization requested. Ordinary chat cannot execute commands inside it or create/stop Codespaces directly. Current local sandbox lacks bpy/pxr and external DNS resolution; no verified free remote compute quota.
 - Created independent `character-studio` branch with direct Blender setup (bypassing the failed apt gate), fixed-camera before/after portrait render of actual USDZ files (`bccf839`), one-shot startup/result publisher (`4f84cfa`), and updated devcontainer (`3588c92`). Source checkout never receives result commits: alternate Git index and commit-tree publish a new uniquely named `character-studio-results/*` ref, no forced push or pull. Source candidate SHA-256 is pinned. No automated polling or paid service activated. New startup and render remain unexecuted and unverified; a user-authorized Codespace launch with free quota is required, or another authorized runtime. Keep old Codespace data intact; stop idle compute through GitHub UI to limit consumption.
 - Game build 82 unchanged, last iOS validation build 77. Estimates remain 95/70/80/93/75/85/61, mean 79.86%. Codex/Work used 0. Next review actual Danya render and fit before integrating, then continue face and hair and Tolik. No likeness claimed.
+
+## 2026-12-07 — Boss foot contact in 0.8.22 (83)
+
+The game baseline is `aad1cfc`. Concurrent work through `9f55702` added character workbench files outside the app. The previous thigh swing and knee bend allowed a loaded sole to slide several metres along the street. The imported model now solves both leg chains from its bind-pose lengths. Each foot spends 60% of a stride supporting the body, with rearward travel equal to the root’s forward travel on a straight road. The swing follows a smooth return arc. A 0.2 s blend engages the gait or settles the legs on stopping or attacking. The change is confined to game presentation.
+
+- Built and ran the Linux GameCore suite from a fresh scratch directory. All 83 tests passed, including two new tests for the bundled left/right rig, stance, swing, alternating support, stopping and restarting. The two edited RealityKit Swift files passed a syntax parse. The Apple SDK is absent on this machine.
+- Compared 513 sampled poses across two straight 6.4 m cycles. For the new gait, the sampler used the compiled Swift leg solver. Applied forward skinning to the packaged USDZ’s 828 vertices below 0.65 m at rest and the exported sole markers, including the scene’s ground correction. Across a continuous stance, peak longitudinal span of the three lowest vertices on each foot fell from 3.797 m (left) and 3.724 m (right) to under 0.001 m on either side. Peak clearance of the lowest sole vertex during swing rose from 0.038 m to 0.720 m. At least one foot remained on the ground to numerical precision. This covers steady forward travel on a level plane. Turning, starts/stops in the scene, attacks, defeat and device performance still need runtime review.
+- No art resources or mission rules changed. Build 83 requires a new executable. The last iOS workflow run is [build 79](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185), blocked by GitHub billing before Xcode ran, as was build 78. No further job was dispatched. There is no build-83 IPA. The build-82 asset preview predates the gait change.
+- The next bounded task is grounded turns, especially the transition from walking into a stationary attack. The owner ended further player-character work. No character files were edited. Stage 6 is estimated at 86%, overall 80%. One agent. Exact credit usage unavailable.

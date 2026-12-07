@@ -36,7 +36,7 @@ final class CityScene {
     private var layout: CityLayout
     private lazy var bossRig = BossRig()
     private var boss: Entity { bossRig.root }
-    private var bossTravel: Float = 0
+    private var bossGait = BossVisualMotion.Gait()
     private var previousBossPosition: SIMD2<Float>?
     private var renderedBossYaw: Float?
     private var buildingEntities: [Int: Entity] = [:]
@@ -670,7 +670,7 @@ final class CityScene {
         bossVisualAttack = nil
         bossRig.setChargeBand(0)
         bossDefeatProgress = 0
-        bossTravel = 0
+        bossGait = BossVisualMotion.Gait()
         previousBossPosition = nil
         renderedBossYaw = nil
         lastBossPlayerStrike = 0
@@ -719,10 +719,7 @@ final class CityScene {
         }
         boss.isEnabled = mission.health > 0 || mission.outcome == .won
         boss.position = world(mission.position, y: -bossDefeatProgress * 1.1)
-        if mission.isMoving, let previousBossPosition {
-            let distance = simd_distance(mission.position, previousBossPosition)
-            bossTravel = (bossTravel + min(distance, 1)).truncatingRemainder(dividingBy: BossVisualMotion.gaitCycleMeters)
-        }
+        let travel = previousBossPosition.map { simd_distance(mission.position, $0) } ?? 0
         previousBossPosition = mission.position
         let yaw = renderedBossYaw ?? mission.yaw
         let yawError = (mission.yaw-yaw).remainder(dividingBy: 2 * .pi)
@@ -767,11 +764,14 @@ final class CityScene {
             }
         }
         previousBuildingHealth = mission.buildings.map(\.health)
+        let walking = mission.isMoving && mission.outcome == .playing &&
+            mission.warningPosition == nil && bossAttackPulse < 0.12
+        bossGait.advance(travel: travel, walking: walking, delta: delta)
         let pose = BossVisualMotion.pose(time: time, moving: mission.isMoving,
             warning: mission.warningPosition != nil, attack: bossVisualAttack, pulse: bossAttackPulse,
-            healthPercent: mission.healthPercent, defeated: bossDefeatProgress, distanceWalked: bossTravel)
+            healthPercent: mission.healthPercent, defeated: bossDefeatProgress, distanceWalked: bossGait.distance)
         boss.orientation = orientation(nextYaw) * simd_quatf(angle: pose.lean, axis: [1, 0, 0])
-        bossRig.apply(pose, time: time, tailAttack: bossVisualAttack == .tail ? bossAttackPulse : 0)
+        bossRig.apply(pose, gait: bossGait, time: time, tailAttack: bossVisualAttack == .tail ? bossAttackPulse : 0)
         if bossDefeatProgress == 0 { bossRig.plantFeet(relativeTo: root) }
         bossRig.setChargeBand(BossVisualMotion.chargeBand(impending: mission.impendingAttack,
             active: bossVisualAttack, pulse: bossAttackPulse, defeated: mission.outcome != .playing))

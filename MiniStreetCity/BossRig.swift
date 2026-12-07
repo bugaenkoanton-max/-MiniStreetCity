@@ -40,6 +40,15 @@ final class BossRig {
             let point: SIMD4<Float>
         }
 
+        private struct LegBinding {
+            let leg: BossVisualMotion.Leg
+            let right: Bool
+            let hip: Int
+            let knee: Int
+            let foot: Int
+        }
+
+        private let legs: [LegBinding]
         private let targets: [Target]
         private let indices: [String: Int]
         private let parents: [Int?]
@@ -96,6 +105,20 @@ final class BossRig {
                 let point = simd_inverse(world[index]) * position
                 anchors[name] = Anchor(joint: index, point: point)
             }
+            legs = try ["left", "right"].map { side in
+                guard let hip = indices["boss_\(side)_leg"],
+                      let knee = indices["boss_\(side)_knee"],
+                      let foot = indices["boss_\(side)_foot"],
+                      parents[knee] == hip, parents[foot] == knee else {
+                    throw ImportFailure.invalidRestPose
+                }
+                let thigh = bind[knee].translation
+                let shin = bind[foot].translation
+                guard let leg = BossVisualMotion.Leg(thigh: [thigh.y, thigh.z], shin: [shin.y, shin.z]) else {
+                    throw ImportFailure.invalidRestPose
+                }
+                return LegBinding(leg: leg, right: side == "right", hip: hip, knee: knee, foot: foot)
+            }
             self.targets = targets
             self.indices = indices
             self.parents = parents
@@ -123,6 +146,16 @@ final class BossRig {
         func rotate(_ name: String, by angle: Float, axis: SIMD3<Float>) {
             guard let index = indices[name] else { return }
             local[index].rotation = simd_quatf(angle: angle, axis: axis)
+        }
+
+        func poseLegs(_ gait: BossVisualMotion.Gait) {
+            let axis = SIMD3<Float>(1, 0, 0)
+            for binding in legs {
+                let pitch = binding.leg.pitches(offset: gait.footOffset(right: binding.right))
+                local[binding.hip].rotation = simd_quatf(angle: pitch.x, axis: axis)
+                local[binding.knee].rotation = simd_quatf(angle: pitch.y, axis: axis)
+                local[binding.foot].rotation = simd_quatf(angle: pitch.z, axis: axis)
+            }
         }
 
         func update() {
@@ -262,15 +295,13 @@ final class BossRig {
         }
     }
 
-    func apply(_ pose: BossVisualMotion.Pose, time: Float, tailAttack: Float) {
-        rotate("boss-left-leg", pose.stride)
-        rotate("boss-right-leg", -pose.stride)
-        let leftKnee = -max(0, pose.stride) * 0.55
-        let rightKnee = -max(0, -pose.stride) * 0.55
-        rotate("boss-left-knee", leftKnee)
-        rotate("boss-right-knee", rightKnee)
-        rotate("boss-left-foot", -(pose.stride + leftKnee) * 0.72)
-        rotate("boss-right-foot", (pose.stride - rightKnee) * 0.72)
+    func apply(_ pose: BossVisualMotion.Pose, gait: BossVisualMotion.Gait, time: Float, tailAttack: Float) {
+        if let skin {
+            skin.poseLegs(gait)
+        } else {
+            rotate("boss-left-leg", pose.stride)
+            rotate("boss-right-leg", -pose.stride)
+        }
         rotate("boss-left-arm", pose.armSwing)
         rotate("boss-right-arm", pose.armSwing - pose.stride * 0.4)
         rotate("boss-head", pose.head)

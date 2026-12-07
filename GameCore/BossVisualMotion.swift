@@ -4,6 +4,77 @@ import Foundation
 public enum BossVisualMotion {
     public static let gaitCycleMeters: Float = 6.4
 
+    /// Offsets are (height, fore/aft Z) in model space. Forward travel is -Z.
+    public struct Gait: Sendable {
+        public private(set) var distance: Float = 0
+        private var weight: Float = 0
+
+        public init() {}
+
+        public mutating func advance(travel: Float, walking: Bool, delta: Float) {
+            guard delta.isFinite, delta > 0 else { return }
+            if travel.isFinite, travel > 0 {
+                distance = (distance + travel).truncatingRemainder(dividingBy: gaitCycleMeters)
+            }
+            // Settle both feet when a strike or stop interrupts the stride.
+            let change = delta / 0.20
+            weight = walking ? min(1, weight + change) : max(0, weight - change)
+        }
+
+        public func footOffset(right: Bool) -> SIMD2<Float> {
+            guard weight > 0 else { return .zero }
+            let phase = (distance / gaitCycleMeters + (right ? 0.5 : 0))
+                .truncatingRemainder(dividingBy: 1)
+            let stance: Float = 0.60
+            let halfStep = stance * gaitCycleMeters / 2
+            if phase <= stance {
+                // One metre of rearward motion per metre the root travels forward.
+                return [0, (phase * gaitCycleMeters - halfStep) * weight]
+            }
+            let u = (phase - stance) / (1 - stance)
+            let eased = u * u * (3 - 2 * u)
+            // Position and velocity match the stance path at toe-off and landing.
+            let z = halfStep + gaitCycleMeters * ((1 - stance) * u - eased)
+            let lift = sin(.pi * u)
+            return SIMD2<Float>(0.72 * lift * lift, z) * weight
+        }
+    }
+
+    /// Two-link leg in the sagittal plane, calibrated from the imported bind pose.
+    public struct Leg: Sendable {
+        private let thighLength: Float
+        private let shinLength: Float
+        private let restHip: Float
+        private let restKnee: Float
+        private let restAnkle: SIMD2<Float>
+
+        public init?(thigh: SIMD2<Float>, shin: SIMD2<Float>) {
+            let a = hypot(thigh.x, thigh.y)
+            let b = hypot(shin.x, shin.y)
+            guard a.isFinite, b.isFinite, a > 0.001, b > 0.001 else { return nil }
+            thighLength = a
+            shinLength = b
+            restHip = atan2(-thigh.y, -thigh.x)
+            restKnee = (atan2(-shin.y, -shin.x) - restHip).remainder(dividingBy: 2 * .pi)
+            restAnkle = thigh + shin
+        }
+
+        /// Returns hip, knee and ankle pitch relative to bind. A level foot
+        /// keeps the sole-to-ankle offset constant throughout the support phase.
+        public func pitches(offset: SIMD2<Float>) -> SIMD3<Float> {
+            guard offset != .zero else { return .zero }
+            let ankle = restAnkle + offset
+            let reachSquared = ankle.x * ankle.x + ankle.y * ankle.y
+            let cosine = (reachSquared - thighLength * thighLength - shinLength * shinLength)
+                / (2 * thighLength * shinLength)
+            let bend = (restKnee < 0 ? -1 : Float(1)) * acos(min(1, max(-1, cosine)))
+            let hip = atan2(-ankle.y, -ankle.x)
+                - atan2(shinLength * sin(bend), thighLength + shinLength * cos(bend)) - restHip
+            let knee = bend - restKnee
+            return [hip, knee, -(hip + knee)]
+        }
+    }
+
     public struct Pose: Sendable {
         public let stride: Float
         public let lean: Float

@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current art version is 0.8.21 (82). Roma’s upper dental fit and local smile shape were revised on top of the build-81 hat, fringe and glasses. The packaged model passed rig, animation and texture checks. The comparison includes a close view of the actual seated smile. [Compare models](media/Roma-smile-build82.jpg). The preview IPA reuses the verified build-77 executable. GitHub billing stopped the previous two iOS runner jobs. Pending owner review of Roma, the next focused character task is Danya’s individual face and optical frames using the private group reference. Tolik’s head and torso and the in-car contact checks remain open.
+Current game version is 0.8.22 (83). The imported boss uses distance-based alternating support and a bind-pose leg solve. Offline skinning across two cycles measured under 1 mm of fore/aft slip in straight, steady motion. All 83 Linux tests passed. The next task is grounded turning into attacks. Player-character development was closed by the owner at build 82. The new gait requires a fresh iOS executable. Build 77 is the last simulator baseline and the GitHub runner billing blocker is still the most recent CI result.
 
 ## When to transfer
 
