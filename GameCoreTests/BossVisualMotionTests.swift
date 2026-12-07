@@ -129,6 +129,7 @@ final class BossVisualMotionTests: XCTestCase {
         let pose = BossVisualMotion.pose(time: 1,moving:true,warning:false,attack:nil,pulse:0,healthPercent:0,defeated:1)
         XCTAssertEqual(pose.stride,0)
         XCTAssertGreaterThan(pose.lean,1)
+        XCTAssertEqual(pose.fallPitch, pose.lean)
         XCTAssertTrue(BossVisualMotion.tailJoint(time:.nan,index:4,attack:.nan).isFinite)
         XCTAssertNotEqual(BossVisualMotion.tailJoint(time:1,index:0,attack:0),BossVisualMotion.tailJoint(time:1,index:4,attack:0))
     }

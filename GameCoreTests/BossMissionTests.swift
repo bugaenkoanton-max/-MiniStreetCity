@@ -111,7 +111,7 @@ final class BossMissionTests: XCTestCase {
     }
 
     func testFullDowntownMissionPreservesDamageAndTimeInvariants() {
-        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(position: $0.position) }
+        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(lot: $0) }
         var mission = BossMission(buildings: buildings)
         var observedHits = 0
         var destroyed = Set<Int>()
@@ -140,8 +140,73 @@ final class BossMissionTests: XCTestCase {
         XCTAssertEqual(mission.reward, 0)
     }
 
+    func testDowntownBossKeepsTurningClearanceUntilEveryFacadeFalls() {
+        let game = GameState(bossMissionEnabled: true, bossLoseAtTimeout: false)
+        guard var mission = game.bossMission else { return XCTFail("Missing downtown mission") }
+        let lots = CityLayout.downtown.buildings
+        var falling = [Int: Int]()
+        var closest = Float.infinity
+        var hitCount = 0
+        for tick in 0..<9600 {
+            let impacts = mission.advance(deltaTime: 0.1)
+            for hit in impacts {
+                hitCount += 1
+                if hit.destroyed { falling[hit.buildingIndex] = tick }
+            }
+            for (i, lot) in lots.enumerated() where mission.buildings[i].health > 0 ||
+                tick - (falling[i] ?? -100) < 12 {
+                var lower = lot.position - lot.size / 2 - SIMD2(repeating: 0.5)
+                var upper = lot.position + lot.size / 2 + SIMD2(repeating: 0.5)
+                if lot.landmark == .shop { lower.x = lot.position.x - lot.size.x / 2 - 1.6 }
+                if lot.landmark == .station { upper.x = lot.position.x + lot.size.x / 2 + 5.6 }
+                let x = max(0, lower.x - mission.position.x, mission.position.x - upper.x)
+                let z = max(0, lower.y - mission.position.y, mission.position.y - upper.y)
+                closest = min(closest, hypot(x, z))
+            }
+            if mission.outcome != .playing { break }
+        }
+        XCTAssertGreaterThanOrEqual(closest, 13)
+        XCTAssertEqual(mission.outcome, .lostCity)
+        XCTAssertEqual(hitCount, 10 * lots.count)
+    }
+
+    func testPursuitAlongFacadeCannotLeadBossThroughWall() {
+        let lot = BuildingLot(position: .zero, size: [20, 20], height: 15, style: 0)
+        var mission = BossMission(buildings: [.init(lot: lot)], position: [-25, -16])
+        let player = SIMD2<Float>(-16, -5)
+        // The player's sightline passes beside the west wall. The wide body cannot follow.
+        var chased = false
+        var hit = false
+        for _ in 0..<60 {
+            hit = !mission.advance(deltaTime: 0.1, playerPosition: player).isEmpty || hit
+            chased = mission.isPursuing || chased
+            let dx = max(abs(mission.position.x) - 10.5, 0)
+            let dz = max(abs(mission.position.y) - 10.5, 0)
+            XCTAssertGreaterThanOrEqual(hypot(dx, dz), 13)
+        }
+        XCTAssertTrue(chased)
+        XCTAssertTrue(hit)
+        XCTAssertEqual(mission.playerAttackSerial, 0)
+    }
+
+    func testUnsafeSpawnAndSweptCornerBetweenClearEndpoints() throws {
+        let game = GameState(bossMissionEnabled: true, bossStart: [-22, 20])
+        let mission = try XCTUnwrap(game.bossMission)
+        XCTAssertNotEqual(mission.position, [-22, 20])
+        for wall in mission.buildings {
+            let shape = try XCTUnwrap(wall.footprint)
+            XCTAssertFalse(shape.blocks(from: mission.position, to: mission.position))
+        }
+        let shape = BossBuildingFootprint(lot: .init(position: .zero, size: [10, 10], height: 9, style: 0))
+        let a = shape.upper + SIMD2<Float>(11.4, 6.5)
+        let b = shape.upper + SIMD2<Float>(6.5, 11.4)
+        XCTAssertFalse(shape.blocks(from: a, to: a))
+        XCTAssertFalse(shape.blocks(from: b, to: b))
+        XCTAssertTrue(shape.blocks(from: a, to: b))
+    }
+
     func testFullDowntownVictoryFreezesAndRewardsSurvivingCity() {
-        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(position: $0.position) }
+        let buildings = CityLayout.downtown.buildings.map { BossMission.Building(lot: $0) }
         var mission = BossMission(buildings: buildings)
         for _ in 0..<60 { _ = mission.advance(deltaTime: 1) }
         XCTAssertGreaterThan(mission.standingCount, 0)

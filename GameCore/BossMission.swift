@@ -31,12 +31,24 @@ public struct BossMission: Sendable {
     }
     public struct Building: Sendable {
         public let position: SIMD2<Float>
+        let footprint: BossBuildingFootprint?
+        fileprivate var blocksUntil: Float = 0
         public let maximumHealth: Int
         public private(set) var health: Int
         public init(position: SIMD2<Float>, health: Int = 100) {
+            self.footprint = nil
             self.position = position
             self.maximumHealth = max(1, health)
             self.health = max(1, health)
+        }
+        public init(lot: BuildingLot, health: Int = 100) {
+            footprint = BossBuildingFootprint(lot: lot)
+            position = lot.position
+            maximumHealth = max(1, health)
+            self.health = maximumHealth
+        }
+        func aimPoint(from point: SIMD2<Float>) -> SIMD2<Float> {
+            footprint?.closest(to: point) ?? position
         }
         fileprivate mutating func damage(_ amount: Int) { health = max(0, health - max(0, amount)) }
     }
@@ -66,6 +78,7 @@ public struct BossMission: Sendable {
     private var pursuitCooldown: Float = 0
     private var windupRemaining: Float = 0
     public let loseAtTimeout: Bool
+    private var elapsed: Float = 0
     private var attackClock: Float = 0
     private var attackIndex = 0
     /// Read-only cue for rendering an imminent building attack. Does not change cadence.
@@ -88,7 +101,7 @@ public struct BossMission: Sendable {
     public var reward: Int { baseReward + savedBuildingBonus }
     public init(buildings: [Building], position: SIMD2<Float> = SIMD2(0, -42), duration: Float = 600, health: Int = 100, loseAtTimeout: Bool = true) {
         self.buildings = buildings
-        self.position = position
+        self.position = BossBuildingFootprint.clearSpawn(position, among: buildings.compactMap(\.footprint))
         self.remainingTime = duration.isFinite ? max(0, duration) : 600
         self.maximumHealth = max(1, health)
         self.health = max(1, health)
@@ -108,7 +121,11 @@ public struct BossMission: Sendable {
         lastAttack = attack
         attackSerial += 1
         let impact = Impact(buildingIndex: index, attack: attack, destroyed: buildings[index].health == 0)
-        if impact.destroyed { targetIndex = nil; attackClock = 0 }
+        if impact.destroyed {
+            buildings[index].blocksUntil = elapsed + DestructionVisualPolicy.collapseDuration
+            targetIndex = nil
+            attackClock = 0
+        }
         evaluate()
         return impact
     }
@@ -121,6 +138,7 @@ public struct BossMission: Sendable {
         while time > 0, outcome == .playing {
             let step = min(time, 0.1)
             time -= step
+            elapsed += step
             remainingTime = max(0, remainingTime - step)
             evaluate()
             guard outcome == .playing else { break }
@@ -128,17 +146,17 @@ public struct BossMission: Sendable {
             if advancePursuit(step: step, playerPosition: playerPosition, visible: playerVisible) { continue }
             if targetIndex == nil {
                 targetIndex = buildings.indices.filter { buildings[$0].health > 0 }.min {
-                    squared(buildings[$0].position - position) < squared(buildings[$1].position - position)
+                    squared(buildings[$0].aimPoint(from: position) - position)
+                        < squared(buildings[$1].aimPoint(from: position) - position)
                 }
             }
             guard let target = targetIndex else { break }
-            let offset = buildings[target].position - position
+            let offset = buildings[target].aimPoint(from: position) - position
             let distance = sqrt(squared(offset))
             if distance > 0.001 { yaw = atan2(offset.x, -offset.y) }
-            let reach: Float = 13
-            if distance > reach {
-                isMoving = true
-                position += offset / distance * min(5 * step, distance - reach)
+            let reach: Float = buildings[target].footprint == nil ? 13 : BossBuildingFootprint.clearance + 0.05
+            if distance > reach + 0.001 {
+                _ = move(by: offset / distance * min(5 * step, distance - reach))
                 attackClock = 0
             } else {
                 attackClock += step
@@ -153,6 +171,16 @@ public struct BossMission: Sendable {
         }
         return impacts
     }
+    private mutating func move(by delta: SIMD2<Float>) -> Bool {
+        let next = position + delta
+        for wall in buildings where wall.health > 0 || elapsed < wall.blocksUntil {
+            if wall.footprint?.blocks(from: position, to: next) == true { return false }
+        }
+        position = next
+        isMoving = true
+        return true
+    }
+
     private mutating func finishPursuit() {
         isPursuing = false
         warningPosition = nil
@@ -194,8 +222,11 @@ public struct BossMission: Sendable {
         }
         if distance > 0.001 { yaw = atan2(offset.x, -offset.y) }
         if distance > 6 {
-            isMoving = true
-            position += offset / distance * min(phase.pursuitSpeed * step, distance - 6)
+            if !move(by: offset / distance * min(phase.pursuitSpeed * step, distance - 6)) {
+                // A visible player can fit through gaps narrower than the dinosaur.
+                finishPursuit()
+                return false
+            }
         } else {
             // Lock the warning area, giving players time to move out of danger.
             warningPosition = player

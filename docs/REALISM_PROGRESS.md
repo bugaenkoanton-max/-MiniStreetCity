@@ -3,7 +3,7 @@ Updated: 2026-12-07
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current game revision** 0.8.22 (83) changes the boss walking animation. Linux tests and an offline forward-skinning comparison with the build-82 rig passed. A new iOS executable and IPA are pending. Build 82 is the most recent packaged art preview. The owner has closed further player-character art work.
+**Current game revision** 0.8.23 (84) keeps the boss clear of downtown buildings during approach, pursuit, turns and collapse. The Linux mission suite and offline skinned-mesh checks are recorded below. An iOS executable, device verification and IPA are pending. The latest packaged art preview is build 82.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -12,10 +12,10 @@ Updated: 2026-12-07
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
-| 6. Boss visuals and destruction | 86% | Verify turning and contact through attacks and defeat in RealityKit and on iPhone |
+| 6. Boss visuals and destruction | 87% | Verify facade clearance and strike contact under RealityKit, and foot placement during turning |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 560 / 7 = **80.00%**. Stage 6 gained one point for measured straight-line foot contact on the shipped mesh. Build 77 is still the last simulator baseline.
+Planning estimate across the seven stages is 561 / 7 = **80.14%**. Stage 6 gained a point for the verified downtown obstacle and attack regression. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -451,3 +451,13 @@ The game baseline is `aad1cfc`. Concurrent work through `9f55702` added characte
 - Compared 513 sampled poses across two straight 6.4 m cycles. For the new gait, the sampler used the compiled Swift leg solver. Applied forward skinning to the packaged USDZ’s 828 vertices below 0.65 m at rest and the exported sole markers, including the scene’s ground correction. Across a continuous stance, peak longitudinal span of the three lowest vertices on each foot fell from 3.797 m (left) and 3.724 m (right) to under 0.001 m on either side. Peak clearance of the lowest sole vertex during swing rose from 0.038 m to 0.720 m. At least one foot remained on the ground to numerical precision. This covers steady forward travel on a level plane. Turning, starts/stops in the scene, attacks, defeat and device performance still need runtime review.
 - No art resources or mission rules changed. Build 83 requires a new executable. The last iOS workflow run is [build 79](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185), blocked by GitHub billing before Xcode ran, as was build 78. No further job was dispatched. There is no build-83 IPA. The build-82 asset preview predates the gait change.
 - The next bounded task is grounded turns, especially the transition from walking into a stationary attack. The owner ended further player-character work. No character files were edited. Stage 6 is estimated at 86%, overall 80%. One agent. Exact credit usage unavailable.
+
+## 2026-12-07 — Dinosaur clearance at downtown buildings in 0.8.23 (84)
+
+In `19da47d` the boss walked toward lot centres and stopped 13 m from a centre. A pursuing boss could follow a clear sightline where its own body could not fit. Build 84 gives the mission the rendered lots’ horizontal dimensions, facade trim and the projecting canopies of the shop and station. The nearest exterior now determines the target and approach. A swept 13 m disk around the gameplay root covers the body as the renderer turns it. An unsafe spawn relocates once. A blocked pursuit returns to the building objective. A collapsing lot blocks the dinosaur for the existing 1.2 s visual collapse duration. City collision for other actors retains its previous timing.
+
+Strike flashes and breath now land on the facing facade. A horizontal offset during defeat keeps the falling body over its hips. No new textures, meshes or physics bodies are allocated for navigation. The player-character assets are untouched.
+
+- The full Linux Swift suite passed all 86 tests. New coverage exercises overlapping spawn obstacles, a corner crossing with clear endpoints, pursuit at a wall and a complete downtown mission. With the timer disabled for the full destruction test, the boss destroyed 36 lots in exactly 360 hits. A separate timed mission still exercised terminal-state, damage and reward invariants.
+- Offline OpenUSD forward skinning sampled 2,658 walking, idle, warning, attack and defeat combinations against the game mesh. The largest sampled horizontal radius was 12.37 m, leaving 0.63 m inside the 13 m clearance. Before recentering the fall, the mesh reached 15.64 m. The geometric result covers any yaw for these sampled poses. The Linux Swift parser accepted the changed RealityKit files. No iPhone, simulator or frame-time measurement was made for this revision.
+- The last two known iOS jobs stopped before Xcode due to GitHub billing. No further job was requested. This runtime change requires a new executable, so no build-84 IPA was produced. Check the boss turning beside the station, striking an exterior wall and falling beside a standing neighbour when an iOS runner is available. Grounded foot placement during stationary turns remains a separate open task. One agent. Exact Codex credits unavailable.

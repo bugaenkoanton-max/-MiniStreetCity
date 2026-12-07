@@ -5,6 +5,13 @@ public struct BuildingLot: Sendable {
     public let size: SIMD2<Float>
     public let height: Float
     public let style: Int
+
+    public enum Landmark: Sendable { case shop, station }
+    public var landmark: Landmark? {
+        if position == SIMD2(21, 21) { return .shop }
+        if position == SIMD2(-22, 20) { return .station }
+        return nil
+    }
 }
 
 public struct CityLayout: Sendable {
@@ -152,7 +159,7 @@ func heading(_ direction: SIMD2<Float>) -> Float {
     atan2(direction.x, -direction.y)
 }
 
-private func rayBoxDistance(
+func rayBoxDistance(
     origin: SIMD2<Float>, direction: SIMD2<Float>, lower: SIMD2<Float>, upper: SIMD2<Float>, maximum: Float
 ) -> Float? {
     var near: Float = 0

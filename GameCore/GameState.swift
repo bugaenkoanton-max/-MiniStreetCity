@@ -201,7 +201,7 @@ public struct GameState: Sendable {
         crowd = PedestrianCrowd(layout: .downtown, fleet: Traffic.initialFleet, enabled: bossMissionEnabled)
         let start = bossStart.x.isFinite && bossStart.y.isFinite ? bossStart : SIMD2<Float>(0,-42)
         bossMission = bossMissionEnabled ? BossMission(
-            buildings: layout.buildings.map { .init(position: $0.position) },
+            buildings: layout.buildings.map { .init(lot: $0) },
             position: start, duration: bossDuration, health: bossHealth,
             loseAtTimeout: bossLoseAtTimeout) : nil
         let enemyPositions: [SIMD2<Float>] = [

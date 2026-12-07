@@ -5,20 +5,13 @@ import simd
 
 @MainActor
 enum CityLandmarks {
-    private static let shopLot = SIMD2<Float>(21, 21)
-    private static let stationLot = SIMD2<Float>(-22, 20)
-
-    static func isLandmarkLot(_ position: SIMD2<Float>) -> Bool {
-        position == shopLot || position == stationLot
-    }
-
     static func make() -> Entity {
         let landmarks = Entity()
-        for (index, lot) in CityLayout.downtown.buildings.enumerated() where isLandmarkLot(lot.position) {
+        for (index, lot) in CityLayout.downtown.buildings.enumerated() where lot.landmark != nil {
             let building = Entity()
             building.name = "mission-building-\(index)"
             building.position = [lot.position.x, 0, lot.position.y]
-            let isShop = lot.position == shopLot
+            let isShop = lot.landmark == .shop
             building.orientation = simd_quatf(angle: isShop ? -.pi / 2 : .pi / 2, axis: [0, 1, 0])
             if isShop {
                 buildShop(in: building, frontage: lot.size.y, depth: lot.size.x)

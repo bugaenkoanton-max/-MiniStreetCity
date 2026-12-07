@@ -756,10 +756,16 @@ final class CityScene {
                 let lot = CityLayout.downtown.buildings[index]
                 let flash = CityArt.sphere(radius: building.health == 0 ? 2.6 : 1.2,
                                            color: mission.lastAttack == .fire ? 0xFF9843 : 0x8E8274)
-                flash.position = world(lot.position, y: building.health == 0 ? 1.5 : lot.height * 0.65)
+                let half = lot.size / 2
+                let facade = SIMD2<Float>(
+                    min(lot.position.x + half.x, max(lot.position.x - half.x, mission.position.x)),
+                    min(lot.position.y + half.y, max(lot.position.y - half.y, mission.position.y)))
+                let hitHeight: Float = lot.landmark == nil ? min(lot.height * 0.65, 8) : 2.4
+                let contact = world(facade, y: building.health == 0 ? 1.5 : hitHeight)
+                flash.position = contact
                 addEffect(flash, for: 0.45)
                 if mission.lastAttack == .fire {
-                    breathTargets.append(world(lot.position, y: min(lot.height, 8)))
+                    breathTargets.append(contact)
                 }
             }
         }
@@ -772,7 +778,14 @@ final class CityScene {
             healthPercent: mission.healthPercent, defeated: bossDefeatProgress, distanceWalked: bossGait.distance)
         boss.orientation = orientation(nextYaw) * simd_quatf(angle: pose.lean, axis: [1, 0, 0])
         bossRig.apply(pose, gait: bossGait, time: time, tailAttack: bossVisualAttack == .tail ? bossAttackPulse : 0)
-        if bossDefeatProgress == 0 { bossRig.plantFeet(relativeTo: root) }
+        if bossDefeatProgress == 0 {
+            bossRig.plantFeet(relativeTo: root)
+        } else {
+            // Keep the falling torso over the hips instead of sweeping the head
+            // around a ground-level pivot and through the facade behind the boss.
+            let hipHeight = bossRig.height * 0.56
+            boss.position += orientation(nextYaw).act([0, 0, -hipHeight * sin(pose.fallPitch)])
+        }
         bossRig.setChargeBand(BossVisualMotion.chargeBand(impending: mission.impendingAttack,
             active: bossVisualAttack, pulse: bossAttackPulse, defeated: mission.outcome != .playing))
         if !breathTargets.isEmpty {

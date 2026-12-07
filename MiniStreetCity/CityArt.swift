@@ -277,7 +277,7 @@ enum CityArt {
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
         let facades = coastalFacades
         let trim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
-        for (index, lot) in layout.buildings.enumerated() where !CityLandmarks.isLandmarkLot(lot.position) {
+        for (index, lot) in layout.buildings.enumerated() where lot.landmark == nil {
             let variant = lot.style % facades.count
             let buildingMesh = CityMesh()
             addBuilding(buildingMesh, position: lot.position, size: lot.size, height: lot.height,
