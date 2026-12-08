@@ -295,7 +295,7 @@ final class BossRig {
         }
     }
 
-    func apply(_ pose: BossVisualMotion.Pose, gait: BossVisualMotion.Gait, time: Float, tailAttack: Float) {
+    func apply(_ pose: BossVisualMotion.Pose, gait: BossVisualMotion.Gait, time: Float) {
         if let skin {
             skin.poseLegs(gait)
         } else {
@@ -310,7 +310,7 @@ final class BossRig {
         rotate("boss-jaw", jawPitch)
         rotate("boss-tail", pose.tail, axis: [0, 1, 0])
         for index in 0..<7 {
-            let angle = BossVisualMotion.tailJoint(time: time, index: index, attack: tailAttack)
+            let angle = BossVisualMotion.tailJoint(time: time, index: index, attack: pose.tailDrive)
             rotate("boss-tail-joint-\(index)", angle, axis: [0, 1, 0])
         }
         skin?.update()

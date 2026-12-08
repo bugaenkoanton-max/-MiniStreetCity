@@ -142,6 +142,7 @@ enum CityArt {
     private static var surfaceCache: [String: MaterialParameters.Texture] = [:]
     private static var cityMaterialCache: [UInt32: PhysicallyBasedMaterial] = [:]
     private static let coastalFacades: [UInt32] = [0xF0D3B2,0xB7DEDB,0xFFF0D6,0xDFE8CF,0xF2C9BA]
+    private static let coastalTrim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
     // Reports mapped palette materials with loaded color and normal resources,
     // not a measurement of how the resulting pixels look.
     static var texturedFacadePaletteCount: Int {
@@ -276,7 +277,7 @@ enum CityArt {
 
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
         let facades = coastalFacades
-        let trim: [UInt32] = [0xB88A65, 0x457F83, 0xC5A76C, 0x6A9476, 0xC17D71]
+        let trim = coastalTrim
         for (index, lot) in layout.buildings.enumerated() where lot.landmark == nil {
             let variant = lot.style % facades.count
             let buildingMesh = CityMesh()
@@ -499,6 +500,34 @@ enum CityArt {
                       facing: [0,0,-1], color: 0x567D91)
     }
 
+    /// Rebuild one band from the intact recipe with its original world-space UVs.
+    static func collapseSection(lot: BuildingLot, building: Entity, level: Int) -> Entity {
+        let geometry = Entity()
+        if lot.landmark != nil {
+            for child in building.children {
+                let center = child.visualBounds(relativeTo: building).center
+                let canopy = center.z > lot.size.x / 2 + 0.4 && center.y > 1.8
+                let band = canopy ? 1 : (center.y > 2.98 ? 2 : 0)
+                if band == level { geometry.addChild(child.clone(recursive: true)) }
+            }
+        } else {
+            let cut = lot.height / 3
+            let limits: [Float] = [-1, cut, 2 * cut, lot.height + 2]
+            let mesh = CityMesh(range: limits[level]...limits[level + 1])
+            let variant = lot.style % coastalFacades.count
+            addBuilding(mesh, position: lot.position, size: lot.size, height: lot.height,
+                        facade: coastalFacades[variant], trim: coastalTrim[variant], variant: variant)
+            for surface in mesh.entities() { geometry.addChild(surface) }
+        }
+        let pivot = geometry.visualBounds(relativeTo: geometry).center
+        let part = Entity()
+        part.position = lot.landmark == nil ? pivot : building.position + building.orientation.act(pivot)
+        if lot.landmark != nil { part.orientation = building.orientation }
+        geometry.position = -pivot
+        part.addChild(geometry)
+        return part
+    }
+
     private static func addBuilding(
         _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
         facade: UInt32, trim: UInt32, variant: Int
@@ -658,8 +687,19 @@ enum CityArt {
         }
 
         private var batches: [Surface: Geometry] = [:]
+        private let range: ClosedRange<Float>?
+
+        init(range: ClosedRange<Float>? = nil) { self.range = range }
+
 
         func add(_ size: SIMD3<Float>, _ center: SIMD3<Float>, _ tint: UInt32, glow: Bool = false) {
+            var size = size, center = center
+            if let range {
+                guard let span = DestructionVisualPolicy.clippedHeight(center: center.y, height: size.y, to: range)
+                else { return }
+                size.y = span.upperBound - span.lowerBound
+                center.y = (span.upperBound + span.lowerBound) / 2
+            }
             batches[Surface(tint: tint, glow: glow), default: Geometry()].box(size: size, center: center)
         }
 
@@ -674,6 +714,13 @@ enum CityArt {
         }
 
         func addPanel(_ size: SIMD2<Float>, _ center: SIMD3<Float>, facing: SIMD3<Float>, color: UInt32) {
+            var size = size, center = center
+            if let range {
+                guard let span = DestructionVisualPolicy.clippedHeight(center: center.y, height: size.y, to: range)
+                else { return }
+                size.y = span.upperBound - span.lowerBound
+                center.y = (span.upperBound + span.lowerBound) / 2
+            }
             let right = SIMD3<Float>(facing.z, 0, -facing.x)
             batches[Surface(tint: color, glow: false), default: Geometry()].face(
                 center: center, u: right * (size.x / 2), v: [0, size.y / 2, 0], normal: facing

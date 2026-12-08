@@ -1,9 +1,9 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-07
+Updated: 2026-12-08
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current game revision** 0.8.23 (84) keeps the boss clear of downtown buildings during approach, pursuit, turns and collapse. The Linux mission suite and offline skinned-mesh checks are recorded below. An iOS executable, device verification and IPA are pending. The latest packaged art preview is build 82.
+**Current game revision** 0.9.0 (85) connects the boss’s three windups to hits on a specific wall, progressive damage and a three-section collapse. The 13 m navigation clearance introduced in build 84 remains in use. Build 85 requires an iOS executable. The latest packaged art preview is build 82.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -12,10 +12,10 @@ Updated: 2026-12-07
 | 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
-| 6. Boss visuals and destruction | 87% | Verify facade clearance and strike contact under RealityKit, and foot placement during turning |
+| 6. Boss visuals and destruction | 90% | Verify strike contact, windups, collapse and restart under RealityKit, and foot placement during turns |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 561 / 7 = **80.14%**. Stage 6 gained a point for the verified downtown obstacle and attack regression. Build 77 remains the last simulator baseline.
+Planning estimate across the seven stages is 564 / 7 = **80.57%**. The stage 6 increase reflects the integrated attack and destruction sequence, the mission regressions and the packaged rubble checks. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -461,3 +461,15 @@ Strike flashes and breath now land on the facing facade. A horizontal offset dur
 - The full Linux Swift suite passed all 86 tests. New coverage exercises overlapping spawn obstacles, a corner crossing with clear endpoints, pursuit at a wall and a complete downtown mission. With the timer disabled for the full destruction test, the boss destroyed 36 lots in exactly 360 hits. A separate timed mission still exercised terminal-state, damage and reward invariants.
 - Offline OpenUSD forward skinning sampled 2,658 walking, idle, warning, attack and defeat combinations against the game mesh. The largest sampled horizontal radius was 12.37 m, leaving 0.63 m inside the 13 m clearance. Before recentering the fall, the mesh reached 15.64 m. The geometric result covers any yaw for these sampled poses. The Linux Swift parser accepted the changed RealityKit files. No iPhone, simulator or frame-time measurement was made for this revision.
 - The last two known iOS jobs stopped before Xcode due to GitHub billing. No further job was requested. This runtime change requires a new executable, so no build-84 IPA was produced. Check the boss turning beside the station, striking an exterior wall and falling beside a standing neighbour when an iOS runner is available. Grounded foot placement during stationary turns remains a separate open task. One agent. Exact Codex credits unavailable.
+
+
+## 2026-12-08 — Boss combat and city destruction in 0.9.0 (85)
+
+The previous game revision was `e7d37ca`. Each building attack now has a 0.48 s warning driven by the mission clock. The tail winds back, the arms brace for a shove or the jaw opens before fire. The flame follows the mouth to the target wall. Cracks, soot, chips and dust originate on that wall. The ten-hit rule, attack intervals, timer, rewards and collision timing are preserved.
+
+The existing building geometry splits into three sections. Windows and roofs fall with their sections. Shop and station sections use their own meshes. At critical health the renderer prepares a single target, one section per frame. At the existing 1.2 s collapse deadline the temporary sections give way to a persistent masonry pile. Piles share the mesh and materials. Distant piles retain two mesh groups. The effect budget is 36 simultaneous particles and two marks per lot.
+
+- The Linux Swift suite passed 90 tests with zero failures. Four new tests cover all three warnings through ten strikes, cancellation on pursuit, section timing and facade contact on all downtown lots. The full-city 36-building, 360-hit regression passed.
+- Forward skinning of the bundled boss sampled 702 windup poses across all three attacks. The largest horizontal radius was 12.90 m during the shove. The sampled mesh stayed inside the 13 m navigation envelope. Turning foot contact and actual clearance in RealityKit still need runtime review.
+- The new USDZ passed ZIP integrity/alignment, material binding, texture resolution, UV, normals, triangle-area and ground/footprint checks. The near and far geometry counts are 6,269 and 1,181 triangles. Blender 4.5 imported the packed file for studio inspection. Five RGBA effects and the USDZ add 1,282,545 bytes of bundled resources. Swift syntax parsing passed for the changed app sources.
+- No Apple SDK is installed here. The last known GitHub iOS jobs for builds 78 and 79 stopped at billing before Xcode. Build 77 remains the simulator baseline. Build 85 has no compiled IPA or measured iPhone performance. Next, run one cumulative iOS acceptance pass covering combat, wall contact, rubble and restart, then validate the IPA, AltStore installation and frame times on the target iPhone. One agent. Exact Codex credits unavailable.

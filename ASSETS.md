@@ -141,3 +141,12 @@ To reproduce, export `MiniStreetCity/roma.usdz` from revision `d9a824b` and run 
 The upper crowns and gum are fitted directly on the existing CC0 MakeHuman dental mesh. MiniStreetCity authored the placement and the local lip and cheek adjustments. The build-80 enamel texture is reused. The comparison contains game models.
 
 From the project root use NumPy and OpenUSD with `python Tools/Realism/fit-roma-smile.py /path/to/build81/roma.usdz /path/to/output/roma.usdz`. The input is the bundled asset from `da7b33a`. The script uses the existing head joint assignments to locate the upper dental arch and keeps each crown rigid.
+
+
+## Build 85 — Collapsing buildings and boss effects
+
+MiniStreetCity authored the rubble mesh, exposed reinforcement and the five effect textures for this release. The original mesh and effect artwork are available under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The concrete colour and normal maps are from Charlotte Baglioni and Dario Barresi. The brick maps are from Dimitrios Savva and Rob Tuytel. All four maps are the existing project copies of Poly Haven CC0 textures. [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) · [Brick Wall 001](https://polyhaven.com/a/brick_wall_001)
+
+`Tools/Realism/make-collapse-rubble.py` generates the Y-up, metre-scale `collapse-rubble.usdz` with NumPy and OpenUSD. Six mesh groups and three materials account for 6,269 triangles at close range. At distance only the foundation and large facing slabs remain, totaling 1,181 triangles. The thin iron bars use a rough metal material. The packaged mesh fits within a 16 m square lot. Chipped concrete can also be cloned separately for impacts.
+
+`Tools/Realism/make-boss-effect-textures.py` generates the RGBA flame (384 × 128), dust (160 × 160), fracture and soot (384 × 384 each), and warning ring (64 × 64) with NumPy, SciPy and Pillow. The six bundled files total 1,282,545 bytes. Both generators use fixed random seeds and read or write assets under `MiniStreetCity/`.

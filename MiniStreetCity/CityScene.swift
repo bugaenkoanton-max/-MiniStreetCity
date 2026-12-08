@@ -50,6 +50,8 @@ final class CityScene {
     private var previousBuildingHealth: [Int] = []
     private var pedestrianRenderYaw: [Int:Float] = [:]
     private let destructionArt = BuildingDestructionArt()
+    private let bossBreath = BossBreathArt()
+    private lazy var threatenedFacade = BossEffectArt.card(.warning)
     private var bossAttackPulse: Float = 0
     private var bossVisualAttack: BossMission.Attack?
     private var bossDefeatProgress: Float = 0
@@ -395,7 +397,7 @@ final class CityScene {
             entity.orientation = orientation(time * 1.9 + Float(pickup.id))
         }
 
-        destructionArt.step(delta:delta)
+        destructionArt.step(delta: delta, camera: camera.position(relativeTo: root), root: root)
         for index in damageSmoke.indices {
             damageSmoke[index].age += delta
             let age = damageSmoke[index].age
@@ -653,6 +655,7 @@ final class CityScene {
         let viewpoint = SIMD3<Float>(focus.x, max(0, altitude), focus.y)
         guard CityVisualPolicy.shouldRefresh(previous: lastDetailFocus, current: viewpoint) else { return }
         lastDetailFocus = viewpoint
+        destructionArt.updateDetail(viewpoint: viewpoint)
         for building in buildingDetails {
             let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,
                                                           wasNear: building.near.isEnabled)
@@ -666,6 +669,8 @@ final class CityScene {
         previousBuildingHealth.removeAll()
         pedestrianRenderYaw.removeAll()
         destructionArt.reset()
+        bossBreath.reset()
+        threatenedFacade?.isEnabled = false
         bossAttackPulse = 0
         bossVisualAttack = nil
         bossRig.setChargeBand(0)
@@ -730,6 +735,25 @@ final class CityScene {
         if let warning = mission.warningPosition {
             bossWarning.position = world(warning, y: 0.09)
         }
+        let cue = mission.buildingWindup
+        if cue?.attack != .fire { bossBreath.cancelPreparation() }
+        if let cue, CityLayout.downtown.buildings.indices.contains(cue.target) {
+            let surface = DestructionVisualPolicy.StrikeSurface(lot: CityLayout.downtown.buildings[cue.target],
+                                                                attacker: mission.position)
+            if cue.attack == .fire && cue.progress >= 0.75 {
+                bossBreath.prepare(at: surface.point, progress: (cue.progress - 0.75) * 4, in: root)
+            }
+            if let marker = threatenedFacade {
+                let size = min(2.8, surface.height * 0.7) * (1 - 0.45 * cue.progress)
+                if marker.parent == nil { root.addChild(marker) }
+                marker.isEnabled = true
+                marker.position = surface.markCenter(size: size) + surface.normal * 0.04
+                marker.orientation = simd_quatf(from: [0,0,1], to: surface.normal)
+                marker.scale = [size, size, 1]
+            }
+        } else {
+            threatenedFacade?.isEnabled = false
+        }
         if mission.playerAttackSerial != lastBossPlayerStrike {
             lastBossPlayerStrike = mission.playerAttackSerial
             bossAttackPulse = 1
@@ -740,33 +764,20 @@ final class CityScene {
                 addEffect(impact, for: 0.35)
             }
         }
-        var breathTargets: [SIMD3<Float>] = []
         for (index, building) in mission.buildings.enumerated() {
+            guard index >= previousBuildingHealth.count || previousBuildingHealth[index] != building.health,
+                  CityLayout.downtown.buildings.indices.contains(index),
+                  let entity = buildingEntities[index] else { continue }
+            let lot = CityLayout.downtown.buildings[index]
+            let surface = DestructionVisualPolicy.StrikeSurface(lot: lot, attacker: mission.position)
             let hit = index < previousBuildingHealth.count && previousBuildingHealth[index] > building.health
-            // Only changed HP can start or modify damage art; ongoing collapse
-            // and particles are advanced separately in destructionArt.step.
-            if (index >= previousBuildingHealth.count || previousBuildingHealth[index] != building.health),
-               let entity = buildingEntities[index], CityLayout.downtown.buildings.indices.contains(index) {
-                destructionArt.update(index:index,lot:CityLayout.downtown.buildings[index],
-                    health:building.health,maximum:building.maximumHealth,hit:hit,building:entity,root:root)
-            }
-            if hit {
+            let strike = hit ? building.lastStrike : nil
+            destructionArt.update(index: index, lot: lot, health: building.health, maximum: building.maximumHealth,
+                                  strike: strike, surface: surface, building: entity, root: root)
+            if let strike {
                 bossAttackPulse = 1
-                bossVisualAttack = mission.lastAttack
-                let lot = CityLayout.downtown.buildings[index]
-                let flash = CityArt.sphere(radius: building.health == 0 ? 2.6 : 1.2,
-                                           color: mission.lastAttack == .fire ? 0xFF9843 : 0x8E8274)
-                let half = lot.size / 2
-                let facade = SIMD2<Float>(
-                    min(lot.position.x + half.x, max(lot.position.x - half.x, mission.position.x)),
-                    min(lot.position.y + half.y, max(lot.position.y - half.y, mission.position.y)))
-                let hitHeight: Float = lot.landmark == nil ? min(lot.height * 0.65, 8) : 2.4
-                let contact = world(facade, y: building.health == 0 ? 1.5 : hitHeight)
-                flash.position = contact
-                addEffect(flash, for: 0.45)
-                if mission.lastAttack == .fire {
-                    breathTargets.append(contact)
-                }
+                bossVisualAttack = strike
+                if strike == .fire { bossBreath.ignite(at: surface.point, in: root) }
             }
         }
         previousBuildingHealth = mission.buildings.map(\.health)
@@ -775,9 +786,10 @@ final class CityScene {
         bossGait.advance(travel: travel, walking: walking, delta: delta)
         let pose = BossVisualMotion.pose(time: time, moving: mission.isMoving,
             warning: mission.warningPosition != nil, attack: bossVisualAttack, pulse: bossAttackPulse,
-            healthPercent: mission.healthPercent, defeated: bossDefeatProgress, distanceWalked: bossGait.distance)
+            healthPercent: mission.healthPercent, defeated: bossDefeatProgress, distanceWalked: bossGait.distance,
+            windup: cue)
         boss.orientation = orientation(nextYaw) * simd_quatf(angle: pose.lean, axis: [1, 0, 0])
-        bossRig.apply(pose, gait: bossGait, time: time, tailAttack: bossVisualAttack == .tail ? bossAttackPulse : 0)
+        bossRig.apply(pose, gait: bossGait, time: time)
         if bossDefeatProgress == 0 {
             bossRig.plantFeet(relativeTo: root)
         } else {
@@ -786,25 +798,11 @@ final class CityScene {
             let hipHeight = bossRig.height * 0.56
             boss.position += orientation(nextYaw).act([0, 0, -hipHeight * sin(pose.fallPitch)])
         }
-        bossRig.setChargeBand(BossVisualMotion.chargeBand(impending: mission.impendingAttack,
+        bossRig.setChargeBand(BossVisualMotion.chargeBand(impending: cue?.attack,
             active: bossVisualAttack, pulse: bossAttackPulse, defeated: mission.outcome != .playing))
-        if !breathTargets.isEmpty {
+        if bossBreath.isActive {
             let origin = bossRig.breathOrigin(relativeTo: root) ?? world(mission.position, y: 12)
-            for target in breathTargets { showBossBreath(from: origin, to: target) }
-        }
-    }
-
-    private func showBossBreath(from start: SIMD3<Float>, to end: SIMD3<Float>) {
-        let axis = end - start
-        guard simd_length_squared(axis) > 0.001 else { return }
-        let direction = simd_quatf(from: [0, 0, 1], to: simd_normalize(axis))
-        for i in 1...8 where effects.count < 48 {
-            let fraction = Float(i) / 9
-            let radius: Float = 0.44 + fraction * 0.75
-            let flame = CityArt.roundedBox([radius, radius, 1.5], at: start + axis * fraction,
-                color: i % 2 == 0 ? 0xFFD16A : 0xFF8A32, radius: radius * 0.35)
-            flame.orientation = direction
-            addEffect(flame, for: 0.24 + fraction * 0.18)
+            bossBreath.step(origin: origin, delta: delta)
         }
     }
 

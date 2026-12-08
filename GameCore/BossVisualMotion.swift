@@ -85,27 +85,41 @@ public enum BossVisualMotion {
         public var jawPitch: Float { -jaw }
         public let head: Float
         public let tail: Float
+        public let tailDrive: Float
     }
 
     public static func pose(time: Float, moving: Bool, warning: Bool, attack: BossMission.Attack?,
-                            pulse: Float, healthPercent: Int, defeated: Float = 0, distanceWalked: Float? = nil) -> Pose {
+                            pulse: Float, healthPercent: Int, defeated: Float = 0, distanceWalked: Float? = nil,
+                            windup: BossMission.StrikeCue? = nil) -> Pose {
         let t = time.isFinite ? time : 0
         let p = pulse.isFinite ? min(1,max(0,pulse)) : 0
         let collapse = defeated.isFinite ? min(1,max(0,defeated)) : 0
         let energy: Float = healthPercent <= 30 ? 1.22 : 1
         let phase = distanceWalked.flatMap { $0.isFinite ? $0 * (2 * .pi / gaitCycleMeters) : nil } ?? (t * 3.4 * energy)
         let gait = moving && p < 0.12 ? sin(phase) * 0.29 : 0
-        let fire = attack == .fire ? p : 0
-        let shove = attack == .shove ? p : 0
-        let tail = attack == .tail ? p : 0
+        let progress = windup?.progress ?? 0
+        func ease(_ x: Float) -> Float {
+            let t = min(1, max(0, x))
+            return t * t * (3 - 2 * t)
+        }
+        let release = ease((progress - 0.62) / 0.38)
+        let load = ease(progress / 0.62) * (1 - release) * (1 - collapse)
+        let brace = windup?.attack == .shove ? load : 0
+        let inhale = windup?.attack == .fire ? load : 0
+        let coil = windup?.attack == .tail ? load : 0
+        func force(_ kind: BossMission.Attack) -> Float {
+            max(attack == kind ? p : 0, windup?.attack == kind ? release : 0)
+        }
+        let fire = force(.fire), shove = force(.shove), tail = force(.tail)
         let fallPitch = collapse * 1.28
         return Pose(stride: gait * (1-collapse),
-                    lean: (warning ? -0.12 : -0.19*shove) + fallPitch,
+                    lean: (warning ? -0.12 : -0.19*shove) + 0.065 * brace + fallPitch,
                     fallPitch: fallPitch,
-                    armSwing: (gait*0.65 - shove*0.95 - (warning ? 0.32 : 0))*(1-collapse),
-                    jaw: (0.06 + fire*0.48 + (warning ? 0.23 : 0) + shove*0.22)*(1-collapse),
-                    head: (warning ? -0.13 : fire*0.11)*(1-collapse),
-                    tail: sin(t*1.75)*0.14 + tail*0.75)
+                    armSwing: (gait*0.65 + 0.48 * brace - shove*0.95 - (warning ? 0.32 : 0))*(1-collapse),
+                    jaw: (0.06 + 0.28 * inhale + fire*0.48 + (warning ? 0.23 : 0) + shove*0.22)*(1-collapse),
+                    head: (warning ? -0.13 : fire*0.11)*(1-collapse) - 0.09 * inhale,
+                    tail: sin(t*1.75)*0.14 + tail*0.75 - coil*0.38,
+                    tailDrive: tail - coil*0.52)
     }
 
     public static func chargeBand(impending: BossMission.Attack?, active: BossMission.Attack?,

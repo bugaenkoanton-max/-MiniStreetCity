@@ -35,6 +35,7 @@ public struct BossMission: Sendable {
         fileprivate var blocksUntil: Float = 0
         public let maximumHealth: Int
         public private(set) var health: Int
+        public fileprivate(set) var lastStrike: Attack?
         public init(position: SIMD2<Float>, health: Int = 100) {
             self.footprint = nil
             self.position = position
@@ -81,13 +82,22 @@ public struct BossMission: Sendable {
     private var elapsed: Float = 0
     private var attackClock: Float = 0
     private var attackIndex = 0
-    /// Read-only cue for rendering an imminent building attack. Does not change cadence.
-    public var impendingAttack: Attack? {
-        guard outcome == .playing, !isPursuing, !isMoving, targetIndex != nil else { return nil }
-        let interval = phase.buildingInterval
-        guard attackClock >= interval - 0.48 else { return nil }
-        return Attack.allCases[attackIndex % Attack.allCases.count]
+    public struct StrikeCue: Sendable {
+        public let target: Int
+        public let attack: Attack
+        public let progress: Float
     }
+
+    /// Reads the existing attack clock. Health and damage advance only in the mission.
+    public var buildingWindup: StrikeCue? {
+        guard outcome == .playing, !isPursuing, !isMoving, let target = targetIndex else { return nil }
+        let remaining = phase.buildingInterval - attackClock
+        guard remaining <= 0.48 else { return nil }
+        return StrikeCue(target: target, attack: Attack.allCases[attackIndex % Attack.allCases.count],
+                         progress: min(1, max(0, 1 - remaining / 0.48)))
+    }
+
+    public var impendingAttack: Attack? { buildingWindup?.attack }
     public var standingCount: Int { buildings.filter { $0.health > 0 }.count }
     public var cityPercent: Int { buildings.isEmpty ? 0 : standingCount * 100 / buildings.count }
     public var healthPercent: Int { health * 100 / maximumHealth }
@@ -118,6 +128,7 @@ public struct BossMission: Sendable {
         guard outcome == .playing, buildings.indices.contains(index), buildings[index].health > 0 else { return nil }
         // Ten standard strikes per 100-HP building. All three attacks share the same baseline.
         buildings[index].damage(10)
+        buildings[index].lastStrike = attack
         lastAttack = attack
         attackSerial += 1
         let impact = Impact(buildingIndex: index, attack: attack, destroyed: buildings[index].health == 0)
