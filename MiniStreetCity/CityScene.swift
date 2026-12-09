@@ -41,6 +41,7 @@ final class CityScene {
     private var renderedBossYaw: Float?
     private var buildingEntities: [Int: Entity] = [:]
     private struct BuildingDetail {
+        let coastalModel: Bool
         let lot: BuildingLot
         let near: Entity
         let far: Entity
@@ -159,7 +160,9 @@ final class CityScene {
             if let building = buildingEntities[index],
                let near = building.findEntity(named: "city-near-\(index)"),
                let far = building.findEntity(named: "city-far-\(index)") {
-                buildingDetails.append(BuildingDetail(lot: layout.buildings[index], near: near, far: far))
+                let coastal = near.findEntity(named: "coastal-section-2") != nil &&
+                    far.findEntity(named: "coastal-distant") != nil
+                buildingDetails.append(BuildingDetail(coastalModel: coastal, lot: layout.buildings[index], near: near, far: far))
             }
         }
         mark("city")
@@ -455,6 +458,7 @@ final class CityScene {
         let farCount = buildingDetails.filter { $0.far.isEnabled }.count
         let lodOK = nearCount > 0 && farCount > 0 &&
             buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
+        let authoredBuildings = buildingDetails.filter(\.coastalModel).count
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount == CityPlanting.sites(in: CityLayout.downtown).count && vegetation.allBedsRendered
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
@@ -484,7 +488,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
@@ -660,7 +664,7 @@ final class CityScene {
         destructionArt.updateDetail(viewpoint: viewpoint)
         for building in buildingDetails {
             let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,
-                                                          wasNear: building.near.isEnabled)
+                                                          wasNear: building.near.isEnabled, coastalModel: building.coastalModel)
             if building.near.isEnabled != detailed { building.near.isEnabled = detailed }
             if building.far.isEnabled == detailed { building.far.isEnabled = !detailed }
         }

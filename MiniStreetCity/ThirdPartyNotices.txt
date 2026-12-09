@@ -83,3 +83,9 @@ https://polyhaven.com/a/shrub_02
 https://polyhaven.com/license
 The distant palm derives from Innerscene's CC0 Palm, light.
 https://www.innerscene.com/tools/library/3d-parts/palm-light-20c2a70c
+
+Coastal market, hotel and workshop geometry — original MiniStreetCity designs, CC0 1.0.
+Clay Roof Tiles — Amal Kumar / Poly Haven, CC0 1.0. Adapted colour, normal and roughness maps.
+https://polyhaven.com/a/clay_roof_tiles
+Existing Brick Wall 001 (Dimitrios Savva and Rob Tuytel) and Concrete Wall 008 (Charlotte Baglioni and Dario Barresi) maps are reused under Poly Haven CC0.
+https://polyhaven.com/license

@@ -41,7 +41,7 @@ public enum DestructionVisualPolicy {
             switch lot.landmark {
             case .shop: height = 3.85
             case .station: height = 3.2
-            case nil: height = lot.height
+            case nil: height = CoastalBuilding(lot: lot)?.wallHeight ?? lot.height
             }
             wallCenter = [lot.position.x + (sideWall ? x : 0), height / 2,
                           lot.position.y + (sideWall ? 0 : z)]

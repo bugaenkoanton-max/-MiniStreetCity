@@ -260,20 +260,22 @@ enum CityArt {
         let trim = coastalTrim
         for (index, lot) in layout.buildings.enumerated() where lot.landmark == nil {
             let variant = lot.style % facades.count
-            let buildingMesh = CityMesh()
-            addBuilding(buildingMesh, position: lot.position, size: lot.size, height: lot.height,
-                        facade: facades[variant], trim: trim[variant], variant: variant)
             let building = Entity()
             building.name = "mission-building-\(index)"
             let detailed = Entity()
             detailed.name = "city-near-\(index)"
-            for entity in buildingMesh.entities() { detailed.addChild(entity) }
             let simplified = Entity()
             simplified.name = "city-far-\(index)"
-            let distantMesh = CityMesh()
-            addDistantBuilding(distantMesh, position: lot.position, size: lot.size,
-                               height: lot.height, facade: facades[variant], trim: trim[variant], variant: variant)
-            for entity in distantMesh.entities() { simplified.addChild(entity) }
+            if !CoastalBuildingArt.install(lot: lot, roads: layout.roadCenters, near: detailed, far: simplified) {
+                let buildingMesh = CityMesh()
+                addBuilding(buildingMesh, position: lot.position, size: lot.size, height: lot.height,
+                            facade: facades[variant], trim: trim[variant], variant: variant)
+                for entity in buildingMesh.entities() { detailed.addChild(entity) }
+                let distantMesh = CityMesh()
+                addDistantBuilding(distantMesh, position: lot.position, size: lot.size, height: lot.height,
+                                   facade: facades[variant], trim: trim[variant], variant: variant)
+                for entity in distantMesh.entities() { simplified.addChild(entity) }
+            }
             simplified.isEnabled = false
             building.addChild(detailed)
             building.addChild(simplified)
@@ -425,6 +427,7 @@ enum CityArt {
 
     /// Rebuild one band from the intact recipe with its original world-space UVs.
     static func collapseSection(lot: BuildingLot, building: Entity, level: Int) -> Entity {
+        if let part = CoastalBuildingArt.collapseSection(building: building, level: level) { return part }
         let geometry = Entity()
         if lot.landmark != nil {
             for child in building.children {

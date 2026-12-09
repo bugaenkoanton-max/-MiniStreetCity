@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current game version is 0.9.1 (86), based on build 85 at `f85b1ab`. All 50 downtown beds now combine licensed tree and shrub meshes with distance-based detail. The Linux suite passed 92 tests. The plant library opened in Blender and its textures resolved in OpenUSD. The next cumulative iOS run should cover walking, driving and flying past the same plantings, alongside the boss strikes, collapse and restart from build 85. Build 77 remains the simulator baseline; builds 78 and 79 stopped before Xcode for billing. Build 86 needs a new executable. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
+Current game version is 0.9.2 (87), based on build 86 at `1c9d2ab`. Downtown uses original arcade market, hotel and workshop meshes on 21 lots. Both detail levels and the three collapse sections are integrated. All 95 Linux tests passed and the final USDZ imported in Blender. The next iOS run should inspect street-facing entrances, roofs, landscape detail and the build-85 boss encounter through collapse and restart. Build 77 remains the simulator baseline. The latest known iOS runner failures occurred before Xcode due to billing. Build 87 needs a new executable and IPA. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
 ## When to transfer
 

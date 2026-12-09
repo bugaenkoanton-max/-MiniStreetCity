@@ -3,19 +3,19 @@ Updated: 2026-12-09
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current game revision** 0.9.1 (86) adds licensed street vegetation and distance-based plant detail to all 50 downtown beds. The game includes build 85’s boss attacks and building destruction. Build 86 requires a new iOS executable. The last packaged art preview is build 82.
+**Current game revision** 0.9.2 (87) replaces the buildings on 21 downtown lots with complete market, hotel and workshop meshes. The new models share the existing lot dimensions, gameplay IDs and destruction timing. Build 87 requires a new iOS executable. The last packaged art preview is build 82.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Owner paused character work at build 82. Likeness and in-car contact remain unverified |
-| 3. Sunny city | 83% | More architectural variety and iOS review of street planting, shadows and detail transitions |
+| 3. Sunny city | 86% | Inspect facades from the street, roofs from the helicopter, vegetation, shadows and detail transitions on iOS |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 90% | Verify strike contact, windups, collapse and restart under RealityKit, and foot placement during turns |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 567 / 7 = **81.00%**. Stage 3 gained three points for street planting, verified geometry budgets and placement checks. Build 77 remains the last simulator baseline.
+Planning estimate across the seven stages is 570 / 7 = **81.43%**. Stage 3 gained three points for nine fitted building variants integrated with destruction and distance-based detail. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -483,3 +483,13 @@ Based on build 85 at `f85b1ab`. The existing 50 downtown planters now have 25 pa
 - OpenUSD validated integrity, alignment, resolved maps, material bindings, normals, UVs and ground pivots. The 2,596,711-byte bundled model imported in Blender 4.5. A studio inspection and an eight-angle projected silhouette comparison covered the mobile tree levels. The smallest projected area ratio between far and near trees was 90.9%. This is an offline geometry measurement.
 - On a 4 m grid over downtown with every bed initially in far detail, the enabled tree and shrub geometry at street level ranged from 54,285 to 100,477 triangles. The centre used 90,135 triangles. At 60 m altitude all sites used far meshes, totalling 54,285 triangles. Build 85 used 209,950 triangles for the 50 palms alone. These counts precede camera culling. Hysteresis makes actual counts depend on travel history.
 - The iOS build, RealityKit import, AltStore installation and hardware frame timings remain open. The most recent iOS workflow found was [build 79](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185), which stopped before Xcode; build 78 had the same billing failure. No repeated job requested. Next, validate plants during a street-to-helicopter transition and the build-85 boss encounter on iOS. The next independent city art task is architectural variety across blocks. One agent. Exact credit usage unavailable.
+
+
+## 2026-12-09 — Coastal architecture in 0.9.2 (87)
+
+Based on build 86 at `1c9d2ab`. Seven markets, seven hotels and seven workshops now face their nearest street. Each design has three-, four- and six-storey variants. The remaining 13 ordinary buildings retain their existing facades. The station and shop retain their original interactions and art. The detailed meshes include inset glazing, window reveals and sills. Roofs, entrance geometry and material recipes are documented in [ASSETS.md](../ASSETS.md). All three collapse sections come from the placed, textured building. The wall damage bounds stop at the eaves. The original lot footprint, collision rules, ten-hit destruction and city layout are preserved.
+
+- All 95 Linux GameCore tests passed. New regressions check the 21 lots, nine keys, street-facing orientation, rotation and scale against original footprints, impact marks below eaves, and detail selection on foot and aloft. Swift syntax checks passed for the changed RealityKit sources. The simulator receipt now checks for 21 imported buildings with both detail levels when it runs.
+- The 2,166,349-byte USDZ passed archive checksum/alignment checks, original wall texture comparison, material subset coverage, UV/normal/triangle and height checks. All 36 meshes imported in Blender 4.5. The section cuts meet at storey boundaries. Eight exterior views per variant yielded at least 98.5% projected silhouette overlap between its two mesh levels. Studio inspection covered each design. Gameplay rendering on iOS remains unverified for this build.
+- Per building, the detailed assets use 1,568–5,113 triangles, the distant meshes 142–582. Across all 21 lots, forcing every model to near detail costs 63,009 triangles compared with 43,740 in build 86; forcing all far costs 7,838 versus 5,144. Imported buildings switch to near detail within 42 m and back to far at 52 m. At the city centre, starting every model in far detail, the existing build-86 recipes select 18,884 triangles on those lots and build 87 selects 13,401. Starting every model in near detail yields 19,748 versus 22,873 respectively. These counts precede camera culling. Frame time and peak memory require hardware measurement.
+- Builds 78 and 79 stopped before Xcode due to GitHub billing. Xcode is absent in this environment. No new iOS workflow was dispatched and no build-87 IPA exists. Next, run one cumulative iOS pass covering downtown street detail, flight over the roofs and three-section collapse at near and far distance followed by restart. Then validate the unsigned IPA and measure on the target iPhone. One agent. Exact Codex credits unavailable.

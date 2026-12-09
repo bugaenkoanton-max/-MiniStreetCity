@@ -149,6 +149,10 @@ for stage in "${stages[@]}"; do
         echo "Clear sky presentation was not configured" >&2
         failed=1
     fi
+    if [[ " $receipt_text " != *" coastalBuildings=21 "* ]]; then
+        echo "Expected 21 imported coastal buildings with both detail levels" >&2
+        failed=1
+    fi
     if [[ "$receipt_text" != *"cityGreenery=true"* ]]; then
         echo "City landscaping did not load" >&2
         failed=1
