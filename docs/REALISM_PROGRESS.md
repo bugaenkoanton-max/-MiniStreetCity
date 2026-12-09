@@ -1,21 +1,21 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-08
+Updated: 2026-12-09
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current game revision** 0.9.0 (85) connects the boss’s three windups to hits on a specific wall, progressive damage and a three-section collapse. The 13 m navigation clearance introduced in build 84 remains in use. Build 85 requires an iOS executable. The latest packaged art preview is build 82.
+**Current game revision** 0.9.1 (86) adds licensed street vegetation and distance-based plant detail to all 50 downtown beds. The game includes build 85’s boss attacks and building destruction. Build 86 requires a new iOS executable. The last packaged art preview is build 82.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
 | 2. Characters | 70% | Owner paused character work at build 82. Likeness and in-car contact remain unverified |
-| 3. Sunny city | 80% | More architecture and full 3D vegetation, outdoor device review |
+| 3. Sunny city | 83% | More architectural variety and iOS review of street planting, shadows and detail transitions |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
 | 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
 | 6. Boss visuals and destruction | 90% | Verify strike contact, windups, collapse and restart under RealityKit, and foot placement during turns |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 564 / 7 = **80.57%**. The stage 6 increase reflects the integrated attack and destruction sequence, the mission regressions and the packaged rubble checks. Build 77 remains the last simulator baseline.
+Planning estimate across the seven stages is 567 / 7 = **81.00%**. Stage 3 gained three points for street planting, verified geometry budgets and placement checks. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -473,3 +473,13 @@ The existing building geometry splits into three sections. Windows and roofs fal
 - Forward skinning of the bundled boss sampled 702 windup poses across all three attacks. The largest horizontal radius was 12.90 m during the shove. The sampled mesh stayed inside the 13 m navigation envelope. Turning foot contact and actual clearance in RealityKit still need runtime review.
 - The new USDZ passed ZIP integrity/alignment, material binding, texture resolution, UV, normals, triangle-area and ground/footprint checks. The near and far geometry counts are 6,269 and 1,181 triangles. Blender 4.5 imported the packed file for studio inspection. Five RGBA effects and the USDZ add 1,282,545 bytes of bundled resources. Swift syntax parsing passed for the changed app sources.
 - No Apple SDK is installed here. The last known GitHub iOS jobs for builds 78 and 79 stopped at billing before Xcode. Build 77 remains the simulator baseline. Build 85 has no compiled IPA or measured iPhone performance. Next, run one cumulative iOS acceptance pass covering combat, wall contact, rubble and restart, then validate the IPA, AltStore installation and frame times on the target iPhone. One agent. Exact Codex credits unavailable.
+
+
+## 2026-12-09 — Downtown planting in 0.9.1 (86)
+
+Based on build 85 at `f85b1ab`. The existing 50 downtown planters now have 25 palms, 13 mature quiver trees and 12 young quiver trees. Each has one of two textured shrub meshes up close. The new CC0 geometry, photographic maps, licences and reproduction steps are in [ASSETS.md](../ASSETS.md). Plant positions respect pedestrian pavement, standing facades and landmark canopies. Blocked corners use an available position on the same crossing. The normal city update changes plant detail after viewpoint movement, using separate 38 m entry and 46 m exit distances and accounting for flight altitude.
+
+- All 92 Linux GameCore tests passed. The two new regressions cover all 50 distinct beds, crown clearance, sidewalks, both shrubs and stable tree detail transitions on foot and in the air. The changed app sources passed Swift syntax parsing.
+- OpenUSD validated integrity, alignment, resolved maps, material bindings, normals, UVs and ground pivots. The 2,596,711-byte bundled model imported in Blender 4.5. A studio inspection and an eight-angle projected silhouette comparison covered the mobile tree levels. The smallest projected area ratio between far and near trees was 90.9%. This is an offline geometry measurement.
+- On a 4 m grid over downtown with every bed initially in far detail, the enabled tree and shrub geometry at street level ranged from 54,285 to 100,477 triangles. The centre used 90,135 triangles. At 60 m altitude all sites used far meshes, totalling 54,285 triangles. Build 85 used 209,950 triangles for the 50 palms alone. These counts precede camera culling. Hysteresis makes actual counts depend on travel history.
+- The iOS build, RealityKit import, AltStore installation and hardware frame timings remain open. The most recent iOS workflow found was [build 79](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47435705185), which stopped before Xcode; build 78 had the same billing failure. No repeated job requested. Next, validate plants during a street-to-helicopter transition and the build-85 boss encounter on iOS. The next independent city art task is architectural variety across blocks. One agent. Exact credit usage unavailable.

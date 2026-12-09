@@ -49,6 +49,7 @@ final class CityScene {
     private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
     private var pedestrianRenderYaw: [Int:Float] = [:]
+    private lazy var vegetation = CityVegetation()
     private let destructionArt = BuildingDestructionArt()
     private let bossBreath = BossBreathArt()
     private lazy var threatenedFacade = BossEffectArt.card(.warning)
@@ -151,7 +152,7 @@ final class CityScene {
         addDaylight(from: [-12, 17, 8], intensity: 3900, tint: 0xFFF1D9, castsShadows: true)
 
         mark("lighting")
-        root.addChild(CityArt.city(layout))
+        root.addChild(CityArt.city(layout, vegetation: vegetation))
         root.addChild(CityLandmarks.make())
         for index in layout.buildings.indices {
             buildingEntities[index] = root.findEntity(named: "mission-building-\(index)")
@@ -455,7 +456,7 @@ final class CityScene {
         let lodOK = nearCount > 0 && farCount > 0 &&
             buildingDetails.allSatisfy { $0.near.isEnabled != $0.far.isEnabled }
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
-        let greeneryOK = landscapeCount >= 10
+        let greeneryOK = landscapeCount == CityPlanting.sites(in: CityLayout.downtown).count && vegetation.allBedsRendered
         let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
         let bossRigOK = bossRig.requiredJoints == 16 && bossRig.dorsalSlotCount > 0
         let bossAsset = bossRig.assetLoaded ? BossRig.assetName : "fallback"
@@ -483,7 +484,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
@@ -655,6 +656,7 @@ final class CityScene {
         let viewpoint = SIMD3<Float>(focus.x, max(0, altitude), focus.y)
         guard CityVisualPolicy.shouldRefresh(previous: lastDetailFocus, current: viewpoint) else { return }
         lastDetailFocus = viewpoint
+        vegetation.update(viewpoint: viewpoint)
         destructionArt.updateDetail(viewpoint: viewpoint)
         for building in buildingDetails {
             let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,

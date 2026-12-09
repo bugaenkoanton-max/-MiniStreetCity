@@ -205,13 +205,11 @@ enum CityArt {
         return pbr
     }
 
-    static func city(_ layout: CityLayout) -> Entity {
+    static func city(_ layout: CityLayout, vegetation: CityVegetation) -> Entity {
         let root = Entity()
         let mesh = CityMesh()
-        let treeTemplate = imported("street-tree", height: 5.1)
         let planting = Entity()
         planting.name = "city-landscaping"
-        let foliageMesh = CityMesh()
         let edge = layout.halfExtent
         let width = layout.roadWidth
         let roadEnd = edge * 2
@@ -245,34 +243,16 @@ enum CityArt {
                     mesh.addPavement([0.24, width / 2 - 0.48],
                         [center + side * stop, 0.023, crossing - side * width / 4], 0xE3E1D7)
                     addLamp(mesh, x: center + side * (width / 2 + 0.62), z: crossing + width / 2 + 1.5)
-                    let tx = center + side * (width / 2 + 2.5)
-                    let tz = crossing - width / 2 - 3.3
-                    if let treeTemplate {
-                        // Low planting stays within the existing palm bed.
-                        mesh.add([1.45, 0.07, 1.45], [tx, -0.035, tz], 0x746648)
-                        mesh.addPavement([1.22, 1.22], [tx, 0.006, tz], 0x729452)
-                        for side: Float in [-1, 1] {
-                            mesh.addPavement([0.29, 0.42], [tx + side * 0.42, 0.009, tz], 0xA6BB73)
-                        }
-                        let tree = treeTemplate.clone(recursive: true)
-                        tree.position = [tx, 0, tz]
-                        let variation = tx * 0.13 + tz * 0.07
-                        tree.orientation = simd_quatf(angle: variation, axis: [0, 1, 0])
-                        let spread = 1 + 0.12 * cos(variation * 1.7)
-                        let stature = 1 + 0.20 * sin(variation)
-                        tree.scale *= SIMD3<Float>(spread, stature, spread)
-                        planting.addChild(tree)
-                        addPlanterFoliage(foliageMesh, x: tx, z: tz, variation: variation)
-                        // Low flowers inside the existing bed, never in the sidewalk route.
-                        addPlanterFlowers(foliageMesh, x: tx, z: tz, variation: variation)
-                    } else {
-                        addTree(mesh, x: tx, z: tz)
-                    }
                 }
             }
         }
 
-        for entity in foliageMesh.entities() { planting.addChild(entity) }
+        for site in CityPlanting.sites(in: layout) {
+            let x = site.position.x, z = site.position.y
+            mesh.add([1.45, 0.07, 1.45], [x, -0.035, z], 0x746648)
+            mesh.addPavement([1.37, 1.37], [x, 0.006, z], 0x746648)
+            vegetation.add(site, to: planting)
+        }
         root.addChild(planting)
 
         // Coastal Art Deco, warm plaster, muted coral and sea-glass accents.
@@ -394,63 +374,6 @@ enum CityArt {
         mesh.add([0.08, 3.1, 0.08], [x, 1.59, z], 0x52727C)
         mesh.add([0.50, 0.11, 0.22], [x - 0.15, 3.16, z], 0x52727C)
         mesh.add([0.25, 0.05, 0.15], [x - 0.3, 3.09, z], 0xFFF1BD, glow: true)
-    }
-
-    // Original low ornamental plants within the existing 1.45-metre palm beds.
-    // Curved leaf geometry is batched across the city rather than separate entities.
-    private static func addPlanterFoliage(_ mesh: CityMesh, x: Float, z: Float, variation: Float) {
-        let palette: [UInt32] = [0x416B3F, 0x638A4D, 0x78984D]
-        for cluster in 0..<4 {
-            let angle = variation + Float(cluster) * .pi / 2
-            let base = SIMD3<Float>(x + 0.43 * cos(angle), 0.035, z + 0.43 * sin(angle))
-            for index in 0..<7 {
-                let azimuth = angle + Float(index) * 2.39996
-                let direction = SIMD3<Float>(cos(azimuth), 0, sin(azimuth))
-                let cross = SIMD3<Float>(-direction.z, 0, direction.x)
-                let length: Float = 0.13 + 0.025 * Float(index % 4)
-                let height: Float = 0.19 + 0.04 * Float((cluster + index) % 3)
-                let center = base + direction * (length * 0.44) + [0, height * 0.75, 0]
-                let tip = base + direction * length + [0, height, 0]
-                let left = center + cross * 0.041
-                let right = center - cross * 0.041
-                let ridge = center + [0, 0.018, 0]
-                let tint = palette[(cluster + index) % palette.count]
-                mesh.addTriangle(base, left, ridge, color: tint, twoSided: true)
-                mesh.addTriangle(left, tip, ridge, color: tint, twoSided: true)
-                mesh.addTriangle(base, ridge, right, color: tint, twoSided: true)
-                mesh.addTriangle(ridge, tip, right, color: tint, twoSided: true)
-            }
-        }
-    }
-
-    // Small two-sided petal quads in the same three city-wide color batches.
-    // No separate plant entities, no new solid geometry on navigation paths.
-    private static func addPlanterFlowers(_ mesh: CityMesh, x: Float, z: Float, variation: Float) {
-        let palette: [UInt32] = [0xD96E62, 0xF2D29A, 0xF2E5D9]
-        for cluster in 0..<3 {
-            let angle = variation + Float(cluster) * 2.39996
-            let center = SIMD3<Float>(x + cos(angle)*0.48, 0.23 + Float(cluster%2)*0.055,
-                                      z + sin(angle)*0.48)
-            for petal in 0..<5 {
-                let a = Float(petal)*2*Float.pi/5 + angle
-                let d = SIMD3<Float>(cos(a),0,sin(a))
-                let side = SIMD3<Float>(-d.z,0,d.x)
-                let tip = center + d*0.063 + [0,0.023,0]
-                let left = center+d*0.032+side*0.024
-                let right = center+d*0.032-side*0.024
-                let tint = palette[cluster]
-                mesh.addTriangle(center,left,tip,color:tint,twoSided:true)
-                mesh.addTriangle(center,tip,right,color:tint,twoSided:true)
-            }
-        }
-    }
-
-    private static func addTree(_ mesh: CityMesh, x: Float, z: Float) {
-        mesh.add([1.55, 0.09, 1.55], [x, 0.02, z], 0x555D40)
-        mesh.add([0.20, 2.45, 0.20], [x, 1.20, z], 0x64523D)
-        mesh.add([1.35, 1.09, 1.15], [x, 2.45, z], 0x405735)
-        mesh.add([1.78, 0.79, 1.45], [x, 2.99, z], 0x4C6038)
-        mesh.add([1.04, 0.42, 0.98], [x + 0.12, 3.52, z], 0x5A6940)
     }
 
     // Preserve the same footprint and roof silhouette in both levels of detail.
@@ -656,23 +579,6 @@ enum CityArt {
                 indices += [start, start + 1, start + 2, start, start + 2, start + 3]
             }
 
-            mutating func triangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, twoSided: Bool) {
-                let cross = simd_cross(b - a, c - a)
-                guard simd_length_squared(cross) > 0.000000001 else { return }
-                let n = simd_normalize(cross)
-                let start = UInt32(positions.count)
-                positions += [a, b, c]
-                normals += [n, n, n]
-                uvs += [[0,0], [0,1], [1,1]]
-                indices += [start, start + 1, start + 2]
-                if twoSided {
-                    positions += [a, c, b]
-                    normals += [-n, -n, -n]
-                    uvs += [[0,0], [1,1], [0,1]]
-                    indices += [start + 3, start + 4, start + 5]
-                }
-            }
-
             mutating func box(size: SIMD3<Float>, center: SIMD3<Float>) {
                 let x = SIMD3<Float>(size.x * 0.5, 0, 0)
                 let y = SIMD3<Float>(0, size.y * 0.5, 0)
@@ -707,10 +613,6 @@ enum CityArt {
             batches[Surface(tint: tint, glow: false), default: Geometry()].face(
                 center: center, u: [0, 0, size.y / 2], v: [size.x / 2, 0, 0], normal: [0, 1, 0]
             )
-        }
-
-        func addTriangle(_ a: SIMD3<Float>, _ b: SIMD3<Float>, _ c: SIMD3<Float>, color: UInt32, twoSided: Bool) {
-            batches[Surface(tint: color, glow: false), default: Geometry()].triangle(a, b, c, twoSided: twoSided)
         }
 
         func addPanel(_ size: SIMD2<Float>, _ center: SIMD3<Float>, facing: SIMD3<Float>, color: UInt32) {

@@ -72,3 +72,14 @@ Mercedes-Benz and its emblem are trademarks of their respective owner. CC0 does 
 Lada sedan model and textures: original MiniStreetCity artwork, CC0 1.0. LADA and Vesta are vehicle identifiers; trademark rights are reserved by their owners.
 
 Classic Zhiguli sedan geometry and textures: original MiniStreetCity artwork, CC0 1.0. Vehicle names and marks are reserved by their respective owners.
+
+Poly Haven street vegetation, adapted for MiniStreetCity, CC0 1.0 Universal.
+Quiver Tree 01 — James Ray Cock, Dario Barresi and Rico Cilliers.
+https://polyhaven.com/a/quiver_tree_01
+Quiver Tree 02 — Dario Barresi and Rico Cilliers.
+https://polyhaven.com/a/quiver_tree_02
+Shrub 02 — Rico Cilliers.
+https://polyhaven.com/a/shrub_02
+https://polyhaven.com/license
+The distant palm derives from Innerscene's CC0 Palm, light.
+https://www.innerscene.com/tools/library/3d-parts/palm-light-20c2a70c

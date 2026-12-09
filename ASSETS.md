@@ -150,3 +150,19 @@ MiniStreetCity authored the rubble mesh, exposed reinforcement and the five effe
 `Tools/Realism/make-collapse-rubble.py` generates the Y-up, metre-scale `collapse-rubble.usdz` with NumPy and OpenUSD. Six mesh groups and three materials account for 6,269 triangles at close range. At distance only the foundation and large facing slabs remain, totaling 1,181 triangles. The thin iron bars use a rough metal material. The packaged mesh fits within a 16 m square lot. Chipped concrete can also be cloned separately for impacts.
 
 `Tools/Realism/make-boss-effect-textures.py` generates the RGBA flame (384 × 128), dust (160 × 160), fracture and soot (384 × 384 each), and warning ring (64 × 64) with NumPy, SciPy and Pillow. The six bundled files total 1,282,545 bytes. Both generators use fixed random seeds and read or write assets under `MiniStreetCity/`.
+
+
+## Build 86 — Downtown street planting
+
+The game uses the existing Innerscene palm at close range and includes a reduced version of that same mesh for distance. The two sizes of quiver tree and two underplanting variants use Poly Haven geometry and photographic textures, adapted under CC0. [Poly Haven asset licence](https://polyhaven.com/license) · [Innerscene Palm, light](https://www.innerscene.com/tools/library/3d-parts/palm-light-20c2a70c)
+
+| Source | Credits | Triangles, near / far |
+| --- | --- | ---: |
+| [Quiver Tree 01](https://polyhaven.com/a/quiver_tree_01) | James Ray Cock and Dario Barresi, photography. Rico Cilliers, modelling. | 7,200 / 1,049 |
+| [Quiver Tree 02](https://polyhaven.com/a/quiver_tree_02) | Dario Barresi, photography. Rico Cilliers, modelling. | 4,400 / 679 |
+| [Shrub 02](https://polyhaven.com/a/shrub_02) | Rico Cilliers. Source plants A and C. | 1,400 or 1,500 / culled |
+| Innerscene palm | Innerscene. Original near mesh from the existing game asset. | 4,199 / 1,300 |
+
+The four photographic materials use source colour up to 768 px on the longest side, OpenGL normal maps and roughness from the source ARM green channel up to 256 px. The shrubs use the source alpha mask. All maps are embedded. The full mobile USDZ adds 2,596,711 bytes. The tree levels share materials and use the same ground pivot. Each shrub is normalized to a unit horizontal diameter before the game sets its planting size.
+
+To reproduce, download the 1k glTF and its included files for each of the three Poly Haven assets into a separate directory named after the asset ID under a common source folder. For Shrub 02 also download the separate 1k PNG Alpha map as `shrub_02/textures/shrub-alpha.png`. Run `python Tools/Realism/prepare-city-vegetation.py SOURCE_DIR MiniStreetCity/city-vegetation.usdz --blender /path/to/blender` with Blender 4.5, OpenUSD, NumPy and Pillow. Source geometry buffer SHA-256 values are `20efdf4aa14825ffd01abb21535afd485a00022c96ad04c1269bb01c137bbe08` (Quiver 01), `fd3598b4aea34bc6864452d2dbb37a04e4bfa7ad1ab6062a3b97c485fae258f3` (Quiver 02) and `5c1b79da1cfdbac90599542ccd1f75ba433a3a4d356b1ea03655adb39b0e2c96` (Shrub 02).

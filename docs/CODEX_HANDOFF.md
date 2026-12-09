@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current game version is 0.9.0 (85), based on build 84 at `e7d37ca`. Warnings now distinguish tail, shove and fire, and a hit drives wall damage, debris and a sectional collapse. The Linux suite passed 90 tests, including the 36-lot destruction regression. The bundled rubble opened in Blender and the boss stayed inside the 13 m radius in 702 sampled windup poses. The next acceptance pass needs iOS to check facade contact at ordinary buildings and both landmarks, distant ruins, restart cleanup and turns beside walls. Player-character work is closed. Build 77 remains the latest simulator baseline. Builds 78 and 79 stopped before Xcode for billing. Build 85 needs a new executable and IPA. [Stage checkpoint](REALISM_PROGRESS.md)
+Current game version is 0.9.1 (86), based on build 85 at `f85b1ab`. All 50 downtown beds now combine licensed tree and shrub meshes with distance-based detail. The Linux suite passed 92 tests. The plant library opened in Blender and its textures resolved in OpenUSD. The next cumulative iOS run should cover walking, driving and flying past the same plantings, alongside the boss strikes, collapse and restart from build 85. Build 77 remains the simulator baseline; builds 78 and 79 stopped before Xcode for billing. Build 86 needs a new executable. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
 ## When to transfer
 
