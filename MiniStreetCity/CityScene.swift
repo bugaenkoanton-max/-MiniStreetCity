@@ -277,7 +277,8 @@ final class CityScene {
             pedestrianRenderYaw[i] = visualYaw
             figure.root.orientation = orientation(visualYaw) * simd_quatf(angle:lean,axis:[1,0,0])
             let stride = min(0.64,person.speed*0.20)
-            figure.pose(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i), stride: stride, lift: startled ? -0.08 : 0)
+            figure.pose(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i),
+                        stride: stride, lift: startled ? -0.08 : 0, shielding: person.shielding)
         }
         activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
@@ -1007,6 +1008,8 @@ private final class Figure {
     private var fromOrientation = simd_quatf(angle: 0, axis: [0, 1, 0])
     private var legs: [Entity] = []
     private var arms: [Entity] = []
+    private var pedestrianElbows: [Entity] = []
+    private var lastShielding: Float = 0
 
     private struct Boarding {
         static let duration: Float = 1.8
@@ -1041,13 +1044,20 @@ private final class Figure {
         }
     }
 
-    func pose(phase: Float, stride: Float, lift: Float) {
+    func pose(phase: Float, stride: Float, lift: Float, shielding: Float = 0) {
         let step = sin(phase) * stride
         torso.position.y = lift + abs(step) * 0.12
         legs[0].orientation = simd_quatf(angle: step, axis: [1, 0, 0])
         legs[1].orientation = simd_quatf(angle: -step, axis: [1, 0, 0])
-        arms[0].orientation = simd_quatf(angle: -step * 0.75 - 0.08, axis: [1, 0, 0])
-        arms[1].orientation = simd_quatf(angle: step * 0.75 - 0.08, axis: [1, 0, 0])
+        let swing = step * 0.75 * (1 - shielding)
+        let shoulder: Float = -0.08 + 2.04 * shielding
+        arms[0].orientation = simd_quatf(angle: shoulder - swing, axis: [1, 0, 0])
+        arms[1].orientation = simd_quatf(angle: shoulder + swing, axis: [1, 0, 0])
+        if shielding != lastShielding {
+            let bend = simd_quatf(angle: 1.30 * shielding, axis: [1, 0, 0])
+            for elbow in pedestrianElbows { elbow.orientation = bend }
+            lastShielding = shielding
+        }
     }
 
     private func loadHuman(_ name: String, fallback: PhotoLook, height: Float) {
@@ -1446,7 +1456,11 @@ private final class Figure {
         for side: Float in [-1,1] {
             let a = limb(at:[side * 0.22,1.32,0]); arms.append(a)
             part(a,[0.11,0.25,0.12],[0,-0.10,0],shirt,0.03)
-            part(a,[0.09,0.24,0.10],[0,-0.33,0],skin,0.03)
+            let elbow = Entity()
+            elbow.position = [0, -0.21, 0]
+            a.addChild(elbow)
+            pedestrianElbows.append(elbow)
+            part(elbow,[0.09,0.24,0.10],[0,-0.12,0],skin,0.03)
             let l = limb(at:[side * 0.10,0.86,0]); legs.append(l)
             part(l,[0.15,0.69,0.17],[0,-0.35,0],0x40464B,0.04)
             part(l,[0.16,0.10,0.25],[0,-0.79,-0.05],0x303034,0.025)

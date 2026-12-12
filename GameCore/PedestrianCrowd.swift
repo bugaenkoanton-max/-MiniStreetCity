@@ -7,6 +7,8 @@ public struct PedestrianState: Identifiable, Sendable {
     public internal(set) var yaw: Float = 0
     public internal(set) var activity: Activity = .waiting
     public internal(set) var speed: Float = 0
+    /// Blend from a normal arm swing to shielding the head from debris.
+    public internal(set) var shielding: Float = 0
     var routeAxis: Int = 1
     var lane: Float = 0
     var direction: Float = 1
@@ -109,7 +111,8 @@ struct PedestrianCrowd: Sendable {
     }
 
     mutating func update(delta: Float, layout: CityLayout, fleet: [VehicleID: CarState],
-                         player: SIMD2<Float>?, boss: SIMD2<Float>?) {
+                         player: SIMD2<Float>?, boss: SIMD2<Float>?,
+                         danger: BossBuildingFootprint? = nil, collapse: BossBuildingFootprint? = nil) {
         guard !members.isEmpty, delta.isFinite, delta > 0 else { return }
         accumulated += min(delta, 0.1)
         while accumulated >= 0.05 {
@@ -144,6 +147,28 @@ struct PedestrianCrowd: Sendable {
                         person.alarm = max(person.alarm, 0.9)
                     }
                 }
+                // A wider exit radius prevents the boss pushing walkers back
+                // and forth across the alarm boundary on consecutive ticks.
+                let alarmRadius: Float = person.shielding > 0 ? 8 : 6
+                let outward = collapse?.evacuationNormal(at: person.position, radius: alarmRadius)
+                    ?? danger?.evacuationNormal(at: person.position, radius: alarmRadius)
+                if let outward {
+                    person.shielding = min(1, person.shielding + 0.25)
+                    person.alarm = max(person.alarm, 1.5)
+                    // Between the boss and a wall, escape along the wall instead
+                    // of letting the two opposing directions cancel each other.
+                    if dot(away, outward) < 0 {
+                        let tangent = SIMD2(-outward.y, outward.x)
+                        let along = dot(away, tangent)
+                        let fallback: Float = person.id.isMultiple(of: 2) ? 1 : -1
+                        let side: Float = abs(along) > 0.1 ? (along > 0 ? 1 : -1) : fallback
+                        away = tangent * side + outward * 0.35
+                    } else {
+                        away += outward
+                    }
+                } else {
+                    person.shielding = max(0, person.shielding - 0.1)
+                }
                 if length(away) > 0.05 { person.escapeDirection = away / length(away) }
                 if person.startled > 0 {
                     person.activity = .startled; person.speed = 0
@@ -172,6 +197,7 @@ struct PedestrianCrowd: Sendable {
                     (desired - preferred) * 0.7071, preferred, -preferred]
                 var moved = false
                 for (choice,direction) in candidates.enumerated() {
+                    if let outward, dot(direction, outward) < -0.0001 { continue }
                     let next = person.position + direction * (speed * 0.05)
                     if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
                         person.position = next; person.yaw = heading(direction)
@@ -184,5 +210,22 @@ struct PedestrianCrowd: Sendable {
                 members[index] = person
             }
         }
+    }
+}
+
+private extension BossBuildingFootprint {
+    /// Measure from the nearest facade, including corners and projecting canopies.
+    func evacuationNormal(at point: SIMD2<Float>, radius: Float) -> SIMD2<Float>? {
+        let offset = point - closest(to: point)
+        let distance = length(offset)
+        guard distance < radius else { return nil }
+        if distance > 0.0001 { return offset / distance }
+
+        // Walkers can already be under the trim outside the solid collision box.
+        let low = point - lower, high = upper - point
+        if min(low.x, high.x) < min(low.y, high.y) {
+            return low.x < high.x ? [-1, 0] : [1, 0]
+        }
+        return low.y < high.y ? [0, -1] : [0, 1]
     }
 }

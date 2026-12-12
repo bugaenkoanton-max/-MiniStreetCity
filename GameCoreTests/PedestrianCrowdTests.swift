@@ -3,6 +3,129 @@ import XCTest
 
 final class PedestrianCrowdTests: XCTestCase {
     private let layout = CityLayout.downtown
+    private let lot = BuildingLot(position: .zero, size: [16, 18], height: 14, style: 2)
+
+    func testEvacuationFollowsWindupAndCancelsOnPursuit() {
+        var mission = BossMission(buildings: [.init(lot: lot)], position: [0, -22.55])
+        XCTAssertNil(mission.pedestrianDanger)
+        _ = mission.advance(deltaTime: 1.1)
+        XCTAssertNotNil(mission.pedestrianDanger)
+        XCTAssertEqual(mission.buildings[0].health, 100)
+        _ = mission.advance(deltaTime: 0.05, playerPosition: [0, -26])
+        XCTAssertTrue(mission.isPursuing)
+        XCTAssertNil(mission.pedestrianDanger)
+    }
+
+    func testCollapseKeepsOriginalFootprintAfterLotRemoval() throws {
+        var mission = BossMission(buildings: [.init(lot: lot), .init(position: [80, 80])],
+                                  position: [0, -22.55])
+        mission.damageBuilding(0, attack: .tail)
+        XCTAssertNotNil(mission.pedestrianDanger)
+        _ = mission.advance(deltaTime: 0.4)
+        XCTAssertNil(mission.pedestrianDanger)
+        for _ in 0..<9 { mission.damageBuilding(0, attack: .shove) }
+        let empty = CityLayout(halfExtent: 100, roadCenters: [0], roadWidth: 10, buildings: [])
+        var crowd = PedestrianCrowd(layout: empty, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: [0, -9.35])]
+        for _ in 0..<24 {
+            let danger = try XCTUnwrap(mission.collapsingFootprint)
+            XCTAssertEqual(danger.lower, BossBuildingFootprint(lot: lot).lower)
+            crowd.update(delta: 0.05, layout: empty, fleet: [:], player: nil,
+                         boss: mission.position, collapse: danger)
+            XCTAssertLessThan(crowd.members[0].position.y, -9.35)
+            _ = mission.advance(deltaTime: 0.05)
+        }
+        XCTAssertGreaterThan(abs(crowd.members[0].position.x), 2)
+        _ = mission.advance(deltaTime: 0.01)
+        XCTAssertNil(mission.collapsingFootprint)
+    }
+
+    func testNewStrikeDoesNotEndEvacuationOfPreviousBuilding() {
+        let next = BuildingLot(position: [42, 0], size: [16, 18], height: 14, style: 2)
+        var mission = BossMission(buildings: [.init(lot: lot, health: 10), .init(lot: next)])
+        mission.damageBuilding(0, attack: .tail)
+        mission.damageBuilding(1, attack: .shove)
+        let street = CityLayout(halfExtent: 100, roadCenters: [0], roadWidth: 10, buildings: [next])
+        var crowd = PedestrianCrowd(layout: street, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: [0, -10]),
+                         PedestrianState(id: 1, position: [42, 10])]
+        crowd.update(delta: 0.05, layout: street, fleet: [:], player: nil, boss: nil,
+                     danger: mission.pedestrianDanger, collapse: mission.collapsingFootprint)
+        XCTAssertLessThan(crowd.members[0].position.y, -10)
+        XCTAssertGreaterThan(crowd.members[1].position.y, 10)
+        XCTAssertTrue(crowd.members.allSatisfy { $0.shielding > 0 })
+    }
+
+    func testPeopleBetweenWallAndBossSeparateAndKeepClearOfParkedCar() {
+        let street = CityLayout(halfExtent: 100, roadCenters: [0], roadWidth: 10, buildings: [lot])
+        var crowd = PedestrianCrowd(layout: street, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: [0.4, -10]),
+                         PedestrianState(id: 1, position: [-0.4, -10])]
+        let car = CarState(position: [3, -11])
+        for _ in 0..<22 {
+            crowd.update(delta: 0.05, layout: street, fleet: [.lada: car], player: nil,
+                         boss: [0, -22.55], danger: BossBuildingFootprint(lot: lot))
+            let left = crowd.members[1].position, right = crowd.members[0].position
+            XCTAssertGreaterThanOrEqual(length(left - right), 2 * PedestrianCrowd.radius)
+            for point in [left, right] {
+                XCTAssertLessThanOrEqual(point.y, -10)
+                XCTAssertGreaterThanOrEqual(length(point - car.position), GameState.carRadius + PedestrianCrowd.radius)
+                XCTAssertTrue(street.isClear(at: point, radius: PedestrianCrowd.radius))
+            }
+        }
+        XCTAssertLessThan(crowd.members[1].position.x, -2)
+        XCTAssertGreaterThan(crowd.members[0].position.x, 0.4)
+    }
+
+    func testShieldingIsLocalAndFadesBackToWalking() {
+        let street = CityLayout(halfExtent: 100, roadCenters: [0], roadWidth: 10, buildings: [lot])
+        var crowd = PedestrianCrowd(layout: street, fleet: [:], enabled: false)
+        crowd.members = [
+            PedestrianState(id: 0, position: [10, 11], lane: 10),
+            PedestrianState(id: 1, position: [15, 0], lane: 15)
+        ]
+        for tick in 1...4 {
+            crowd.update(delta: 0.05, layout: street, fleet: [:], player: nil, boss: nil,
+                         danger: BossBuildingFootprint(lot: lot))
+            XCTAssertEqual(crowd.members[0].shielding, Float(tick) * 0.25)
+            XCTAssertEqual(crowd.members[0].activity, .fleeing)
+            XCTAssertEqual(crowd.members[1].shielding, 0)
+            XCTAssertEqual(crowd.members[1].activity, .walking)
+        }
+        XCTAssertGreaterThan(crowd.members[0].position.x, 10)
+        XCTAssertGreaterThan(crowd.members[0].position.y, 11)
+        for _ in 0..<35 {
+            crowd.update(delta: 0.05, layout: street, fleet: [:], player: nil, boss: nil)
+        }
+        XCTAssertEqual(crowd.members[0].shielding, 0)
+        XCTAssertEqual(crowd.members[0].activity, .walking)
+    }
+
+    func testDowntownPedestriansReactBeforeFirstHitAndResetWithMission() {
+        var game = GameState(bossMissionEnabled: true)
+        for _ in 0..<100 {
+            game.update(deltaTime: 0.05, movement: .zero, cameraYaw: 0)
+            if game.pedestrians.contains(where: { $0.shielding > 0 }) { break }
+        }
+        XCTAssertTrue(game.pedestrians.contains(where: { $0.shielding > 0 }))
+        XCTAssertEqual(game.bossMission?.attackSerial, 0)
+        game = GameState(bossMissionEnabled: true)
+        XCTAssertTrue(game.pedestrians.allSatisfy { $0.shielding == 0 })
+    }
+
+    func testEscapeContinuesAcrossAlarmBoundaryWithoutReversing() {
+        let street = CityLayout(halfExtent: 100, roadCenters: [0], roadWidth: 10, buildings: [lot])
+        var crowd = PedestrianCrowd(layout: street, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: [0, -15.49])]
+        for _ in 0..<20 {
+            let previous = crowd.members[0].position
+            crowd.update(delta: 0.05, layout: street, fleet: [:], player: nil,
+                         boss: [0, -22.55], danger: BossBuildingFootprint(lot: lot))
+            XCTAssertGreaterThan(crowd.members[0].position.x, previous.x)
+            XCTAssertLessThanOrEqual(crowd.members[0].position.y, previous.y)
+        }
+        XCTAssertEqual(crowd.members[0].shielding, 1)
+    }
 
     func testCrowdSpawnsClearAndKeepsStableIdentifiers() {
         let crowd = PedestrianCrowd(layout: layout, fleet: Traffic.initialFleet, enabled: true)

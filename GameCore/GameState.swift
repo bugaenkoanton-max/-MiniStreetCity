@@ -288,7 +288,8 @@ public struct GameState: Sendable {
             }
             crowd.update(delta: step, layout: layout, fleet: fleet,
                          player: isDriving ? nil : player.position,
-                         boss: bossMission?.outcome == .playing ? bossMission?.position : nil)
+                         boss: bossMission?.outcome == .playing ? bossMission?.position : nil,
+                         danger: bossMission?.pedestrianDanger, collapse: bossMission?.collapsingFootprint)
             let ride = drivenVehicle.map { ($0, vehicle($0)) }
             friends.update(leaderFrom: previousPosition, to: player.position, ride: ride,
                            cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),

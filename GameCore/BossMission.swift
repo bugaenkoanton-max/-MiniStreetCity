@@ -82,6 +82,24 @@ public struct BossMission: Sendable {
     private var elapsed: Float = 0
     private var attackClock: Float = 0
     private var attackIndex = 0
+    private var lastBuildingHit: (index: Int, time: Float)?
+    private var lastCollapseIndex: Int?
+
+    /// Keep the original bounds while the falling building is absent from CityLayout.
+    /// The next windup or strike may start before all three sections have fallen.
+    var collapsingFootprint: BossBuildingFootprint? {
+        guard let index = lastCollapseIndex, elapsed < buildings[index].blocksUntil else { return nil }
+        return buildings[index].footprint
+    }
+
+    var pedestrianDanger: BossBuildingFootprint? {
+        if let hit = lastBuildingHit, elapsed - hit.time < 0.35 {
+            return buildings[hit.index].footprint
+        }
+        guard let cue = buildingWindup else { return nil }
+        return buildings[cue.target].footprint
+    }
+
     public struct StrikeCue: Sendable {
         public let target: Int
         public let attack: Attack
@@ -133,9 +151,13 @@ public struct BossMission: Sendable {
         attackSerial += 1
         let impact = Impact(buildingIndex: index, attack: attack, destroyed: buildings[index].health == 0)
         if impact.destroyed {
+            lastCollapseIndex = index
+            lastBuildingHit = nil
             buildings[index].blocksUntil = elapsed + DestructionVisualPolicy.collapseDuration
             targetIndex = nil
             attackClock = 0
+        } else {
+            lastBuildingHit = (index, elapsed)
         }
         evaluate()
         return impact
