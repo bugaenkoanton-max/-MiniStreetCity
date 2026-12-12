@@ -141,6 +141,18 @@ struct CityCarFootprint {
         )
         return dot(gap, gap) < radius * radius
     }
+
+    /// Unit normal of the contacted panel or corner, including shallow
+    /// penetrations where the next proposed step lands inside the rectangle.
+    func contactNormal(at position: SIMD2<Float>) -> SIMD2<Float> {
+        let offset = position - center
+        let along = dot(offset, front), across = dot(offset, right)
+        let end = along < 0 ? -front : front
+        let side = across < 0 ? -right : right
+        let x = abs(along) - Self.halfLength, y = abs(across) - Self.halfWidth
+        if x <= 0 || y <= 0 { return x >= y ? end : side }
+        return (end * x + side * y) / hypot(x, y)
+    }
 }
 
 func dot(_ lhs: SIMD2<Float>, _ rhs: SIMD2<Float>) -> Float {

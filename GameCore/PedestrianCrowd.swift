@@ -13,7 +13,10 @@ public struct PedestrianState: Identifiable, Sendable {
     var lane: Float = 0
     var direction: Float = 1
     var alarm: Float = 0
-    var startled: Float = 0
+    var contact = PedestrianContact()
+    public func contactPose(fraction: Float = 0) -> PedestrianContactPose {
+        contact.pose(fraction: fraction)
+    }
     var escapeDirection: SIMD2<Float> = .zero
     var avoidanceSide: Float = 0
 }
@@ -24,6 +27,7 @@ struct PedestrianCrowd: Sendable {
     static let capacity = 20
     var members: [PedestrianState] = []
     private var accumulated: Float = 0
+    var tickFraction: Float { accumulated / PedestrianContact.step }
 
     init(layout: CityLayout, fleet: [VehicleID: CarState], enabled: Bool) {
         guard enabled else { return }
@@ -90,23 +94,27 @@ struct PedestrianCrowd: Sendable {
         return side / max(0.001, length(side))
     }
 
-    mutating func alertContact(at position: SIMD2<Float>, yaw: Float, primary: Bool) {
+    mutating func alertContact(at position: SIMD2<Float>, yaw: Float, primary: Bool,
+                               speed: Float = 0, course: Float? = nil) {
+        let body = primary ? CityCarFootprint(center: position, yaw: yaw) : nil
+        let velocity = forward(course ?? yaw) * speed
         for i in members.indices {
             let point = members[i].position
-            let hit = primary ? CityCarFootprint(center: position, yaw: yaw).overlaps(circleAt: point, radius: Self.radius) :
-                length(point - position) < GameState.carRadius + Self.radius
-            if hit && members[i].startled <= 0 {
-                members[i].startled = 0.35
-                members[i].alarm = 2.5
-                members[i].activity = .startled
-                members[i].speed = 0
-                // Face away from the stopped vehicle, then retreat.
-                let offset = point - position
-                if length(offset) > 0.01 {
-                    members[i].escapeDirection = offset / length(offset)
-                    members[i].yaw = heading(offset)
-                }
+            let normal: SIMD2<Float>
+            if let body {
+                guard body.overlaps(circleAt: point, radius: Self.radius) else { continue }
+                normal = body.contactNormal(at: point)
+            } else {
+                let offset = point - position, distance = length(offset)
+                guard distance < GameState.carRadius + Self.radius else { continue }
+                normal = distance > 0.001 ? offset / distance : forward(yaw)
             }
+            guard members[i].contact.begin(closingSpeed: dot(velocity, normal)) else { continue }
+            members[i].alarm = 2.5
+            members[i].activity = .startled
+            members[i].speed = 0
+            members[i].escapeDirection = normal
+            members[i].yaw = heading(normal)
         }
     }
 
@@ -115,15 +123,16 @@ struct PedestrianCrowd: Sendable {
                          danger: BossBuildingFootprint? = nil, collapse: BossBuildingFootprint? = nil) {
         guard !members.isEmpty, delta.isFinite, delta > 0 else { return }
         accumulated += min(delta, 0.1)
-        while accumulated >= 0.05 {
-            accumulated -= 0.05
+        let step = PedestrianContact.step
+        while accumulated >= step {
+            accumulated -= step
             // Snapshot only actual contact reactions; indirect alarms do not
             // propagate recursively and cannot keep the whole crowd in panic.
-            let startledNeighbors = members.filter { $0.startled > 0 }
+            let startledNeighbors = members.filter { $0.contact.alertsNeighbors }
             for index in members.indices {
                 var person = members[index]
-                person.alarm = max(0, person.alarm - 0.05)
-                person.startled = max(0, person.startled - 0.05)
+                person.alarm = max(0, person.alarm - step)
+                person.contact.advance()
                 var away = SIMD2<Float>.zero
                 if let boss {
                     let offset = person.position - boss
@@ -170,7 +179,7 @@ struct PedestrianCrowd: Sendable {
                     person.shielding = max(0, person.shielding - 0.1)
                 }
                 if length(away) > 0.05 { person.escapeDirection = away / length(away) }
-                if person.startled > 0 {
+                if person.contact.active {
                     person.activity = .startled; person.speed = 0
                     members[index] = person
                     continue
@@ -198,7 +207,7 @@ struct PedestrianCrowd: Sendable {
                 var moved = false
                 for (choice,direction) in candidates.enumerated() {
                     if let outward, dot(direction, outward) < -0.0001 { continue }
-                    let next = person.position + direction * (speed * 0.05)
+                    let next = person.position + direction * (speed * step)
                     if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
                         person.position = next; person.yaw = heading(direction)
                         person.avoidanceSide = choice == 0 ? 0 : (choice == 1 || choice == 3 ? preference : -preference)

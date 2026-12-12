@@ -269,16 +269,17 @@ final class CityScene {
             figure.root.isEnabled = simd_length_squared(person.position - game.player.position) < 60 * 60
             guard figure.root.isEnabled else { continue }
             figure.root.position = world(person.position)
-            let startled = person.activity == .startled
-            let lean: Float = startled ? -0.26 : (person.activity == .fleeing ? 0.14 : 0)
+            let lean: Float = person.activity == .fleeing ? 0.14 : 0
             let oldYaw = pedestrianRenderYaw[i] ?? person.yaw
             let turn = (person.yaw-oldYaw).remainder(dividingBy:2 * .pi)
             let visualYaw = oldYaw + turn * min(1,delta*12)
             pedestrianRenderYaw[i] = visualYaw
             figure.root.orientation = orientation(visualYaw) * simd_quatf(angle:lean,axis:[1,0,0])
             let stride = min(0.64,person.speed*0.20)
-            figure.pose(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i),
-                        stride: stride, lift: startled ? -0.08 : 0, shielding: person.shielding)
+            figure.posePedestrian(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i),
+                                  stride: stride, shielding: person.shielding,
+                                  contact: person.contactPose(fraction: game.pedestrianTickFraction),
+                                  rightKneeDown: i.isMultiple(of: 2))
         }
         activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
@@ -1009,6 +1010,8 @@ private final class Figure {
     private var legs: [Entity] = []
     private var arms: [Entity] = []
     private var pedestrianElbows: [Entity] = []
+    private var pedestrianJoints: [(knee: Entity, ankle: Entity)] = []
+    private var wasBracing = false
     private var lastShielding: Float = 0
 
     private struct Boarding {
@@ -1049,6 +1052,10 @@ private final class Figure {
         torso.position.y = lift + abs(step) * 0.12
         legs[0].orientation = simd_quatf(angle: step, axis: [1, 0, 0])
         legs[1].orientation = simd_quatf(angle: -step, axis: [1, 0, 0])
+        poseArms(step: step, shielding: shielding)
+    }
+
+    private func poseArms(step: Float, shielding: Float) {
         let swing = step * 0.75 * (1 - shielding)
         let shoulder: Float = -0.08 + 2.04 * shielding
         arms[0].orientation = simd_quatf(angle: shoulder - swing, axis: [1, 0, 0])
@@ -1057,6 +1064,30 @@ private final class Figure {
             let bend = simd_quatf(angle: 1.30 * shielding, axis: [1, 0, 0])
             for elbow in pedestrianElbows { elbow.orientation = bend }
             lastShielding = shielding
+        }
+    }
+
+    func posePedestrian(phase: Float, stride: Float, shielding: Float,
+                        contact: PedestrianContactPose, rightKneeDown: Bool) {
+        let bracing = contact.brace > 0
+        if bracing || wasBracing {
+            // Pitch about the hips. Tilting the root would lift the feet and shadow.
+            let hip = SIMD3<Float>(0, PedestrianContactPose.hipHeight, 0)
+            let rotation = simd_quatf(angle: contact.torsoPitch, axis: [1, 0, 0])
+            torso.orientation = rotation
+            torso.position = hip - rotation.act(hip) - SIMD3<Float>(0, contact.hipDrop, contact.hipForward)
+            for (index, joints) in pedestrianJoints.enumerated() {
+                let leg = contact.leg(trailing: (index == 1) == rightKneeDown)
+                legs[index].orientation = simd_quatf(angle: leg.thigh - contact.torsoPitch, axis: [1, 0, 0])
+                joints.knee.orientation = simd_quatf(angle: leg.shin - leg.thigh, axis: [1, 0, 0])
+                joints.ankle.orientation = simd_quatf(angle: -leg.shin, axis: [1, 0, 0])
+            }
+            wasBracing = bracing
+        }
+        if bracing {
+            poseArms(step: 0, shielding: max(shielding, contact.brace * 0.68))
+        } else {
+            pose(phase: phase, stride: stride, lift: 0, shielding: shielding)
         }
     }
 
@@ -1450,6 +1481,9 @@ private final class Figure {
         let shirts: [UInt32] = [0x486B8D,0x94604A,0x758965,0xDDD6C5,0x584C68]
         let skin: UInt32 = i % 3 == 0 ? 0xAE7959 : 0xDDB090
         let shirt = shirts[i % shirts.count]
+        // Keep the neck and waistband connected as the hips and shoulders turn.
+        part(torso, [0.14,0.16,0.14], [0,1.42,0], skin, 0.045)
+        part(torso, [0.36,0.14,0.22], [0,0.86,0], 0x40464B, 0.05)
         part(torso, [0.39,0.52,0.26], [0,1.14,0], shirt, 0.08)
         faceOval([0,1.62,0], [0.15,0.19,0.15], skin)
         faceOval([0,1.74,0.02], [0.16,0.075,0.15], 0x45362B)
@@ -1461,9 +1495,19 @@ private final class Figure {
             a.addChild(elbow)
             pedestrianElbows.append(elbow)
             part(elbow,[0.09,0.24,0.10],[0,-0.12,0],skin,0.03)
-            let l = limb(at:[side * 0.10,0.86,0]); legs.append(l)
-            part(l,[0.15,0.69,0.17],[0,-0.35,0],0x40464B,0.04)
-            part(l,[0.16,0.10,0.25],[0,-0.79,-0.05],0x303034,0.025)
+            let segment = PedestrianContactPose.segment
+            let thigh = limb(at: [side * 0.10, PedestrianContactPose.hipHeight, 0])
+            legs.append(thigh)
+            part(thigh, [0.15,segment + 0.04,0.17], [0,-segment / 2,0], 0x40464B, 0.04)
+            let knee = Entity()
+            knee.position = [0,-segment,0]
+            thigh.addChild(knee)
+            part(knee, [0.14,segment,0.14], [0,-segment / 2 + 0.02,0], 0x40464B, 0.035)
+            let ankle = Entity()
+            ankle.position = [0,-segment,0]
+            knee.addChild(ankle)
+            part(ankle, [0.16,0.10,0.25], [0,0,-0.05], 0x303034, 0.025)
+            pedestrianJoints.append((knee, ankle))
         }
     }
 

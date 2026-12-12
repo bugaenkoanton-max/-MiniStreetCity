@@ -190,4 +190,57 @@ final class PedestrianCrowdTests: XCTestCase {
         XCTAssertEqual(crowd.members[0].activity, .fleeing)
         XCTAssertLessThan(crowd.members[0].position.y, -2.5)
     }
+
+    func testDrivingForwardAndReversingStopsBeforePedestrianAndUsesImpactSpeed() throws {
+        for speed: Float in [9, -6] {
+            var game = GameState(bossMissionEnabled: true)
+            let gap = CityCarFootprint.halfLength + PedestrianCrowd.radius + 0.02
+            let offset = SIMD2<Float>(0, speed > 0 ? gap : -gap)
+            let person = try XCTUnwrap(game.pedestrians.first {
+                CityCarFootprint(center: $0.position + offset, yaw: 0).isClear(in: layout)
+            })
+            let start = person.position + offset
+            game.car = CarState(position: start, speed: speed)
+            game.drivenVehicle = .cityCar
+            game.player.position = start
+            game.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+            XCTAssertEqual(game.car.position, start)
+            XCTAssertEqual(game.car.speed, 0)
+            for _ in 0..<7 { game.update(deltaTime: 0.05, movement: .zero, cameraYaw: 0) }
+            let reacted = try XCTUnwrap(game.pedestrians.first { $0.id == person.id })
+            XCTAssertEqual(reacted.activity, .startled)
+            XCTAssertEqual(reacted.position, person.position)
+            XCTAssertEqual(reacted.contactPose().progress, 1, accuracy: 0.01)
+        }
+    }
+
+    func testLightContactStaysUprightAndRepeatedPressureCannotTrapPedestrian() {
+        for speed: Float in [4.9, 5] {
+            var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
+            crowd.members = [PedestrianState(id: 0, position: [0, -2.5])]
+            for tick in 1...32 {
+                crowd.alertContact(at: .zero, yaw: 0, primary: true, speed: speed)
+                crowd.update(delta: 0.05, layout: layout, fleet: [:], player: nil, boss: nil)
+                let person = crowd.members[0]
+                if speed < 5 { XCTAssertEqual(person.contactPose().progress, 0) }
+                if tick == 10 { XCTAssertEqual(person.activity, speed < 5 ? .fleeing : .startled) }
+                if tick == 26 {
+                    XCTAssertEqual(person.activity, .fleeing)
+                    XCTAssertEqual(person.contactPose().progress, 0)
+                }
+            }
+            XCTAssertLessThan(crowd.members[0].position.y, -2.5)
+        }
+    }
+
+    func testHardContactAlertsWitnessesWithoutSpreadingTheFallOrChainingAlarm() {
+        var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
+        crowd.members = [0, 3, 6].map { PedestrianState(id: $0, position: [Float($0), -2]) }
+        crowd.alertContact(at: .zero, yaw: 0, primary: false, speed: 8)
+        for _ in 0..<7 { crowd.update(delta: 0.05, layout: layout, fleet: [:], player: nil, boss: nil) }
+        XCTAssertGreaterThan(crowd.members[0].contactPose().progress, 0)
+        XCTAssertEqual(crowd.members[1].activity, .fleeing)
+        XCTAssertEqual(crowd.members[2].activity, .walking)
+        XCTAssertTrue(crowd.members.dropFirst().allSatisfy { $0.contactPose().progress == 0 })
+    }
 }

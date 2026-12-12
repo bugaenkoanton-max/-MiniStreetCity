@@ -145,6 +145,7 @@ public struct GameState: Sendable {
     private var fleet = Traffic.initialFleet
     private var crowd: PedestrianCrowd
     public var pedestrians: [PedestrianState] { crowd.members }
+    public var pedestrianTickFraction: Float { crowd.tickFraction }
     private var traffic = Traffic()
     private var friends = CompanionGroup()
     private var fireCooldown: Float = 0
@@ -436,7 +437,8 @@ public struct GameState: Sendable {
             current.yaw = nextYaw
         } else {
             if pedestrianBlocks {
-                crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar)
+                crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar,
+                                   speed: travelSpeed, course: course)
             } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
