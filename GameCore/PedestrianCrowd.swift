@@ -24,6 +24,7 @@ struct PedestrianCrowd: Sendable {
     static let capacity = 20
     var members: [PedestrianState] = []
     private var accumulated: Float = 0
+    private var contactingPedestrians: Set<Int> = []
 
     init(layout: CityLayout, fleet: [VehicleID: CarState], enabled: Bool) {
         guard enabled else { return }
@@ -90,12 +91,17 @@ struct PedestrianCrowd: Sendable {
         return side / max(0.001, length(side))
     }
 
+    mutating func clearVehicleContact() { contactingPedestrians.removeAll(keepingCapacity: true) }
+
     mutating func alertContact(at position: SIMD2<Float>, yaw: Float, primary: Bool) {
+        var stillContacting: Set<Int> = []
         for i in members.indices {
             let point = members[i].position
             let hit = primary ? CityCarFootprint(center: position, yaw: yaw).overlaps(circleAt: point, radius: Self.radius) :
                 length(point - position) < GameState.carRadius + Self.radius
-            if hit && members[i].startled <= 0 {
+            guard hit else { continue }
+            stillContacting.insert(members[i].id)
+            if !contactingPedestrians.contains(members[i].id) && members[i].startled <= 0 {
                 members[i].startled = 0.35
                 members[i].alarm = 2.5
                 members[i].activity = .startled
@@ -108,6 +114,7 @@ struct PedestrianCrowd: Sendable {
                 }
             }
         }
+        contactingPedestrians = stillContacting
     }
 
     mutating func update(delta: Float, layout: CityLayout, fleet: [VehicleID: CarState],

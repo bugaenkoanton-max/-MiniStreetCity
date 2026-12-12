@@ -190,4 +190,38 @@ final class PedestrianCrowdTests: XCTestCase {
         XCTAssertEqual(crowd.members[0].activity, .fleeing)
         XCTAssertLessThan(crowd.members[0].position.y, -2.5)
     }
+    func testHeldVehicleContactDoesNotRestartStartleUntilSeparation() {
+        var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: SIMD2(0, -1.5))]
+        var retriggered = false
+        var sawRecovery = false
+        for _ in 0..<18 {
+            if crowd.obstructs(.zero, yaw: 0, primary: true) {
+                crowd.alertContact(at: .zero, yaw: 0, primary: true)
+            }
+            if sawRecovery && crowd.members[0].activity == .startled { retriggered = true }
+            crowd.update(delta: 0.05, layout: layout, fleet: [:], player: nil, boss: nil)
+            if crowd.members[0].activity == .fleeing { sawRecovery = true }
+        }
+        XCTAssertTrue(sawRecovery)
+        XCTAssertFalse(retriggered)
+        XCTAssertLessThan(crowd.members[0].position.y, -2.0)
+    }
+
+    func testVehicleContactCanStartleAgainAfterSeparation() {
+        var crowd = PedestrianCrowd(layout: layout, fleet: [:], enabled: false)
+        crowd.members = [PedestrianState(id: 0, position: SIMD2(0, -1.5))]
+        crowd.alertContact(at: .zero, yaw: 0, primary: true)
+        XCTAssertEqual(crowd.members[0].activity, .startled)
+        for _ in 0..<18 {
+            crowd.update(delta: 0.05, layout: layout, fleet: [:], player: nil, boss: nil)
+        }
+        let position = crowd.members[0].position
+        let separateApproach = position + SIMD2<Float>(0, 1.5)
+        crowd.clearVehicleContact()
+        XCTAssertTrue(crowd.obstructs(separateApproach, yaw: 0, primary: true))
+        crowd.alertContact(at: separateApproach, yaw: 0, primary: true)
+        XCTAssertEqual(crowd.members[0].activity, .startled)
+    }
+
 }

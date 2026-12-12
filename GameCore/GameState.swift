@@ -271,6 +271,7 @@ public struct GameState: Sendable {
                     events.append(shoot(cameraYaw: bossMission != nil ? lookYaw : player.yaw))
                 }
             } else {
+                crowd.clearVehicleContact()
                 walk(input, cameraYaw: lookYaw, deltaTime: step)
                 if fire && fireCooldown == 0 {
                     events.append(shoot(cameraYaw: lookYaw))
@@ -386,6 +387,7 @@ public struct GameState: Sendable {
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
         var current = vehicle(id)
         if id == .helicopter {
+            crowd.clearVehicleContact()
             let landingClear = layout.isClear(at: current.position, radius: HelicopterFlight.clearanceRadius) &&
                 isClearOfCars(at: current.position, radius: HelicopterFlight.clearanceRadius, except: id) &&
                 !crowd.members.contains { length($0.position - current.position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius }
@@ -431,12 +433,16 @@ public struct GameState: Sendable {
         let nextPosition = current.position + forward(course) * (travelSpeed * deltaTime)
 
         let pedestrianBlocks = crowd.obstructs(nextPosition, yaw: nextYaw, primary: id == .cityCar)
+        let attemptingDrive = input.y != 0 || abs(travelSpeed) > 0.001
+        if !pedestrianBlocks || !attemptingDrive { crowd.clearVehicleContact() }
         if !pedestrianBlocks && canDrive(id, to: nextPosition, yaw: nextYaw) {
             current.position = nextPosition
             current.yaw = nextYaw
         } else {
             if pedestrianBlocks {
-                crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar)
+                if attemptingDrive {
+                    crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar)
+                }
             } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
