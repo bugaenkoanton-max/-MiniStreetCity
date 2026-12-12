@@ -150,11 +150,12 @@ def inspect(path):
         crack_lo, crack_hi = part_bounds['windshield_cracks']
         assert crack_lo[1] > glass_lo[1] and crack_hi[1] < glass_hi[1]
         assert -.80 < crack_lo[2] < crack_hi[2] < -.327
-        if path.stem == 'zhiguli' and 'scuff_marks' not in parts:
+        if 'scuff_marks' not in parts:
             assert parts['scuff_marks_left'] == parts['scuff_marks_right'] == {'stitch'}
             left_lo, left_hi = part_bounds['scuff_marks_left']
             right_lo, right_hi = part_bounds['scuff_marks_right']
-            assert left_lo[0] < left_hi[0] < -.80 and .80 < right_lo[0] < right_hi[0]
+            min_side = .80 if path.stem == 'zhiguli' else .82
+            assert left_lo[0] < left_hi[0] < -min_side and min_side < right_lo[0] < right_hi[0]
             assert -.55 < min(left_lo[2], right_lo[2]) < max(left_hi[2], right_hi[2]) < 0
         else:
             assert parts['scuff_marks'] == {'stitch'} and 'scuff_marks_left' not in parts and 'scuff_marks_right' not in parts

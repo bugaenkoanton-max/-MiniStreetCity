@@ -577,7 +577,7 @@ final class CityScene {
         art.apply(condition: 100)
         guard !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
               rear.position == rearRest else { return false }
-        if id == .monsterJeep || id == .zhiguli {
+        if id == .monsterJeep || id == .zhiguli || id == .lada {
             return captureSplitScuffCycle(group: scuffs, art: art)
         }
         let fixture = Entity()
