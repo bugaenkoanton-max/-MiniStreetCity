@@ -100,4 +100,25 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertNil(VehicleDamage.panel(toward: [0,1], yaw: .infinity))
     }
 
+    func testSideScuffsFollowIndividualPanelsNotTotalDamage() {
+        var panels = VehicleDamage.Panels()
+        panels.record(70, toward: [0,-1], yaw: 0)
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 30, panels: panels), .init(left: false, right: false))
+        panels.record(14, toward: [-1,0], yaw: 0)
+        XCTAssertFalse(VehicleDamage.sideScuffs(condition: 16, panels: panels).left)
+        panels.record(1, toward: [-1,0], yaw: 0)
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 15, panels: panels), .init(left: true, right: false))
+        var rightOnly = VehicleDamage.Panels()
+        rightOnly.record(15, toward: [1,0], yaw: 0)
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 15, panels: rightOnly), .init(left: false, right: true))
+        panels.record(15, toward: [1,0], yaw: 0)
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 0, panels: panels), .init(left: true, right: true))
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 100, panels: .init()), .init(left: false, right: false))
+    }
+
+    func testSideScuffsKeepConditionOnlyPreview() {
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 86), .init(left: false, right: false))
+        XCTAssertEqual(VehicleDamage.sideScuffs(condition: 85), .init(left: true, right: true))
+    }
+
 }

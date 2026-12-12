@@ -89,6 +89,22 @@ public enum VehicleDamage {
         return .pristine
     }
 
+    public struct SideScuffs: Equatable, Sendable {
+        public let left: Bool
+        public let right: Bool
+
+        public init(left: Bool, right: Bool) {
+            self.left = left
+            self.right = right
+        }
+    }
+
+    /// Side-specific overlays use local damage; legacy previews have only total condition.
+    public static func sideScuffs(condition: Int, panels: Panels? = nil) -> SideScuffs {
+        SideScuffs(left: appearance(condition: panels?.condition(for: .left) ?? condition) != .pristine,
+                   right: appearance(condition: panels?.condition(for: .right) ?? condition) != .pristine)
+    }
+
     public static func smokeInterval(condition: Int) -> Float? {
         if condition <= 20 { return 0.25 }
         if condition <= 45 { return 0.65 }

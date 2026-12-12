@@ -550,13 +550,13 @@ final class CityScene {
 
     /// Simulator fixture: exercise the imported cosmetic hierarchy and restore
     /// the current condition before the next frame is displayed.
-    func captureStreetDamageCycle(_ id: VehicleID, condition: Int) -> Bool {
+    func captureStreetDamageCycle(_ id: VehicleID, condition: Int, panels: VehicleDamage.Panels) -> Bool {
         guard let car = vehicles[id], let art = vehicleDamageArt[id],
               let scuffs = car.findEntity(named: "damage-scuffs"),
               let cracks = car.findEntity(named: "damage-cracks"),
               let front = car.findEntity(named: "damage-bumper-front"),
               let rear = car.findEntity(named: "damage-bumper-rear") else { return false }
-        defer { art.apply(condition: condition) }
+        defer { art.apply(condition: condition, panels: panels) }
         art.apply(condition: 100)
         let frontRest = front.position
         let rearRest = rear.position
@@ -575,7 +575,34 @@ final class CityScene {
         art.apply(condition: 20, panels: rearOnly)
         guard front.position == frontRest, rear.position.z < rearRest.z else { return false }
         art.apply(condition: 100)
-        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest && rear.position == rearRest
+        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
+            rear.position == rearRest && captureSplitScuffCycle()
+    }
+
+    private func captureSplitScuffCycle() -> Bool {
+        let car = Entity()
+        VehicleDamageArt.addScuffs(to: car, x: 0.8, y: 0.6)
+        guard let group = car.findEntity(named: "damage-scuffs"),
+              let left = group.findEntity(named: "damage-scuffs-left"),
+              let right = group.findEntity(named: "damage-scuffs-right"),
+              left.children.count == 5, right.children.count == 5 else { return false }
+        let art = VehicleDamageArt(root: car)
+        art.apply(condition: 75)
+        guard group.isEnabled && left.isEnabled && right.isEnabled else { return false }
+        var frontOnly = VehicleDamage.Panels()
+        frontOnly.record(25, toward: [0,-1], yaw: 0)
+        art.apply(condition: 75, panels: frontOnly)
+        guard !group.isEnabled && !left.isEnabled && !right.isEnabled else { return false }
+        var leftOnly = VehicleDamage.Panels()
+        leftOnly.record(25, toward: [-1,0], yaw: 0)
+        art.apply(condition: 75, panels: leftOnly)
+        guard group.isEnabled && left.isEnabled && !right.isEnabled else { return false }
+        var rightOnly = VehicleDamage.Panels()
+        rightOnly.record(25, toward: [1,0], yaw: 0)
+        art.apply(condition: 75, panels: rightOnly)
+        guard group.isEnabled && !left.isEnabled && right.isEnabled else { return false }
+        art.apply(condition: 100, panels: .init())
+        return !group.isEnabled && !left.isEnabled && !right.isEnabled
     }
 
     func inspectCar(_ id: VehicleID, yaw: Float, pitch: Float) {

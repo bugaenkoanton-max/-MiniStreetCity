@@ -21,6 +21,13 @@ final class VehicleDamageArt {
     private let paintOverride: UIColor?
     private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
+    private struct SplitScuffs {
+        let group: Entity
+        let left: Entity
+        let right: Entity
+    }
+    private var splitScuffs: [SplitScuffs] = []
+    private var appliedSideScuffs = VehicleDamage.SideScuffs(left: false, right: false)
     private var appliedFront: VehicleDamage.Appearance?
     private var appliedRear: VehicleDamage.Appearance?
     private(set) var level: VehicleDamage.Appearance = .pristine
@@ -42,6 +49,12 @@ final class VehicleDamageArt {
         var model = entity.components[ModelComponent.self]
         if model != nil { modelPaths.append(currentPath) }
         let declared: Kind?
+        if name == "damage-scuffs",
+           let left = entity.children.first(where: { $0.name == "damage-scuffs-left" }),
+           let right = entity.children.first(where: { $0.name == "damage-scuffs-right" }) {
+            splitScuffs.append(SplitScuffs(group: entity, left: left, right: right))
+            return
+        }
         if name.hasPrefix("damage-scuffs") { declared = .scuff }
         else if name.hasPrefix("damage-cracks") { declared = .crack }
         else if name.hasPrefix("damage-paint") { declared = .paint }
@@ -95,10 +108,19 @@ final class VehicleDamageArt {
         let target = VehicleDamage.appearance(condition: condition)
         let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) }
         let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) }
-        guard target != level || front != appliedFront || rear != appliedRear else { return }
+        let sides = VehicleDamage.sideScuffs(condition: condition, panels: panels)
+        guard target != level || front != appliedFront || rear != appliedRear || sides != appliedSideScuffs else {
+            return
+        }
         level = target
         appliedFront = front
         appliedRear = rear
+        appliedSideScuffs = sides
+        for scuffs in splitScuffs {
+            scuffs.left.isEnabled = sides.left
+            scuffs.right.isEnabled = sides.right
+            scuffs.group.isEnabled = sides.left || sides.right
+        }
         for part in parts {
             if part.kind == .bumper { part.entity.transform = part.originalTransform }
             part.entity.isEnabled = part.originalEnabled
@@ -167,11 +189,15 @@ final class VehicleDamageArt {
     static func addScuffs(to car: Entity, x: Float, y: Float) {
         let group = Entity(); group.name = "damage-scuffs"
         for side: Float in [-1,1] {
+            let sideGroup = Entity()
+            sideGroup.name = side < 0 ? "damage-scuffs-left" : "damage-scuffs-right"
+            sideGroup.isEnabled = false
             for i in 0..<5 {
                 let start = SIMD3<Float>(side * (x + 0.003), y + Float(i) * 0.024, -0.53 + Float(i % 3) * 0.08)
                 let end = start + SIMD3<Float>(0, Float(i % 2) * 0.018 - 0.009, 0.19 + Float(i) * 0.035)
-                addMark(to: group, from: start, to: end, color: i % 2 == 0 ? 0xC1B8AA : 0x525B5B, width: 0.009)
+                addMark(to: sideGroup, from: start, to: end, color: i % 2 == 0 ? 0xC1B8AA : 0x525B5B, width: 0.009)
             }
+            group.addChild(sideGroup)
         }
         group.isEnabled = false
         car.addChild(group)
