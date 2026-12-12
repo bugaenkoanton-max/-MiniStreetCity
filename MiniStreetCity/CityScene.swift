@@ -575,18 +575,22 @@ final class CityScene {
         art.apply(condition: 20, panels: rearOnly)
         guard front.position == frontRest, rear.position.z < rearRest.z else { return false }
         art.apply(condition: 100)
-        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
-            rear.position == rearRest && captureSplitScuffCycle()
+        guard !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
+              rear.position == rearRest else { return false }
+        if id == .monsterJeep {
+            return captureSplitScuffCycle(group: scuffs, art: art)
+        }
+        let fixture = Entity()
+        VehicleDamageArt.addScuffs(to: fixture, x: 0.8, y: 0.6)
+        guard let group = fixture.findEntity(named: "damage-scuffs") else { return false }
+        return captureSplitScuffCycle(group: group, art: VehicleDamageArt(root: fixture))
     }
 
-    private func captureSplitScuffCycle() -> Bool {
-        let car = Entity()
-        VehicleDamageArt.addScuffs(to: car, x: 0.8, y: 0.6)
-        guard let group = car.findEntity(named: "damage-scuffs"),
-              let left = group.findEntity(named: "damage-scuffs-left"),
+    private func captureSplitScuffCycle(group: Entity, art: VehicleDamageArt) -> Bool {
+        guard let left = group.findEntity(named: "damage-scuffs-left"),
               let right = group.findEntity(named: "damage-scuffs-right"),
-              left.children.count == 5, right.children.count == 5 else { return false }
-        let art = VehicleDamageArt(root: car)
+              !left.children.isEmpty || left.components[ModelComponent.self] != nil,
+              !right.children.isEmpty || right.components[ModelComponent.self] != nil else { return false }
         art.apply(condition: 75)
         guard group.isEnabled && left.isEnabled && right.isEnabled else { return false }
         var frontOnly = VehicleDamage.Panels()

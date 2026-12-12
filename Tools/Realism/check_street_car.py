@@ -128,7 +128,14 @@ def inspect(path):
         assert bounds(whole)[0][2] > -1.81
     elif jeep:
         assert 'plate' in parts['bumper_rear']
-        assert parts['windshield_cracks'] == {'reflector'} and parts['scuff_marks'] == {'stitch'}
+        assert parts['windshield_cracks'] == {'reflector'}
+        if 'scuff_marks' in parts:  # Existing archives remain verifiable.
+            assert parts['scuff_marks'] == {'stitch'} and 'scuff_marks_left' not in parts and 'scuff_marks_right' not in parts
+        else:
+            assert parts['scuff_marks_left'] == parts['scuff_marks_right'] == {'stitch'}
+            left_lo, left_hi = part_bounds['scuff_marks_left']
+            right_lo, right_hi = part_bounds['scuff_marks_right']
+            assert left_lo[0] < left_hi[0] < -.90 and .90 < right_lo[0] < right_hi[0]
         crack_lo, crack_hi = part_bounds['windshield_cracks']
         assert 1.81 < crack_lo[1] < crack_hi[1] < 2.32
         assert -.642 < crack_lo[2] < crack_hi[2] < -.417

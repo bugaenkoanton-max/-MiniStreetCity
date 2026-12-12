@@ -115,11 +115,27 @@ enum StreetCarArt {
 
     static func importedVehicleWithDamageOverlays(named name: String) -> Entity? {
         guard let car = importedStreetCar(named: name),
-              let scuffs = car.findEntity(named: "scuff_marks"),
               let cracks = car.findEntity(named: "windshield_cracks") else { return nil }
-        scuffs.name = "damage-scuffs"
+        if let left = car.findEntity(named: "scuff_marks_left"),
+           let right = car.findEntity(named: "scuff_marks_right"),
+           let parent = left.parent, right.parent === parent {
+            let group = Entity()
+            group.name = "damage-scuffs"
+            group.isEnabled = false
+            parent.addChild(group)
+            left.name = "damage-scuffs-left"
+            right.name = "damage-scuffs-right"
+            left.isEnabled = false
+            right.isEnabled = false
+            group.addChild(left)
+            group.addChild(right)
+        } else if let legacy = car.findEntity(named: "scuff_marks") {
+            legacy.name = "damage-scuffs"
+            legacy.isEnabled = false
+        } else {
+            return nil
+        }
         cracks.name = "damage-cracks"
-        scuffs.isEnabled = false
         cracks.isEnabled = false
         return car
     }
