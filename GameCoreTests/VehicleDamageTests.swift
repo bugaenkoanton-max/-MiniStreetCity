@@ -121,4 +121,34 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertEqual(VehicleDamage.sideScuffs(condition: 85), .init(left: true, right: true))
     }
 
+    func testGlancingParkedVehicleContactRecordsActualSide() {
+        for (offset, struck, untouched): (Float, VehicleDamage.Panel, VehicleDamage.Panel) in [
+            (2.78, .left, .right), (-2.78, .right, .left)
+        ] {
+            var game = GameState(bossMissionEnabled: true)
+            let parked = game.vehicle(.monsterJeep).position
+            let start = parked + [offset, 2.90]
+            XCTAssertFalse(CityCarFootprint(center: start, yaw: 0)
+                .overlaps(circleAt: parked, radius: GameState.carRadius))
+            game.car.position = start
+            game.car.yaw = 0
+            game.car.speed = 12
+            game.player.position = start
+            game.drivenVehicle = .cityCar
+
+            game.update(deltaTime: 0.02, movement: [0,1], cameraYaw: 0)
+
+            XCTAssertEqual(game.car.position.x, start.x)
+            XCTAssertFalse(CityCarFootprint(center: game.car.position, yaw: game.car.yaw)
+                .overlaps(circleAt: parked, radius: GameState.carRadius))
+            XCTAssertEqual(game.car.speed, 0)
+            XCTAssertLessThan(game.car.condition, 100)
+            XCTAssertEqual(game.car.damagePanels.condition(for: struck), game.car.condition)
+            XCTAssertEqual(game.car.damagePanels.condition(for: untouched), 100)
+            XCTAssertEqual(game.car.damagePanels.condition(for: .front), 100)
+            XCTAssertEqual(game.car.damagePanels.condition(for: .rear), 100)
+            XCTAssertEqual(game.vehicle(.monsterJeep).condition, 100)
+        }
+    }
+
 }

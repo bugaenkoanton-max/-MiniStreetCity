@@ -446,8 +446,16 @@ public struct GameState: Sendable {
             } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
-                // The rejected motion gives the leading end for road collisions.
-                current.damagePanels.record(severity, toward: nextPosition - current.position, yaw: nextYaw)
+                // Use contact geometry for a glancing vehicle impact. Keep the
+                // leading-end fallback for buildings, bounds and other car bodies.
+                var impact = nextPosition - current.position
+                if id == .cityCar {
+                    let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
+                    if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
+                        impact = body.contactNormal(at: obstacle)
+                    }
+                }
+                current.damagePanels.record(severity, toward: impact, yaw: nextYaw)
             }
             // At the next substep the car starts from rest, so holding the
             // joystick against a wall cannot repeatedly apply a full-speed impact.
@@ -461,12 +469,26 @@ public struct GameState: Sendable {
     private func canDrive(_ id: VehicleID, to position: SIMD2<Float>, yaw: Float) -> Bool {
         if id == .cityCar {
             let body = CityCarFootprint(center: position, yaw: yaw)
-            return body.isClear(in: layout) && VehicleID.allCases.allSatisfy { otherID in
-                otherID == id || !body.overlaps(circleAt: vehicle(otherID).position, radius: Self.carRadius)
-            }
+            return body.isClear(in: layout) && primaryCarOverlappingVehicle(body) == nil
         }
         return layout.isClear(at: position, radius: Self.carRadius) &&
             isClearOfCars(at: position, radius: Self.carRadius, except: id)
+    }
+
+    private func primaryCarOverlappingVehicle(_ body: CityCarFootprint) -> SIMD2<Float>? {
+        var nearest: SIMD2<Float>?
+        var bestDistance: Float = .infinity
+        for otherID in VehicleID.allCases where otherID != .cityCar {
+            let position = vehicle(otherID).position
+            guard body.overlaps(circleAt: position, radius: Self.carRadius) else { continue }
+            let offset = position - body.center
+            let distance = dot(offset, offset)
+            if distance < bestDistance {
+                bestDistance = distance
+                nearest = position
+            }
+        }
+        return nearest
     }
 
     private mutating func updateVehicle(_ id: VehicleID, to state: CarState) {
