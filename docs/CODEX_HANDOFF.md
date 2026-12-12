@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current game version is 0.9.2 (87), based on build 86 at `1c9d2ab`. Downtown uses original arcade market, hotel and workshop meshes on 21 lots. Both detail levels and the three collapse sections are integrated. All 95 Linux tests passed and the final USDZ imported in Blender. The next iOS run should inspect street-facing entrances, roofs, landscape detail and the build-85 boss encounter through collapse and restart. Build 77 remains the simulator baseline. The latest known iOS runner failures occurred before Xcode due to billing. Build 87 needs a new executable and IPA. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
+Current source is 0.9.3 (88), based on build 87 at `3014792`. Pedestrians react to the building windup, protect their heads and clear the falling facade. Linux GameCore passed 102 Debug tests and 101 Release tests. The owner deferred IPA packaging. Continue with pedestrian contact and recovery. Later, inspect the new pose, downtown buildings, landscape detail and boss encounter through collapse and restart on iOS. Build 77 remains the simulator baseline. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
 ## When to transfer
 

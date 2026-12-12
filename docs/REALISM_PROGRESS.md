@@ -1,9 +1,9 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-09
+Updated: 2026-12-12
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current game revision** 0.9.2 (87) replaces the buildings on 21 downtown lots with complete market, hotel and workshop meshes. The new models share the existing lot dimensions, gameplay IDs and destruction timing. Build 87 requires a new iOS executable. The last packaged art preview is build 82.
+**Current source revision** 0.9.3 (88) adds pedestrian evacuation and a protective arm pose during building strikes and collapse. It retains the 21 downtown lots from build 87. The owner deferred IPA packaging. No iOS build was requested.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -11,11 +11,11 @@ Updated: 2026-12-09
 | 2. Characters | 70% | Owner paused character work at build 82. Likeness and in-car contact remain unverified |
 | 3. Sunny city | 86% | Inspect facades from the street, roofs from the helicopter, vegetation, shadows and detail transitions on iOS |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
-| 5. Pedestrians and damage | 75% | Realistic crowd art and reactions, mesh damage and contact checks |
+| 5. Pedestrians and damage | 77% | Review shielding in motion, improve crowd models and contact reactions, and localize vehicle deformation |
 | 6. Boss visuals and destruction | 90% | Verify strike contact, windups, collapse and restart under RealityKit, and foot placement during turns |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 570 / 7 = **81.43%**. Stage 3 gained three points for nine fitted building variants integrated with destruction and distance-based detail. Build 77 remains the last simulator baseline.
+Planning estimate across the seven stages is 572 / 7 = **81.71%**. Stage 5 gained two points for evacuation and shielding. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -493,3 +493,10 @@ Based on build 86 at `1c9d2ab`. Seven markets, seven hotels and seven workshops 
 - The 2,166,349-byte USDZ passed archive checksum/alignment checks, original wall texture comparison, material subset coverage, UV/normal/triangle and height checks. All 36 meshes imported in Blender 4.5. The section cuts meet at storey boundaries. Eight exterior views per variant yielded at least 98.5% projected silhouette overlap between its two mesh levels. Studio inspection covered each design. Gameplay rendering on iOS remains unverified for this build.
 - Per building, the detailed assets use 1,568–5,113 triangles, the distant meshes 142–582. Across all 21 lots, forcing every model to near detail costs 63,009 triangles compared with 43,740 in build 86; forcing all far costs 7,838 versus 5,144. Imported buildings switch to near detail within 42 m and back to far at 52 m. At the city centre, starting every model in far detail, the existing build-86 recipes select 18,884 triangles on those lots and build 87 selects 13,401. Starting every model in near detail yields 19,748 versus 22,873 respectively. These counts precede camera culling. Frame time and peak memory require hardware measurement.
 - Builds 78 and 79 stopped before Xcode due to GitHub billing. Xcode is absent in this environment. No new iOS workflow was dispatched and no build-87 IPA exists. Next, run one cumulative iOS pass covering downtown street detail, flight over the roofs and three-section collapse at near and far distance followed by restart. Then validate the unsigned IPA and measure on the target iPhone. One agent. Exact Codex credits unavailable.
+
+## 2026-12-12 — Stage 5, pedestrians near falling buildings, 0.9.3 (88)
+
+- Source [0da4537](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/0da45378dd58295968ca309ff12814379b940fe4) based on `3014792`. Both project configurations specify 0.9.3 (88). No workflow or game asset changes.
+- The crowd follows the existing building windup, keeps a short reaction after a strike and respects the original footprint throughout the 1.2 s collapse, even if a different building is attacked. People within 6 m turn away or escape along a blocked facade. An 8 m exit radius limits direction changes at the boundary. The 20 Hz crowd update and 20-person cap stay in place. Pedestrians raise and lower their forearms using elbow pivots on the existing figures.
+- Swift 6.2.1 Linux GameCore passed 102/102 Debug and 101/101 Release tests, including seven new tests in both configurations. CityScene.swift passed Swift syntax parsing only. Xcode and RealityKit are unavailable here. The owner deferred IPA generation. No iOS job, signing or device test. Exact Codex credits unavailable.
+- Next development task: refine non-graphic pedestrian contact and recovery around stopped traffic. When iOS review resumes, inspect shielding, movement beside parked cars and restart with the build-87 city. The visual pose and device performance remain unverified.
