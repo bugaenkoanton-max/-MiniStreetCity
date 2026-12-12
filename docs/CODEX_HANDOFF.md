@@ -4,7 +4,7 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 ## Active checkpoint
 
-Current source is 0.9.3 (88), based on build 87 at `3014792`. Pedestrians react to the building windup, protect their heads and clear the falling facade. Linux GameCore passed 102 Debug tests and 101 Release tests. The owner deferred IPA packaging. Continue with pedestrian contact and recovery. Later, inspect the new pose, downtown buildings, landscape detail and boss encounter through collapse and restart on iOS. Build 77 remains the simulator baseline. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
+Current source is 0.9.4 (89), based on `e2f78d2`. Pedestrians flinch or drop to one knee according to vehicle contact speed and recover under held input. The prior building evacuation stays active. Linux GameCore passed 108 Debug tests and 107 Release tests. The owner deferred IPA packaging. Continue with localized vehicle damage. Later on iOS, check pedestrian contact and shielding, downtown buildings, landscape detail and the boss encounter through collapse and restart. Build 77 remains the simulator baseline. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
 ## When to transfer
 

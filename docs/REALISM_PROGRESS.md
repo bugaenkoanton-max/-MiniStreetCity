@@ -3,7 +3,7 @@ Updated: 2026-12-12
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
-**Current source revision** 0.9.3 (88) adds pedestrian evacuation and a protective arm pose during building strikes and collapse. It retains the 21 downtown lots from build 87. The owner deferred IPA packaging. No iOS build was requested.
+**Current source revision** 0.9.4 (89) adds pedestrian contact and recovery. The car stops, and the pedestrian either flinches or drops to one knee, stands up and retreats. IPA packaging is deferred at the owner's request.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
@@ -11,11 +11,11 @@ Updated: 2026-12-12
 | 2. Characters | 70% | Owner paused character work at build 82. Likeness and in-car contact remain unverified |
 | 3. Sunny city | 86% | Inspect facades from the street, roofs from the helicopter, vegetation, shadows and detail transitions on iOS |
 | 4. Transport | 93% | Four street cars passed import, wheel roll and cosmetic restoration in the simulator. Review actual impacts, tracks and flight on iPhone |
-| 5. Pedestrians and damage | 77% | Review shielding in motion, improve crowd models and contact reactions, and localize vehicle deformation |
+| 5. Pedestrians and damage | 80% | Localize vehicle deformation, improve crowd models and verify contact, shielding and recovery on iOS |
 | 6. Boss visuals and destruction | 90% | Verify strike contact, windups, collapse and restart under RealityKit, and foot placement during turns |
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
-Planning estimate across the seven stages is 572 / 7 = **81.71%**. Stage 5 gained two points for evacuation and shielding. Build 77 remains the last simulator baseline.
+Planning estimate across the seven stages is 575 / 7 = **82.14%**. Stage 5 gained three points for contact reactions and recovery. Build 77 remains the last simulator baseline.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
@@ -500,3 +500,11 @@ Based on build 86 at `1c9d2ab`. Seven markets, seven hotels and seven workshops 
 - The crowd follows the existing building windup, keeps a short reaction after a strike and respects the original footprint throughout the 1.2 s collapse, even if a different building is attacked. People within 6 m turn away or escape along a blocked facade. An 8 m exit radius limits direction changes at the boundary. The 20 Hz crowd update and 20-person cap stay in place. Pedestrians raise and lower their forearms using elbow pivots on the existing figures.
 - Swift 6.2.1 Linux GameCore passed 102/102 Debug and 101/101 Release tests, including seven new tests in both configurations. CityScene.swift passed Swift syntax parsing only. Xcode and RealityKit are unavailable here. The owner deferred IPA generation. No iOS job, signing or device test. Exact Codex credits unavailable.
 - Next development task: refine non-graphic pedestrian contact and recovery around stopped traffic. When iOS review resumes, inspect shielding, movement beside parked cars and restart with the build-87 city. The visual pose and device performance remain unverified.
+
+## 2026-12-12 — Stage 5, contact and recovery, 0.9.4 (89)
+
+- Source [9df790d](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/9df790db3449a9910ad81adc781c88d35b731bd7) based on `e2f78d2`. Both project configurations specify 0.9.4 (89). No asset, workflow or engine changes.
+- The controlled road vehicle still stops before overlap. The signed speed toward the contact surface distinguishes a 0.35 s flinch from a 1.25 s one-knee drop and recovery at 5 m/s or more. This threshold is a gameplay tuning choice. Witnesses react to the first 0.35 s only. Repeated pressure extends a one-second rearm delay without immobilizing the pedestrian again. The existing crowd avoidance and debris shielding remain active.
+- Articulated knees and ankles use the 20 Hz crowd clock with interpolation between updates. Added a neck and waistband to close gaps during the bend. An isolated Blender 4.3.2 check used poses exported from the Swift motion and figure methods with a local transform stand-in. The studio view does not exercise RealityKit, traffic, camera, contact yaw or performance.
+- Linux Swift 6.2.1 passed 108/108 Debug and 107/107 Release GameCore tests. Six new tests cover forward and reverse contact, glancing contact, sustained pressure, witnesses, rearming and leg geometry. The existing monster jeep capture test runs only in Debug. CityScene.swift passed Swift syntax parsing. Xcode and RealityKit remain unavailable here. No IPA, CI, device run or release tag. Exact Codex credits unavailable.
+- Next Stage 5 development task: localize visible vehicle damage to the impacted panel. Later on iOS, check both knees, side contacts, repeated throttle, shielding near debris, the transition to running and pedestrian frame cost. Build 77 remains the latest verified simulator baseline.
