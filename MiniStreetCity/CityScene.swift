@@ -566,6 +566,14 @@ final class CityScene {
         art.apply(condition: 20)
         guard scuffs.isEnabled && cracks.isEnabled,
               front.position.z > frontRest.z, rear.position.z < rearRest.z else { return false }
+        var frontOnly = VehicleDamage.Panels()
+        frontOnly.record(70, toward: [0,-1], yaw: 0)
+        art.apply(condition: 20, panels: frontOnly)
+        guard front.position.z > frontRest.z, rear.position == rearRest else { return false }
+        var rearOnly = VehicleDamage.Panels()
+        rearOnly.record(70, toward: [0,1], yaw: 0)
+        art.apply(condition: 20, panels: rearOnly)
+        guard front.position == frontRest, rear.position.z < rearRest.z else { return false }
         art.apply(condition: 100)
         return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest && rear.position == rearRest
     }
@@ -599,7 +607,7 @@ final class CityScene {
                                      focus: SIMD2<Float>, delta: Float) {
         let previous = vehicleCondition[id] ?? 100
         vehicleCondition[id] = vehicle.condition
-        vehicleDamageArt[id]?.apply(condition: vehicle.condition)
+        vehicleDamageArt[id]?.apply(condition: vehicle.condition, panels: vehicle.damagePanels)
         guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
         if vehicle.condition < previous, effects.count < 28 {
             let front = entity.orientation.act(SIMD3<Float>(0,0,-1.65))

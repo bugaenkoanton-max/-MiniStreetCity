@@ -2,6 +2,48 @@ import Foundation
 
 /// Arcade vehicle condition, independent of rendering. All figures are game balance.
 public enum VehicleDamage {
+    public enum Panel: Equatable, Sendable { case front, rear, left, right }
+
+    /// Compact cosmetic state; handling continues to use the vehicle-wide condition.
+    public struct Panels: Equatable, Sendable {
+        private var front = 100
+        private var rear = 100
+        private var left = 100
+        private var right = 100
+
+        public init() {}
+
+        public func condition(for panel: Panel) -> Int {
+            switch panel {
+            case .front: return front
+            case .rear: return rear
+            case .left: return left
+            case .right: return right
+            }
+        }
+
+        public mutating func record(_ damage: Int, toward impact: SIMD2<Float>, yaw: Float) {
+            guard damage > 0, let panel = VehicleDamage.panel(toward: impact, yaw: yaw) else { return }
+            let remaining = VehicleDamage.afterImpact(condition: condition(for: panel), damage: damage)
+            switch panel {
+            case .front: front = remaining
+            case .rear: rear = remaining
+            case .left: left = remaining
+            case .right: right = remaining
+            }
+        }
+    }
+
+    /// Converts the direction from the vehicle to an impact into a local panel.
+    public static func panel(toward impact: SIMD2<Float>, yaw: Float) -> Panel? {
+        guard yaw.isFinite, impact.x.isFinite, impact.y.isFinite, impact != .zero else { return nil }
+        let nose = forward(yaw)
+        let along = dot(impact, nose)
+        let across = dot(impact, SIMD2(-nose.y, nose.x))
+        if abs(along) >= abs(across) { return along >= 0 ? .front : .rear }
+        return across >= 0 ? .right : .left
+    }
+
     public static func collisionDamage(speed: Float, armored: Bool = false) -> Int {
         guard speed.isFinite else { return 0 }
         let magnitude = min(30, abs(speed))

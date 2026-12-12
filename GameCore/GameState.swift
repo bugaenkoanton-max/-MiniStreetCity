@@ -14,6 +14,7 @@ public struct CarState: Sendable {
     public internal(set) var altitude: Float = 0
     public internal(set) var verticalSpeed: Float = 0
     public internal(set) var condition: Int = 100
+    public internal(set) var damagePanels = VehicleDamage.Panels()
     /// Front-wheel angle in radians, positive to the driver's right.
     public internal(set) var steeringAngle: Float = 0
 }
@@ -334,8 +335,11 @@ public struct GameState: Sendable {
         player.health -= damage
         if let id = drivenVehicle {
             var damagedVehicle = vehicle(id)
+            let impactDamage = directStrike ? 15 : 6
             damagedVehicle.condition = VehicleDamage.afterImpact(condition:damagedVehicle.condition,
-                damage:directStrike ? 15 : 6)
+                damage:impactDamage)
+            damagedVehicle.damagePanels.record(impactDamage, toward: mission.position - damagedVehicle.position,
+                                               yaw: damagedVehicle.yaw)
             updateVehicle(id,to:damagedVehicle)
         }
         damageCooldown = 1.5
@@ -442,6 +446,8 @@ public struct GameState: Sendable {
             } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
+                // The rejected motion gives the leading end for road collisions.
+                current.damagePanels.record(severity, toward: nextPosition - current.position, yaw: nextYaw)
             }
             // At the next substep the car starts from rest, so holding the
             // joystick against a wall cannot repeatedly apply a full-speed impact.

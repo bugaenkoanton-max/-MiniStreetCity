@@ -53,6 +53,8 @@ final class VehicleDamageTests: XCTestCase {
         game.drivenVehicle = .cityCar
         game.update(deltaTime: 0.02, movement: SIMD2(0,1), cameraYaw: 0)
         XCTAssertLessThan(game.car.condition, 100)
+        XCTAssertEqual(game.car.damagePanels.condition(for: .front), game.car.condition)
+        XCTAssertEqual(game.car.damagePanels.condition(for: .rear), 100)
         XCTAssertEqual(game.car.speed, 0)
         XCTAssertLessThanOrEqual(game.car.position.x, facade - 2.39)
         let condition = game.car.condition
@@ -60,4 +62,42 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertEqual(game.car.condition, condition)
         XCTAssertEqual(GameState(bossMissionEnabled: true).car.condition, 100)
     }
+    func testReverseCollisionDamagesRearOnly() {
+        var game = GameState(bossMissionEnabled: true)
+        let lot = game.layout.buildings[10]
+        let facade = lot.position.x - lot.size.x / 2
+        game.car.position = SIMD2(facade - 2.57, lot.position.y)
+        game.car.yaw = -.pi / 2
+        game.car.speed = -12
+        game.player.position = game.car.position
+        game.drivenVehicle = .cityCar
+        game.update(deltaTime: 0.02, movement: SIMD2(0,-1), cameraYaw: 0)
+        XCTAssertLessThan(game.car.condition, 100)
+        XCTAssertEqual(game.car.damagePanels.condition(for: .rear), game.car.condition)
+        XCTAssertEqual(game.car.damagePanels.condition(for: .front), 100)
+        XCTAssertLessThanOrEqual(game.car.position.x, facade - 2.39)
+    }
+
+    func testPanelDamageIsLocalAndClampedAcrossHits() {
+        var panels = VehicleDamage.Panels()
+        panels.record(50, toward: [0,-1], yaw: 0)
+        panels.record(16, toward: [0,1], yaw: 0)
+        panels.record(20, toward: [1,0], yaw: 0)
+        panels.record(99, toward: [1,0], yaw: 0)
+        panels.record(99, toward: .zero, yaw: 0)
+        XCTAssertEqual(panels.condition(for: .front), 50)
+        XCTAssertEqual(panels.condition(for: .rear), 84)
+        XCTAssertEqual(panels.condition(for: .right), 0)
+        XCTAssertEqual(panels.condition(for: .left), 100)
+    }
+
+    func testPanelFollowsVehicleYawAndRejectsNonFiniteInput() {
+        XCTAssertEqual(VehicleDamage.panel(toward: [1,0], yaw: .pi / 2), .front)
+        XCTAssertEqual(VehicleDamage.panel(toward: [-1,0], yaw: .pi / 2), .rear)
+        XCTAssertEqual(VehicleDamage.panel(toward: [0,1], yaw: .pi / 2), .right)
+        XCTAssertEqual(VehicleDamage.panel(toward: [0,-1], yaw: .pi / 2), .left)
+        XCTAssertNil(VehicleDamage.panel(toward: [.nan,0], yaw: 0))
+        XCTAssertNil(VehicleDamage.panel(toward: [0,1], yaw: .infinity))
+    }
+
 }

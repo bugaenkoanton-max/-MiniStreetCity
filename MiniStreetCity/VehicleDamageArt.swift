@@ -21,6 +21,8 @@ final class VehicleDamageArt {
     private let paintOverride: UIColor?
     private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
+    private var appliedFront: VehicleDamage.Appearance?
+    private var appliedRear: VehicleDamage.Appearance?
     private(set) var level: VehicleDamage.Appearance = .pristine
     var partCount: Int { parts.count }
     var hasPaint: Bool { parts.contains { $0.kind == .paint } }
@@ -89,15 +91,27 @@ final class VehicleDamageArt {
         for child in entity.children { collect(child,inherited:resolved,path:currentPath) }
     }
 
-    func apply(condition: Int) {
+    func apply(condition: Int, panels: VehicleDamage.Panels? = nil) {
         let target = VehicleDamage.appearance(condition: condition)
-        guard target != level else { return }
+        let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) }
+        let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) }
+        guard target != level || front != appliedFront || rear != appliedRear else { return }
         level = target
-        let rank = target.rawValue
+        appliedFront = front
+        appliedRear = rear
         for part in parts {
             if part.kind == .bumper { part.entity.transform = part.originalTransform }
             part.entity.isEnabled = part.originalEnabled
             if let model = part.originalModel { part.entity.components.set(model) }
+            let rank: Int
+            if part.kind == .bumper, let front, let rear {
+                let sign = part.originalTransform.translation.z
+                let name = part.entity.name.lowercased()
+                let isFront = name.hasSuffix("-front") || (!name.hasSuffix("-rear") && sign < 0)
+                rank = (isFront ? front : rear).rawValue
+            } else {
+                rank = target.rawValue
+            }
             guard rank > 0 else { continue }
             switch part.kind {
             case .scuff:
