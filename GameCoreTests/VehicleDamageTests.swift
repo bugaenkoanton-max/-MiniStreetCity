@@ -151,4 +151,29 @@ final class VehicleDamageTests: XCTestCase {
         }
     }
 
+    func testGlancingBuildingContactDoesNotDentTheFrontBumper() {
+        for (faceSign, struck): (Float, VehicleDamage.Panel) in [(1, .left), (-1, .right)] {
+            var game = GameState(bossMissionEnabled: true)
+            let building = game.layout.buildings[10]
+            let yaw = -faceSign * 0.16
+            let facade = building.position.x + faceSign * building.size.x / 2
+            let start = SIMD2(facade + faceSign * 1.355, building.position.y)
+            XCTAssertTrue(CityCarFootprint(center: start, yaw: yaw).isClear(in: game.layout))
+            game.car.position = start
+            game.car.yaw = yaw
+            game.car.speed = 12
+            game.player.position = start
+            game.drivenVehicle = .cityCar
+
+            game.update(deltaTime: 0.02, movement: [0,1], cameraYaw: 0)
+
+            XCTAssertTrue(CityCarFootprint(center: game.car.position, yaw: game.car.yaw).isClear(in: game.layout))
+            XCTAssertEqual(game.car.speed, 0)
+            XCTAssertLessThan(game.car.condition, 100)
+            XCTAssertEqual(game.car.damagePanels.condition(for: struck), game.car.condition)
+            XCTAssertEqual(game.car.damagePanels.condition(for: .front), 100)
+            XCTAssertEqual(game.car.damagePanels.condition(for: .rear), 100)
+        }
+    }
+
 }

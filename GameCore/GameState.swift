@@ -446,12 +446,14 @@ public struct GameState: Sendable {
             } else if bossMission != nil {
                 let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
-                // Use contact geometry for a glancing vehicle impact. Keep the
-                // leading-end fallback for buildings, bounds and other car bodies.
+                // Primary-car cosmetics follow contact geometry. Keep the
+                // leading-end fallback for bounds and other controlled car bodies.
                 var impact = nextPosition - current.position
                 if id == .cityCar {
                     let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
-                    if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
+                    if let building = body.buildingImpact(in: layout) {
+                        impact = building
+                    } else if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
                         impact = body.contactNormal(at: obstacle)
                     }
                 }
