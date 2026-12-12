@@ -299,8 +299,8 @@ box((-.337,.998,-.279),(.073,.039,.032),'graphite',.008)
 tube([(0,.882,.020),(0,.989,-.012)],.008,'satin')
 car.disk((0,.993,-.012),(0,1,0),.018,.028,'seal',16)
 box((0,1.255,-.420),(.166,.050,.027),'graphite',.009)
-car.group='scuff_marks'
-for s in (-1,1):
+for s, side in ((-1, 'left'), (1, 'right')):
+    car.group='scuff_marks_' + side
     for i in range(4):
         z,y=-.460+i*.020,.561+i*.017
         tube([Vector(flank(s,z+t*.132,y+.008*sin(t*pi)))+Vector((s*.003,0,0)) for t in span(0,1,4)],.0022,'stitch',5)
