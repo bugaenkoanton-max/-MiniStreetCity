@@ -176,4 +176,22 @@ final class VehicleDamageTests: XCTestCase {
         }
     }
 
+    func testImpactEffectTracksNewDamageRatherThanTheMostDamagedPanel() {
+        var before = VehicleDamage.Panels()
+        before.record(75, toward: [0,-1], yaw: 0)
+        var after = before
+        after.record(12, toward: [-1,0], yaw: 0)
+        after.record(5, toward: [0,1], yaw: 0)
+        XCTAssertEqual(after.impactEffectPanel(since: before), .left)
+        XCTAssertNil(after.impactEffectPanel(since: after))
+        XCTAssertNil(VehicleDamage.Panels().impactEffectPanel(since: after))
+    }
+
+    func testImpactEffectOffsetsAreOnTheRecordedSide() {
+        XCTAssertEqual(VehicleDamage.impactEffectOffset(.left, halfWidth: 1, halfLength: 2), [-1,0.62,0])
+        XCTAssertEqual(VehicleDamage.impactEffectOffset(.right, halfWidth: 1, halfLength: 2), [1,0.62,0])
+        XCTAssertEqual(VehicleDamage.impactEffectOffset(.rear, halfWidth: 1, halfLength: 2), [0,0.62,2])
+        XCTAssertEqual(VehicleDamage.impactEffectOffset(nil, halfWidth: 1, halfLength: 2), [0,0.62,-2])
+    }
+
 }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Arcade vehicle condition, independent of rendering. All figures are game balance.
 public enum VehicleDamage {
-    public enum Panel: Equatable, Sendable { case front, rear, left, right }
+    public enum Panel: CaseIterable, Equatable, Sendable { case front, rear, left, right }
 
     /// Compact cosmetic state; handling continues to use the vehicle-wide condition.
     public struct Panels: Equatable, Sendable {
@@ -20,6 +20,20 @@ public enum VehicleDamage {
             case .left: return left
             case .right: return right
             }
+        }
+
+        /// One effect per presentation frame; prefer the largest fresh condition drop.
+        public func impactEffectPanel(since previous: Panels) -> Panel? {
+            var strongest: Panel?
+            var largestDrop = 0
+            for panel in Panel.allCases {
+                let drop = previous.condition(for: panel) - condition(for: panel)
+                if drop > largestDrop {
+                    largestDrop = drop
+                    strongest = panel
+                }
+            }
+            return strongest
         }
 
         public mutating func record(_ damage: Int, toward impact: SIMD2<Float>, yaw: Float) {
@@ -42,6 +56,17 @@ public enum VehicleDamage {
         let across = dot(impact, SIMD2(-nose.y, nose.x))
         if abs(along) >= abs(across) { return along >= 0 ? .front : .rear }
         return across >= 0 ? .right : .left
+    }
+
+    public static func impactEffectOffset(
+        _ panel: Panel?, halfWidth: Float, halfLength: Float, height: Float = 0.62
+    ) -> SIMD3<Float> {
+        switch panel ?? .front {
+        case .front: return [0, height, -halfLength]
+        case .rear: return [0, height, halfLength]
+        case .left: return [-halfWidth, height, 0]
+        case .right: return [halfWidth, height, 0]
+        }
     }
 
     public static func collisionDamage(speed: Float, armored: Bool = false) -> Int {

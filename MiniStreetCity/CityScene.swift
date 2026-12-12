@@ -70,7 +70,7 @@ final class CityScene {
     }
     private var damageSmoke: [DamageSmoke] = []
     private var nextVehicleSmoke: [VehicleID: Float] = [:]
-    private var vehicleCondition: [VehicleID: Int] = [:]
+    private var lastVehicleDamage: [VehicleID: (condition: Int, panels: VehicleDamage.Panels)] = [:]
     private var vehicleDamageArt: [VehicleID: VehicleDamageArt] = [:]
     private var time: Float = 0
     private lazy var rex = CityExtras.rex()
@@ -636,14 +636,18 @@ final class CityScene {
     // Bounded, deliberately lightweight visual placeholders; no permanent mesh edits.
     private func updateVehicleDamage(id: VehicleID, vehicle: CarState, entity: Entity,
                                      focus: SIMD2<Float>, delta: Float) {
-        let previous = vehicleCondition[id] ?? 100
-        vehicleCondition[id] = vehicle.condition
+        let previous = lastVehicleDamage[id] ?? (condition: 100, panels: VehicleDamage.Panels())
+        lastVehicleDamage[id] = (vehicle.condition, vehicle.damagePanels)
         vehicleDamageArt[id]?.apply(condition: vehicle.condition, panels: vehicle.damagePanels)
         guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
-        if vehicle.condition < previous, effects.count < 28 {
-            let front = entity.orientation.act(SIMD3<Float>(0,0,-1.65))
+        if vehicle.condition < previous.condition, effects.count < 28 {
+            let panel = vehicle.damagePanels.impactEffectPanel(since: previous.panels)
+            let width: Float = id == .monsterJeep ? 1.50 : 1.0
+            let local = VehicleDamage.impactEffectOffset(panel, halfWidth: width, halfLength: 1.65,
+                                                         height: id == .monsterJeep && panel != nil ? 1.40 : 0.62)
+            let horizontal = entity.orientation.act(SIMD3<Float>(local.x, 0, local.z))
             let puff = CityArt.sphere(radius: 0.16, color: 0x9C9589)
-            puff.position = entity.position + front + [0,0.62,0]
+            puff.position = entity.position + horizontal + [0,local.y,0]
             addEffect(puff, for: 0.16)
         }
         guard let interval = VehicleDamage.smokeInterval(condition: vehicle.condition),
@@ -738,7 +742,7 @@ final class CityScene {
         damageSmoke.forEach { $0.entity.removeFromParent() }
         damageSmoke.removeAll()
         nextVehicleSmoke.removeAll()
-        vehicleCondition.removeAll()
+        lastVehicleDamage.removeAll()
         vehicleDamageArt.values.forEach { $0.apply(condition: 100) }
         lastPlayerPosition = nil
         lastCarPosition = nil
