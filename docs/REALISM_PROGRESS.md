@@ -17,6 +17,12 @@ Updated: 2026-12-13
 
 Planning estimate across the seven stages is 575 / 7 = **82.14%**. Stage 5 gained three points for contact reactions and recovery. Build 77 remains the last simulator baseline.
 
+## 2026-12-13 — Localized street-car wall scrapes
+
+- Regular player-driven street cars with the existing circular footprint now mark the contacted side of the car on a shallow scrape and lose less condition at the same speed than on a head-on hit. A building-corner normal follows the nearest point of the same rectangle already used for collision, so the clearances and movement rules are unchanged. Mustang rectangle, other unresolved contacts, fictional tank and helicopter logic, car assets, and build numbers are unchanged.
+- Reproduced through normal Ferrari pull-over and boarding, then a controlled matched-speed hit on each side of an actual city wall. The old code dented the front and gave the same condition drop for both angles. Both side cases and a geometry corner check now pass. All 129 Linux Debug tests passed, including 31 focused vehicle/traffic/activity checks. No CI, IPA, iPhone, RealityKit visual validation, or Codex credits used.
+- Stage estimates unchanged. Use this branch head as the cumulative candidate when iOS testing is authorized, include head-on and both wall-scrape directions in street car acceptance, and keep the previous candidate as a historical snapshot.
+
 ## 2026-12-13 — Background traffic endurance guard
 
 - Test-only child of the cumulative acceptance checkpoint `8db8daa`; gameplay logic, assets and iOS build numbers are unchanged. The test drives the normal `GameState.update` loop for 150 simulated seconds with all five ambient cars, city pedestrians and the mission active. It verifies all cars keep circulating and none stay stationary for eight seconds. The earlier corner-only and pull-over tests remain unchanged.

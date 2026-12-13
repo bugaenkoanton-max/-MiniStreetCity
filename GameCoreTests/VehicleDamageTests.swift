@@ -189,6 +189,57 @@ final class VehicleDamageTests: XCTestCase {
         }
     }
 
+    func testCircularWallNormalUsesTheActualCornerAndIgnoresClearPositions() throws {
+        let building = BuildingLot(position: [0,0], size: [10,10], height: 8, style: 0)
+        let layout = CityLayout(halfExtent: 30, roadCenters: [0], roadWidth: 10, buildings: [building])
+        XCTAssertNil(layout.circularBuildingImpact(at: [6.8,6.8], radius: 2))
+        XCTAssertNil(layout.circularBuildingImpact(at: [29,0], radius: 2))
+        let normal = try XCTUnwrap(layout.circularBuildingImpact(at: [6,6], radius: 2))
+        XCTAssertEqual(normal.x, -0.707107, accuracy: 0.00001)
+        XCTAssertEqual(normal.y, -0.707107, accuracy: 0.00001)
+    }
+
+    func testStreetCarWallScrapeMarksTheSideAndIsLighterThanAHeadOnHit() {
+        var ready = GameState(bossMissionEnabled: true, bossStart: [78, 80])
+        for _ in 0..<180 where ready.ferrari.position.y < 19 {
+            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+        }
+        XCTAssertEqual(ready.nearbyVehicle, .ferrari)
+        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
+        for _ in 0..<90 {
+            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+        }
+        XCTAssertFalse(ready.isVehicleCruising(.ferrari))
+        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(ready.drivenVehicle, .ferrari)
+        let wall = ready.layout.buildings[10]
+
+        func contact(side: Float, yaw: Float) -> CarState {
+            var game = ready
+            let facade = wall.position.x + side * wall.size.x / 2
+            let start = SIMD2(facade + side * (GameState.carRadius + 0.02), wall.position.y)
+            game.ferrari.position = start
+            game.ferrari.speed = 12
+            game.ferrari.yaw = yaw
+            game.player.position = start
+            XCTAssertTrue(game.layout.isClear(at: start, radius: GameState.carRadius))
+            game.update(deltaTime: 1.0 / 60, movement: [0, 1], cameraYaw: yaw)
+            XCTAssertTrue(game.layout.isClear(at: game.ferrari.position, radius: GameState.carRadius))
+            XCTAssertEqual(game.ferrari.speed, 0)
+            return game.ferrari
+        }
+
+        for (side, struck): (Float, VehicleDamage.Panel) in [(1,.left),(-1,.right)] {
+            let direct = contact(side: side, yaw: -side * .pi / 2)
+            let scrape = contact(side: side, yaw: -side * 0.16)
+            XCTAssertLessThan(direct.condition, scrape.condition)
+            XCTAssertLessThan(scrape.condition, 100)
+            XCTAssertEqual(direct.damagePanels.condition(for: .front), direct.condition)
+            XCTAssertEqual(scrape.damagePanels.condition(for: .front), 100)
+            XCTAssertEqual(scrape.damagePanels.condition(for: struck), scrape.condition)
+        }
+    }
+
     func testImpactEffectTracksNewDamageRatherThanTheMostDamagedPanel() {
         var before = VehicleDamage.Panels()
         before.record(75, toward: [0,-1], yaw: 0)

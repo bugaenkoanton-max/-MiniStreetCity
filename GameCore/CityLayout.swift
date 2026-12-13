@@ -81,6 +81,39 @@ public struct CityLayout: Sendable {
         return distance
     }
 
+    /// Damage-only contact normal for street cars with the circular footprint.
+    /// Use the nearest point of the same building rectangle checked by isClear.
+    func circularBuildingImpact(at position: SIMD2<Float>, radius: Float) -> SIMD2<Float>? {
+        var direction: SIMD2<Float>?
+        var leastDepth: Float = .infinity
+        for lot in buildings {
+            let fromCenter = position - lot.position
+            let halfSize = lot.size / 2
+            let nearest = SIMD2(
+                max(-halfSize.x, min(halfSize.x, fromCenter.x)),
+                max(-halfSize.y, min(halfSize.y, fromCenter.y))
+            )
+            let offset = nearest - fromCenter
+            let square = dot(offset, offset)
+            guard square < radius * radius else { continue }
+            let distance = sqrt(square)
+            let depth = radius - distance
+            guard depth < leastDepth else { continue }
+
+            if distance > 0.00001 {
+                direction = offset / distance
+            } else {
+                // Starting on or inside a face: use the inward normal of the nearest face.
+                let gap = halfSize - SIMD2(abs(fromCenter.x), abs(fromCenter.y))
+                direction = gap.x <= gap.y
+                    ? [fromCenter.x < 0 ? 1 : -1, 0]
+                    : [0, fromCenter.y < 0 ? 1 : -1]
+            }
+            leastDepth = depth
+        }
+        return direction
+    }
+
     func isClear(at position: SIMD2<Float>, radius: Float) -> Bool {
         guard abs(position.x) + radius <= halfExtent, abs(position.y) + radius <= halfExtent else { return false }
 

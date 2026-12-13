@@ -446,8 +446,8 @@ public struct GameState: Sendable {
                 crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar,
                                    speed: travelSpeed, course: course)
             } else if bossMission != nil {
-                // Use contact geometry for the primary car. Keep the existing
-                // leading-end and full-speed fallback when there is no normal.
+                // Use building contact geometry for street cars. Keep the
+                // leading-end fallback for boundaries or other unresolved contacts.
                 var contact: SIMD2<Float>?
                 if id == .cityCar {
                     let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
@@ -456,6 +456,8 @@ public struct GameState: Sendable {
                     } else if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
                         contact = body.contactNormal(at: obstacle)
                     }
+                } else if id != .tank {
+                    contact = layout.circularBuildingImpact(at: nextPosition, radius: Self.carRadius)
                 }
                 let direction = forward(course) * (travelSpeed < 0 ? -1 : 1)
                 let alignment = contact.map { dot(direction, $0) } ?? 1
