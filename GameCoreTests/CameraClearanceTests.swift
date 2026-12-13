@@ -15,6 +15,30 @@ final class CameraClearanceTests: XCTestCase {
         XCTAssertEqual(CameraClearance.fraction(from:[0,12,0],to:[10,12,0],layout:layout),1)
     }
 
+    func testCornerSmoothingCannotTrapTheCameraInsideItsClearanceMargin() {
+        let nearSide = SIMD2<Float>(6.43, 2.01)
+        let farSide = SIMD2<Float>(6.01, 2.43)
+        XCTAssertTrue(layout.isClear(at: nearSide, radius: GameState.playerRadius))
+        XCTAssertTrue(layout.isClear(at: farSide, radius: GameState.playerRadius))
+        let actual = SIMD3<Float>(nearSide.x, 1.42, nearSide.y)
+        let previous = SIMD3<Float>(farSide.x, 1.42, farSide.y)
+        let proposed = (actual + previous) / 2
+        let travel = SIMD3<Float>(4, 1, 4)
+        XCTAssertEqual(CameraClearance.fraction(from: proposed, to: proposed + travel, layout: layout), 0)
+
+        let focus = CameraClearance.resolvedFocus(actual: actual, proposed: proposed, layout: layout)
+        XCTAssertEqual(CameraClearance.fraction(from: focus, to: focus + travel, layout: layout), 1)
+    }
+
+    func testOpenSpaceStillSmoothsAndAFacadeStillRetracts() {
+        let actual = SIMD3<Float>(0, 1.42, 0)
+        let proposed = SIMD3<Float>(1, 1.42, 0)
+        let focus = CameraClearance.resolvedFocus(actual: actual, proposed: proposed, layout: layout)
+        XCTAssertEqual(focus, proposed)
+        XCTAssertLessThan(CameraClearance.fraction(from: focus, to: [10, 2, 0], layout: layout), 1)
+        XCTAssertEqual(CameraClearance.resolvedFocus(actual: actual, proposed: [10, 2, 0], layout: layout), actual)
+    }
+
     func testDestroyedBuildingAndCityBoundary() {
         let empty = CityLayout(halfExtent:50,roadCenters:[0],roadWidth:10,buildings:[])
         XCTAssertEqual(CameraClearance.fraction(from:[0,2,0],to:[10,2,0],layout:empty),1)

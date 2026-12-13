@@ -40,6 +40,8 @@ Additional check for the traffic-altitude candidate: overfly a road with moving 
 
 For the rounded traffic routes, observe adjacent corners in the current boss-city mode: the five cruising cars should follow their direction through the intersection, keep the same driving lanes on the straights, and still yield and pull over. The earlier robot-and-cash mission keeps its original routes and event timing. On Linux, every route passed the direction/clearance check and the multi-car/pull-over exercise; 123 Debug tests passed, with no simulator or iPhone run.
 
+In the candidate with the camera corner fix, walk tightly around a facade corner and rotate the view away from the building. A clear arm should not collapse to the anchor just because the smoothed focus approaches the corner. Facing the wall should still retract immediately, and open-space focus should stay smooth. Two new core checks cover the corner and open/blocked sight lines; 126 Linux Debug tests passed. Verify the camera feel in this same deferred iOS pass.
+
 Keep failures with the exact receipt or a short clip and open only the smallest corrective task. Do not start a build for this checklist. Device FPS, signing, IPA and merge remain deferred.
 
 ## D. Performance and delivery

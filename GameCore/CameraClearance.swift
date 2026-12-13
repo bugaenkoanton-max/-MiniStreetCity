@@ -43,6 +43,12 @@ public enum CameraClearance {
         return max(0,min(1,allowed))
     }
 
+    /// Avoid moving the smoothed camera anchor through a corner.
+    public static func resolvedFocus(actual: SIMD3<Float>, proposed: SIMD3<Float>,
+                                     layout: CityLayout) -> SIMD3<Float> {
+        fraction(from: actual, to: proposed, layout: layout) < 1 ? actual : proposed
+    }
+
     /// Retract immediately to avoid clipping; ease outward only when clear.
     public static func smoothedFraction(previous: Float?, allowed: Float, delta: Float) -> Float {
         let safe = allowed.isFinite ? max(0,min(1,allowed)) : 0
