@@ -25,10 +25,23 @@ Integration baseline: all 12 scenarios passed on iOS 18.5 in [run `47120780627`]
 - Improve facade/roof variety, sidewalks, furnishings, vegetation and natural sunny appearance. Preserve lot indices, clearances and existing textures/normal maps. Do not change the city layout without verifying destruction/collision.
 - In build 85, inspect the new rubble and breath in motion. Check transitions between near and far rubble and the 36-particle cap while neighbouring buildings collapse.
 
+### Stage 5 candidate · one deferred iOS acceptance pass
+
+Candidate code is pinned at [`107eaf74`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/107eaf74c0771d7ba63dabd3bae2102c742d30e2), based on source 0.9.4 (89). Do not use the build number alone to identify it: record the revision in the capture receipt. No new iOS build or IPA was made. Latest Linux Debug: 118 tests passed; the Linux run does not exercise RealityKit materials, particles or input feel.
+
+| Once iOS testing is authorized | Pass condition |
+| --- | --- |
+| Run the existing capture script once in `all` mode | All 12 receipts, including G-Class, Lada, Zhiguli and monster jeep. Wheel motion and restoration assertions are still green. Missing or early receipts fail the pass. |
+| Same road vehicle, comparable speed: drive into a wall straight on, then skim it; repeat against a parked vehicle | Both contacts still stop the car. A clear skim does less condition damage than the direct hit. Record the approach and before/after condition; do not judge from particle size. |
+| On the same damage candidate, strike each side in otherwise fresh runs; then rear into a fixed obstacle | Inspect the impacted side and the opposite side in actual gameplay: local marks and the short dust burst agree with the contact; a side hit does not mirror the mark on the other side. Check existing engine smoke separately. Use the original vehicle scene and keep red Mustang art unchanged. |
+| Restart, re-enter and repeat both front and reverse low-speed contact near pedestrians | Condition and cosmetic state reset after restart; the existing pedestrian stop and recovery still work with no persistent flinch. No player-character art changes are needed. |
+
+Keep failures with the exact receipt or a short clip and open only the smallest corrective task. Do not start a build for this checklist. Device FPS, signing, IPA and merge remain deferred.
+
 ## D. Performance and delivery
 - Verified baseline: [0.8.16 (77) run and captures](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) and its [unsigned IPA artifact](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627/artifacts/15731631093). Preserve all 12 successful checks, including boss and helicopter import. Use `bossImport` to diagnose a boss fallback.
 - 0.8.8 simulator setup median was 3,243.5 ms across eight scenario launches (3,007–6,031 ms). The 0.8.7 median was 3,473.5 ms (2,972–5,643 ms). The fixtures use different scenes. Compare equivalent receipts and distinguish CPU setup, simulator callbacks and device display/GPU timing.
 - On target iPhone, record at least three cold launches and three warm launches separately; report median and worst setup/first-interactive frame, memory, thermal state, device and iOS version. Measure 60-second walking, driving and boss combat windows with displayed-frame or GPU timing when available. Target stable 60 FPS, p95 frame time near 16.7 ms; report actual measurements and stalls rather than claiming success if target missed. Preserve appearance and gameplay when optimizing. User device testing and signing are required, not available through simulator CI.
-- Before delivery: all core tests, eight mandatory simulator scenarios (including red paint, seat rigs, damage, destruction, clear sky and facade textures for 0.8.4+), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.
+- Before delivery: all core tests and the 12-scenario simulator run above (including red paint, seat rigs, damage, destruction, clear sky and facade textures), resource integrity and version/build validation. Confirm signed installation via user's AltStore workflow, offline launch and gameplay, audio, restart and mission win/loss. No final release without acceptance.
 
 Report commit, relevant test outcomes, actual images/metrics, remaining limitations, all seven stage percentages and next task. Avoid additional unrelated refactors or repeated full builds.
