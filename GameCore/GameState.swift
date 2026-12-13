@@ -147,7 +147,7 @@ public struct GameState: Sendable {
     private var crowd: PedestrianCrowd
     public var pedestrians: [PedestrianState] { crowd.members }
     public var pedestrianTickFraction: Float { crowd.tickFraction }
-    private var traffic = Traffic()
+    private var traffic: Traffic
     private var friends = CompanionGroup()
     private var fireCooldown: Float = 0
     private var damageCooldown: Float = 0
@@ -200,6 +200,8 @@ public struct GameState: Sendable {
                 bossDuration: Float = 600, bossLoseAtTimeout: Bool = true,
                 bossStart: SIMD2<Float> = SIMD2(0,-42)) {
         layout = .downtown
+        // Preserve the sequencing and timing of the earlier city mission.
+        traffic = Traffic(roundTurns: bossMissionEnabled)
         crowd = PedestrianCrowd(layout: .downtown, fleet: Traffic.initialFleet, enabled: bossMissionEnabled)
         let start = bossStart.x.isFinite && bossStart.y.isFinite ? bossStart : SIMD2<Float>(0,-42)
         bossMission = bossMissionEnabled ? BossMission(

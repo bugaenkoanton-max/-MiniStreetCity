@@ -38,6 +38,8 @@ Candidate code is pinned at [`107eaf74`](https://github.com/bugaenkoanton-max/-M
 
 Additional check for the traffic-altitude candidate: overfly a road with moving traffic at normal cruise height. Cars should continue below it. On a low hover and after landing they should still slow or stop. Ground pedestrians and drivers retain the ordinary clearance. Three regression tests exercise the real Ferrari route, including the pilot's ground projection. All 121 Linux Debug tests passed; the candidate has no iOS result yet.
 
+For the rounded traffic routes, observe adjacent corners in the current boss-city mode: the five cruising cars should follow their direction through the intersection, keep the same driving lanes on the straights, and still yield and pull over. The earlier robot-and-cash mission keeps its original routes and event timing. On Linux, every route passed the direction/clearance check and the multi-car/pull-over exercise; 123 Debug tests passed, with no simulator or iPhone run.
+
 Keep failures with the exact receipt or a short clip and open only the smallest corrective task. Do not start a build for this checklist. Device FPS, signing, IPA and merge remain deferred.
 
 ## D. Performance and delivery

@@ -27,6 +27,31 @@ struct Traffic: Sendable {
         var pullOver: SIMD2<Float>?
     }
 
+    /// Keep the straight lane segments. Replace only the corner approaches by
+    /// short tangent curves, trimmed further when an adjoining segment is short.
+    private static func roundedWaypoints(_ corners: [SIMD2<Float>]) -> [SIMD2<Float>] {
+        guard corners.count >= 3 else { return corners }
+        return corners.indices.flatMap { index -> [SIMD2<Float>] in
+            let corner = corners[index]
+            let incoming = corner - corners[(index + corners.count - 1) % corners.count]
+            let outgoing = corners[(index + 1) % corners.count] - corner
+            let before = length(incoming), after = length(outgoing)
+            guard before > 0.1, after > 0.1 else { return [corner] }
+            let inDirection = incoming / before, outDirection = outgoing / after
+            let alignment = dot(inDirection, outDirection)
+            guard alignment > -0.95, alignment < 0.995 else { return [corner] }
+
+            let trim = min(2.1, before / 3, after / 3)
+            let entry = corner - inDirection * trim
+            let exit = corner + outDirection * trim
+            // Quadratic Bézier with the old corner as its control point.
+            return (0...6).map { point in
+                let t = Float(point) / 6, remainder = 1 - t
+                return entry * (remainder * remainder) + corner * (2 * remainder * t) + exit * (t * t)
+            }
+        }
+    }
+
     private struct Spawn: Sendable {
         let pose: CarState
         let cruise: Cruise
@@ -69,7 +94,18 @@ struct Traffic: Sendable {
         return fleet
     }()
 
-    private var routes = spawns.mapValues(\.cruise)
+    private static let classicRoutes = spawns.mapValues(\.cruise)
+    private static let roundedRoutes = classicRoutes.mapValues {
+        Cruise(waypoints: roundedWaypoints($0.waypoints), speed: $0.speed)
+    }
+
+    private let roundTurns: Bool
+    private var routes: [VehicleID: Cruise]
+
+    init(roundTurns: Bool = false) {
+        self.roundTurns = roundTurns
+        routes = roundTurns ? Self.roundedRoutes : Self.classicRoutes
+    }
 
     func isCruising(_ id: VehicleID) -> Bool { routes[id] != nil }
 
@@ -109,13 +145,15 @@ struct Traffic: Sendable {
             let speedChange = min(acceleration * deltaTime, abs(targetSpeed - vehicle.speed))
             vehicle.speed += targetSpeed > vehicle.speed ? speedChange : -speedChange
 
-            if distance > 0.035 {
+            var reachedWaypoint = distance <= 0.035
+            if !reachedWaypoint {
                 let direction = offset / distance
                 let step = min(distance, vehicle.speed * deltaTime)
                 let next = vehicle.position + direction * step
                 if canOccupy(next, except: id, fleet: fleet, layout: layout, player: groundPlayer) &&
                     !pedestrians.contains(where: { length($0 - next) < GameState.carRadius + PedestrianCrowd.radius }) {
                     vehicle.position = next
+                    reachedWaypoint = roundTurns && step >= distance - 0.0001
                     if !isPullingOver {
                         let turn = (heading(direction) - vehicle.yaw).remainder(dividingBy: 2 * .pi)
                         vehicle.yaw = (vehicle.yaw + max(-deltaTime * 5, min(deltaTime * 5, turn)))
@@ -129,7 +167,7 @@ struct Traffic: Sendable {
             if isPullingOver && (distance <= 0.07 || vehicle.speed == 0) {
                 vehicle.speed = 0
                 routes.removeValue(forKey: id)
-            } else if !isPullingOver && distance <= 0.035 {
+            } else if !isPullingOver && reachedWaypoint {
                 route.next = (route.next + 1) % route.waypoints.count
                 routes[id] = route
             }
