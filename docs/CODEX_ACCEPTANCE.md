@@ -36,6 +36,8 @@ Candidate code is pinned at [`107eaf74`](https://github.com/bugaenkoanton-max/-M
 | On the same damage candidate, strike each side in otherwise fresh runs; then rear into a fixed obstacle | Inspect the impacted side and the opposite side in actual gameplay: local marks and the short dust burst agree with the contact; a side hit does not mirror the mark on the other side. Check existing engine smoke separately. Use the original vehicle scene and keep red Mustang art unchanged. |
 | Restart, re-enter and repeat both front and reverse low-speed contact near pedestrians | Condition and cosmetic state reset after restart; the existing pedestrian stop and recovery still work with no persistent flinch. No player-character art changes are needed. |
 
+Additional check for the traffic-altitude candidate: overfly a road with moving traffic at normal cruise height. Cars should continue below it. On a low hover and after landing they should still slow or stop. Ground pedestrians and drivers retain the ordinary clearance. Three regression tests exercise the real Ferrari route, including the pilot's ground projection. All 121 Linux Debug tests passed; the candidate has no iOS result yet.
+
 Keep failures with the exact receipt or a short clip and open only the smallest corrective task. Do not start a build for this checklist. Device FPS, signing, IPA and merge remain deferred.
 
 ## D. Performance and delivery

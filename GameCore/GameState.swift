@@ -282,7 +282,7 @@ public struct GameState: Sendable {
             }
 
             traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step,
-                           pedestrians: crowd.members.map(\.position))
+                           pedestrians: crowd.members.map(\.position), playerVehicle: drivenVehicle)
             if bossMission != nil {
                 advanceBossMission(step:step,events:&events)
             } else {

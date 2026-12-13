@@ -17,6 +17,9 @@ extension VehicleID {
 }
 
 struct Traffic: Sendable {
+    // Match the existing low-hover clearance used for pedestrians.
+    private static let groundAltitude: Float = 3
+
     private struct Cruise: Sendable {
         let waypoints: [SIMD2<Float>]
         let speed: Float
@@ -84,15 +87,18 @@ struct Traffic: Sendable {
 
     mutating func update(
         fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>, deltaTime: Float,
-        pedestrians: [SIMD2<Float>] = []
+        pedestrians: [SIMD2<Float>] = [], playerVehicle: VehicleID? = nil
     ) {
+        // A pilot above the road must not brake traffic through their ground projection.
+        let playerAltitude = playerVehicle.flatMap { fleet[$0]?.altitude } ?? 0
+        let groundPlayer = playerAltitude < Self.groundAltitude ? player : nil
         for id in VehicleID.allCases {
             guard var route = routes[id], var vehicle = fleet[id] else { continue }
             let target = route.pullOver ?? route.waypoints[route.next]
             let offset = target - vehicle.position
             let distance = length(offset)
             let isPullingOver = route.pullOver != nil
-            let nearby = length(player - vehicle.position) < 6
+            let nearby = groundPlayer.map { length($0 - vehicle.position) < 6 } ?? false
             let pedestrianAhead = pedestrians.contains { point in
                 let offset = point - vehicle.position
                 let ahead = dot(offset, forward(vehicle.yaw))
@@ -107,7 +113,7 @@ struct Traffic: Sendable {
                 let direction = offset / distance
                 let step = min(distance, vehicle.speed * deltaTime)
                 let next = vehicle.position + direction * step
-                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: player) &&
+                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: groundPlayer) &&
                     !pedestrians.contains(where: { length($0 - next) < GameState.carRadius + PedestrianCrowd.radius }) {
                     vehicle.position = next
                     if !isPullingOver {
@@ -133,18 +139,18 @@ struct Traffic: Sendable {
 
     private func canOccupy(
         _ position: SIMD2<Float>, except id: VehicleID, fleet: [VehicleID: CarState],
-        layout: CityLayout, player: SIMD2<Float>
+        layout: CityLayout, player: SIMD2<Float>?
     ) -> Bool {
         let radius = GameState.carRadius
-        return layout.isClear(at: position, radius: radius) &&
-            length(player - position) >= radius + GameState.playerRadius &&
-            fleet.allSatisfy { otherID, vehicle in
-                guard otherID != id else { return true }
-                if otherID == .cityCar {
-                    return !CityCarFootprint(center: vehicle.position, yaw: vehicle.yaw)
-                        .overlaps(circleAt: position, radius: radius)
-                }
-                return length(vehicle.position - position) >= 2 * radius
+        guard layout.isClear(at: position, radius: radius) else { return false }
+        if let player, length(player - position) < radius + GameState.playerRadius { return false }
+        return fleet.allSatisfy { otherID, vehicle in
+            guard otherID != id, vehicle.altitude < Self.groundAltitude else { return true }
+            if otherID == .cityCar {
+                return !CityCarFootprint(center: vehicle.position, yaw: vehicle.yaw)
+                    .overlaps(circleAt: position, radius: radius)
             }
+            return length(vehicle.position - position) >= 2 * radius
+        }
     }
 }
