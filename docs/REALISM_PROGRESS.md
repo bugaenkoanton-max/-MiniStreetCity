@@ -1,5 +1,5 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-12
+Updated: 2026-12-13
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
@@ -16,6 +16,11 @@ Updated: 2026-12-12
 | 7. Integration and release | 61% | Verify AltStore installation and profile on iPhone |
 
 Planning estimate across the seven stages is 575 / 7 = **82.14%**. Stage 5 gained three points for contact reactions and recovery. Build 77 remains the last simulator baseline.
+
+## 2026-12-13 — Background traffic endurance guard
+
+- Test-only child of the cumulative acceptance checkpoint `8db8daa`; gameplay logic, assets and iOS build numbers are unchanged. The test drives the normal `GameState.update` loop for 150 simulated seconds with all five ambient cars, city pedestrians and the mission active. It verifies all cars keep circulating and none stay stationary for eight seconds. The earlier corner-only and pull-over tests remain unchanged.
+- 14 focused Linux Debug tests passed, zero failures. This verifies model behavior only, not visuals, iPhone FPS, signing, or installation. No iOS build, IPA, CI, or Codex credits used. Keep the existing stage estimates and use a single cumulative iOS acceptance run when authorized; don't rebuild test-only revisions separately.
 
 ## 2026-12-03 — Reconciliation of local build 74 and GitHub
 - Recovered both original 0.8.13 (74) ZIP parts from Library, independently verified all 130 SHA-256 entries; Debug and Release version 0.8.13 (74).
