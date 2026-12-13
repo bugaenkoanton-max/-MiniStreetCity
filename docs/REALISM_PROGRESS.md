@@ -17,6 +17,12 @@ Updated: 2026-12-13
 
 Planning estimate across the seven stages is 575 / 7 = **82.14%**. Stage 5 gained three points for contact reactions and recovery. Build 77 remains the last simulator baseline.
 
+## 2026-12-13 — Localized contact with other cars
+
+- Regular player-driven street cars now distinguish a sideswipe against another car from a direct hit. This uses the existing circular overlap or the existing rectangular Mustang body as applicable, applies damage to the contacted side of the player's vehicle, and keeps the failed-move result and parked-car condition unchanged. No new damage thresholds, player input, assets, character, or flight changes.
+- In the existing game loop, pull over and board Ferrari, then compare same-speed impacts on the two sides of the parked Monster Jeep and Mustang, plus head-on controls. The baseline marked the front and returned equal damage; the patched side contacts lower damage and mark the correct panel. All 130 Linux Debug tests pass. No IPA, CI, iPhone, RealityKit visual validation, or Codex credits used.
+- Stage estimates unchanged. This branch is the cumulative candidate for the next authorized iOS pass: capture the wall test and both sides of the parked-car scrape alongside the existing capture list.
+
 ## 2026-12-13 — Localized street-car wall scrapes
 
 - Regular player-driven street cars with the existing circular footprint now mark the contacted side of the car on a shallow scrape and lose less condition at the same speed than on a head-on hit. A building-corner normal follows the nearest point of the same rectangle already used for collision, so the clearances and movement rules are unchanged. Mustang rectangle, other unresolved contacts, fictional tank and helicopter logic, car assets, and build numbers are unchanged.

@@ -200,18 +200,7 @@ final class VehicleDamageTests: XCTestCase {
     }
 
     func testStreetCarWallScrapeMarksTheSideAndIsLighterThanAHeadOnHit() {
-        var ready = GameState(bossMissionEnabled: true, bossStart: [78, 80])
-        for _ in 0..<180 where ready.ferrari.position.y < 19 {
-            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
-        }
-        XCTAssertEqual(ready.nearbyVehicle, .ferrari)
-        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
-        for _ in 0..<90 {
-            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
-        }
-        XCTAssertFalse(ready.isVehicleCruising(.ferrari))
-        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
-        XCTAssertEqual(ready.drivenVehicle, .ferrari)
+        let ready = readyToDriveFerrari()
         let wall = ready.layout.buildings[10]
 
         func contact(side: Float, yaw: Float) -> CarState {
@@ -238,6 +227,64 @@ final class VehicleDamageTests: XCTestCase {
             XCTAssertEqual(scrape.damagePanels.condition(for: .front), 100)
             XCTAssertEqual(scrape.damagePanels.condition(for: struck), scrape.condition)
         }
+    }
+
+    func testFerrariGlancingHitsMarkTheTouchedSideAgainstEitherCarFootprint() {
+        let ready = readyToDriveFerrari()
+
+        func contact(obstacle: VehicleID, offset: SIMD2<Float>) -> CarState {
+            var game = ready
+            game.car.position = [84, 10]
+            game.car.yaw = 0
+            let parked = game.vehicle(obstacle)
+            let start = parked.position + offset
+            game.ferrari.position = start
+            game.ferrari.speed = 12
+            game.ferrari.yaw = 0
+            game.player.position = start
+            XCTAssertTrue(game.layout.isClear(at: start, radius: GameState.carRadius))
+            game.update(deltaTime: 1.0 / 60, movement: [0,1], cameraYaw: 0)
+            XCTAssertEqual(game.ferrari.position, start)
+            XCTAssertEqual(game.ferrari.speed, 0)
+            XCTAssertEqual(game.vehicle(obstacle).condition, 100)
+            XCTAssertEqual(game.vehicle(obstacle).position, parked.position)
+            return game.ferrari
+        }
+
+        for (obstacle, lateralGap, cornerZ, directZ): (VehicleID, Float, Float, Float) in [
+            (.monsterJeep, 3.68, 0.50, 3.72),
+            (.cityCar, 2.78, 2.90, 4.26)
+        ] {
+            let direct = contact(obstacle: obstacle, offset: [0, directZ])
+            XCTAssertEqual(direct.damagePanels.condition(for: .front), direct.condition)
+            for (sign, side, opposite): (Float, VehicleDamage.Panel, VehicleDamage.Panel) in [
+                (1, .left, .right), (-1, .right, .left)
+            ] {
+                let scrape = contact(obstacle: obstacle, offset: [sign * lateralGap, cornerZ])
+                XCTAssertLessThan(direct.condition, scrape.condition)
+                XCTAssertLessThan(scrape.condition, 100)
+                XCTAssertEqual(scrape.damagePanels.condition(for: side), scrape.condition)
+                XCTAssertEqual(scrape.damagePanels.condition(for: opposite), 100)
+                XCTAssertEqual(scrape.damagePanels.condition(for: .front), 100)
+                XCTAssertEqual(scrape.damagePanels.condition(for: .rear), 100)
+            }
+        }
+    }
+
+    private func readyToDriveFerrari() -> GameState {
+        var ready = GameState(bossMissionEnabled: true, bossStart: [78, 80])
+        for _ in 0..<180 where ready.ferrari.position.y < 19 {
+            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+        }
+        XCTAssertEqual(ready.nearbyVehicle, .ferrari)
+        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
+        for _ in 0..<90 {
+            ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+        }
+        XCTAssertFalse(ready.isVehicleCruising(.ferrari))
+        ready.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(ready.drivenVehicle, .ferrari)
+        return ready
     }
 
     func testImpactEffectTracksNewDamageRatherThanTheMostDamagedPanel() {

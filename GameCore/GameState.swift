@@ -446,8 +446,8 @@ public struct GameState: Sendable {
                 crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar,
                                    speed: travelSpeed, course: course)
             } else if bossMission != nil {
-                // Use building contact geometry for street cars. Keep the
-                // leading-end fallback for boundaries or other unresolved contacts.
+                // Use the surface actually contacted by the street car.
+                // Keep the leading-end fallback for unclassified contacts.
                 var contact: SIMD2<Float>?
                 if id == .cityCar {
                     let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
@@ -458,6 +458,7 @@ public struct GameState: Sendable {
                     }
                 } else if id != .tank {
                     contact = layout.circularBuildingImpact(at: nextPosition, radius: Self.carRadius)
+                        ?? circularCarImpact(at: nextPosition, except: id)
                 }
                 let direction = forward(course) * (travelSpeed < 0 ? -1 : 1)
                 let alignment = contact.map { dot(direction, $0) } ?? 1
@@ -499,6 +500,29 @@ public struct GameState: Sendable {
             }
         }
         return nearest
+    }
+
+    /// Damage-only direction into a vehicle already blocking the proposed move.
+    private func circularCarImpact(at position: SIMD2<Float>, except id: VehicleID) -> SIMD2<Float>? {
+        var closestDistance: Float = .infinity
+        var contact: SIMD2<Float>?
+        for otherID in VehicleID.allCases where otherID != id {
+            let other = vehicle(otherID)
+            let offset = other.position - position
+            let distance = length(offset)
+            guard distance < closestDistance else { continue }
+            if otherID == .cityCar {
+                let body = CityCarFootprint(center: other.position, yaw: other.yaw)
+                guard body.overlaps(circleAt: position, radius: Self.carRadius) else { continue }
+                // The rectangle returns its outward normal; the damage model wants inward.
+                contact = -body.contactNormal(at: position)
+            } else {
+                guard distance > 0.00001, distance < 2 * Self.carRadius else { continue }
+                contact = offset / distance
+            }
+            closestDistance = distance
+        }
+        return contact
     }
 
     private mutating func updateVehicle(_ id: VehicleID, to state: CarState) {
