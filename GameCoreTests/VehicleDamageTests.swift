@@ -12,6 +12,17 @@ final class VehicleDamageTests: XCTestCase {
         XCTAssertEqual(VehicleDamage.afterImpact(condition: 90, damage: -10), 90)
     }
 
+    func testCollisionAngleKeepsGentleThresholdAndFallback() {
+        let direct = VehicleDamage.collisionDamage(speed: 12)
+        let scrape = VehicleDamage.collisionDamage(speed: 12, surfaceAlignment: 0)
+        XCTAssertGreaterThan(scrape, 0)
+        XCTAssertLessThan(scrape, direct)
+        XCTAssertEqual(VehicleDamage.collisionDamage(speed: 2, surfaceAlignment: 0), 0)
+        XCTAssertEqual(VehicleDamage.collisionDamage(speed: 12, surfaceAlignment: 1), direct)
+        XCTAssertEqual(VehicleDamage.collisionDamage(speed: 12, surfaceAlignment: .nan), direct)
+        XCTAssertEqual(VehicleDamage.collisionDamage(speed: -12, surfaceAlignment: 0), scrape)
+    }
+
     func testProgressiveDriveAndSmoke() {
         XCTAssertEqual(VehicleDamage.powerFactor(condition: 100), 1)
         XCTAssertLessThan(VehicleDamage.powerFactor(condition: 20), VehicleDamage.powerFactor(condition: 50))
@@ -144,6 +155,7 @@ final class VehicleDamageTests: XCTestCase {
             XCTAssertEqual(game.car.speed, 0)
             XCTAssertLessThan(game.car.condition, 100)
             XCTAssertEqual(game.car.damagePanels.condition(for: struck), game.car.condition)
+            XCTAssertGreaterThan(game.car.condition, 100 - VehicleDamage.collisionDamage(speed: 12))
             XCTAssertEqual(game.car.damagePanels.condition(for: untouched), 100)
             XCTAssertEqual(game.car.damagePanels.condition(for: .front), 100)
             XCTAssertEqual(game.car.damagePanels.condition(for: .rear), 100)
@@ -171,6 +183,7 @@ final class VehicleDamageTests: XCTestCase {
             XCTAssertEqual(game.car.speed, 0)
             XCTAssertLessThan(game.car.condition, 100)
             XCTAssertEqual(game.car.damagePanels.condition(for: struck), game.car.condition)
+            XCTAssertGreaterThan(game.car.condition, 100 - VehicleDamage.collisionDamage(speed: 12))
             XCTAssertEqual(game.car.damagePanels.condition(for: .front), 100)
             XCTAssertEqual(game.car.damagePanels.condition(for: .rear), 100)
         }

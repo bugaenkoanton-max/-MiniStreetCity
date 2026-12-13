@@ -444,20 +444,24 @@ public struct GameState: Sendable {
                 crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar,
                                    speed: travelSpeed, course: course)
             } else if bossMission != nil {
-                let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
-                current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
-                // Primary-car cosmetics follow contact geometry. Keep the
-                // leading-end fallback for bounds and other controlled car bodies.
-                var impact = nextPosition - current.position
+                // Use contact geometry for the primary car. Keep the existing
+                // leading-end and full-speed fallback when there is no normal.
+                var contact: SIMD2<Float>?
                 if id == .cityCar {
                     let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
                     if let building = body.buildingImpact(in: layout) {
-                        impact = building
+                        contact = building
                     } else if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
-                        impact = body.contactNormal(at: obstacle)
+                        contact = body.contactNormal(at: obstacle)
                     }
                 }
-                current.damagePanels.record(severity, toward: impact, yaw: nextYaw)
+                let direction = forward(course) * (travelSpeed < 0 ? -1 : 1)
+                let alignment = contact.map { dot(direction, $0) } ?? 1
+                let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank,
+                                                             surfaceAlignment: alignment)
+                current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
+                current.damagePanels.record(severity, toward: contact ?? (nextPosition - current.position),
+                                            yaw: nextYaw)
             }
             // At the next substep the car starts from rest, so holding the
             // joystick against a wall cannot repeatedly apply a full-speed impact.

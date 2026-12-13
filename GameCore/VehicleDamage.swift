@@ -69,9 +69,12 @@ public enum VehicleDamage {
         }
     }
 
-    public static func collisionDamage(speed: Float, armored: Bool = false) -> Int {
+    public static func collisionDamage(speed: Float, armored: Bool = false, surfaceAlignment: Float = 1) -> Int {
         guard speed.isFinite else { return 0 }
-        let magnitude = min(30, abs(speed))
+        let alignment = surfaceAlignment.isFinite ? min(1, max(0, surfaceAlignment)) : 1
+        // A scrape still wears the touched panel, but only a direct hit
+        // uses the entire travel speed for damage. This is arcade tuning.
+        let magnitude = min(30, abs(speed)) * (0.30 + 0.70 * alignment)
         guard magnitude >= 3 else { return 0 }
         let damage = Int(((magnitude - 2) * 1.5).rounded())
         return armored ? max(1, damage / 2) : damage
