@@ -654,6 +654,9 @@ public struct GameState: Sendable {
     }
 
     private mutating func collectPickups(events: inout [GameEvent]) {
+        // Street pickups stay on the ground until a flying vehicle comes
+        // down to the same clearance used for low flight over road traffic.
+        guard (activeCar?.altitude ?? 0) < 3 else { return }
         let radius: Float = isDriving ? 2.25 : 1.3
         let position = player.position
         var collected = 0
