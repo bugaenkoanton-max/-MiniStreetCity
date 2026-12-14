@@ -285,7 +285,9 @@ final class CityHUD: UIView {
         outcomeDetail.font = .systemFont(ofSize: 14, weight: .medium)
         outcomeDetail.textColor = HUDPalette.muted
         outcomeDetail.textAlignment = .center
-        outcomeDetail.numberOfLines = 2
+        // Keep the saved-building count and full reward visible on the result card.
+        outcomeDetail.numberOfLines = 0
+        outcomeDetail.lineBreakMode = .byWordWrapping
 
         var buttonStyle = UIButton.Configuration.filled()
         buttonStyle.title = "Играть снова"
