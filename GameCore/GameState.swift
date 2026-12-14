@@ -486,7 +486,7 @@ public struct GameState: Sendable {
         // The pad can become obstructed during the last step of inertial drift.
         // Re-evaluate the descent using the landing envelope at the destination.
         guard startIsClear, proposed.altitude < 3, proposed.altitude < original.altitude,
-              proposed.position != original.position, abs(input.x) <= 0.08, abs(input.y) <= 0.08,
+              proposed.position != original.position,
               !landingClear(proposed.position) else { return proposed }
         return HelicopterFlight.advance(original, input: input, delta: delta,
                                         layout: layout, landingClear: false)
