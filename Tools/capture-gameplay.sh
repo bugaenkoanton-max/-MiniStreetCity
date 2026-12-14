@@ -3,6 +3,30 @@ set -euo pipefail
 
 app=${1:?Pass the Debug iOS Simulator .app path}
 output=${2:?Pass the screenshot output directory}
+# Reject a bad selector before looking up or provisioning a simulator.
+base_stages=(walking parked driving boarding alighting damage boss collapse)
+vehicle_stages=(gclass lada zhiguli monster-jeep)
+stages=("${base_stages[@]}")
+selector=${3:-}
+case "$selector" in
+    "") ;;
+    all) stages+=("${vehicle_stages[@]}") ;;
+    *)
+        found=false
+        for stage in "${base_stages[@]}" "${vehicle_stages[@]}"; do
+            if [[ "$selector" == "$stage" ]]; then
+                stages=("$stage")
+                found=true
+                break
+            fi
+        done
+        if [[ "$found" != true ]]; then
+            printf 'Unknown gameplay capture: %s\nUse all or one of: %s\n' \
+                "$selector" "${base_stages[*]} ${vehicle_stages[*]}" >&2
+            exit 2
+        fi
+        ;;
+esac
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 mkdir -p "$output"
 
@@ -85,14 +109,6 @@ capture_diagnostics() {
     done
 }
 
-stages=(walking parked driving boarding alighting damage boss collapse)
-vehicle_stages=(gclass lada zhiguli monster-jeep)
-case "${3:-}" in
-    "") ;;
-    all) stages+=("${vehicle_stages[@]}") ;;
-    walking|gclass|lada|zhiguli|monster-jeep) stages=("$3") ;;
-    *) echo "Unknown gameplay capture: $3" >&2; exit 2 ;;
-esac
 for stage in "${stages[@]}"; do
     rm -f "$receipt"
     touch "$scratch/$stage.started"
