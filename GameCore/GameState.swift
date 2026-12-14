@@ -181,7 +181,8 @@ public struct GameState: Sendable {
             let offset = vehicle(id).position - player.position
             let distance = length(offset)
             guard distance <= nearestDistance,
-                  layout.clearDistance(from: player.position, direction: offset, maximum: distance) >= distance else { continue }
+                  layout.clearDistance(from: player.position, direction: offset, maximum: distance,
+                                       padding: Self.playerRadius) >= distance - 0.001 else { continue }
             nearest = id
             nearestDistance = distance
         }
