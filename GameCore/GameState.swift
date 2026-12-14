@@ -686,9 +686,15 @@ public struct GameState: Sendable {
         guard (activeCar?.altitude ?? 0) < 3 else { return }
         let radius: Float = isDriving ? 2.25 : 1.3
         let position = player.position
+        let pickupLayout = layout
         var collected = 0
         pickups.removeAll { pickup in
-            guard length(pickup.position - position) <= radius else { return false }
+            let offset = pickup.position - position
+            let distance = length(offset)
+            guard distance <= radius else { return false }
+            // Touching the player still counts; a wall across the current route does not.
+            guard distance == 0 || pickupLayout.clearDistance(from: position, direction: offset,
+                maximum: distance) >= distance - 0.001 else { return false }
             collected += pickup.amount
             return true
         }
