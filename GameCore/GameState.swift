@@ -182,7 +182,8 @@ public struct GameState: Sendable {
             let distance = length(offset)
             guard distance <= nearestDistance,
                   layout.clearDistance(from: player.position, direction: offset, maximum: distance,
-                                       padding: Self.playerRadius) >= distance - 0.001 else { continue }
+                                       padding: Self.playerRadius) >= distance - 0.001,
+                  !approachCrossesCharacter(from: player.position, to: vehicle(id).position) else { continue }
             nearest = id
             nearestDistance = distance
         }
@@ -383,20 +384,28 @@ public struct GameState: Sendable {
         let endOffset = driverOnLeft ? CityCarFootprint.halfLength + Self.playerRadius + 0.3 : sideOffset
         for (direction, offset) in [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)] {
             let position = vehicle.position + direction * offset
-            func crossesCharacter(_ character: SIMD2<Float>, radius: Float) -> Bool {
-                let relative = character - vehicle.position
-                let nearest = min(offset, max(0, dot(relative, direction)))
-                return length(relative - direction * nearest) < Self.playerRadius + radius
-            }
             if isClearForPlayer(at: position),
-               !crowd.members.contains(where: { crossesCharacter($0.position, radius: PedestrianCrowd.radius) }),
-               !enemies.contains(where: { crossesCharacter($0.position, radius: Self.enemyRadius) }),
+               !approachCrossesCharacter(from: vehicle.position, to: position),
                layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
                                     padding: Self.playerRadius) >= offset - 0.001 {
                 return position
             }
         }
         return nil
+    }
+
+    private func approachCrossesCharacter(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
+        let offset = end - start
+        let squaredDistance = dot(offset, offset)
+        func crosses(_ character: SIMD2<Float>, radius: Float) -> Bool {
+            let relative = character - start
+            let fraction = squaredDistance > 0 ? min(1, max(0, dot(relative, offset) / squaredDistance)) : 0
+            let separation = relative - offset * fraction
+            let clearance = Self.playerRadius + radius
+            return dot(separation, separation) < clearance * clearance
+        }
+        return crowd.members.contains { crosses($0.position, radius: PedestrianCrowd.radius) } ||
+            enemies.contains { crosses($0.position, radius: Self.enemyRadius) }
     }
 
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
