@@ -138,7 +138,7 @@ jobs:
 
           test -f "$app/Info.plist"
           test -x "$executable"
-          test -f "$app/Assets.car"
+          test -s "$app/Assets.car"
           resources=(mustang-gt-convertible.usdz ferrari.usdz street-sedan.usdz street-tree.usdz danya.usdz tolik.usdz roma.usdz ThirdPartyNotices.txt
                      boss-reptile.usdz boss-reptile-rig.json light-helicopter.usdz battle-tank.usdz battle-tank-tracks.json g-class.usdz lada.usdz zhiguli.usdz monster-jeep.usdz
                      asphalt.jpg asphalt-normal.jpg concrete.jpg concrete-normal.jpg brick.jpg brick-normal.jpg)
@@ -184,6 +184,19 @@ jobs:
           unzip -tq "$ipa"
           unzip -p "$ipa" Payload/MiniStreetCity.app/Info.plist | cmp "$app/Info.plist" -
           unzip -p "$ipa" Payload/MiniStreetCity.app/MiniStreetCity | cmp "$executable" -
+          unzip -p "$ipa" Payload/MiniStreetCity.app/Assets.car | cmp "$app/Assets.car" -
+          # Verify bytes of the actual sky resource, not just the presence of a directory.
+          sky_file_found=false
+          while IFS= read -r -d '' sky_file; do
+            sky_file_found=true
+            relative="${sky_file#"$app/"}"
+            test -s "$sky_file"
+            unzip -p "$ipa" "Payload/MiniStreetCity.app/$relative" | cmp "$sky_file" -
+          done < <(find "$app" -type f -ipath '*DowntownDaylight*' -print0)
+          if [[ "$sky_file_found" != true ]]; then
+            echo "::error::Packaged app is missing the DowntownDaylight sky files"
+            exit 1
+          fi
           for resource in "${resources[@]}"; do
             unzip -p "$ipa" "Payload/MiniStreetCity.app/$resource" | cmp "$app/$resource" -
           done
