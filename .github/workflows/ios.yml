@@ -1,8 +1,12 @@
-name: iOS tests and unsigned IPA
+name: iOS tests and optional unsigned IPA
 
 on:
   workflow_dispatch:
     inputs:
+      package_ipa:
+        description: Also build and package an unsigned iPhone IPA
+        type: boolean
+        default: false
       character_preview:
         description: Build with provisional age-12 character assets
         type: boolean
@@ -124,6 +128,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Build unsigned iPhone app
+        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
         # Keep Release optimization enabled; mission update isolated for Swift ownership-pass stability.
         run: |
           xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
@@ -132,6 +137,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
 
       - name: Validate and package unsigned IPA
+        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
         run: |
           app="$BUILD_ROOT/device/Build/Products/Release-iphoneos/MiniStreetCity.app"
           executable="$app/MiniStreetCity"
@@ -211,6 +217,7 @@ jobs:
           )
 
       - name: Upload unsigned IPA
+        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
         id: upload
         uses: actions/upload-artifact@v4
         with:
@@ -237,6 +244,7 @@ jobs:
           retention-days: 30
 
       - name: Write download link
+        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
@@ -244,7 +252,7 @@ jobs:
 
   release:
     name: Publish standalone IPA
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
     needs: ios
     runs-on: ubuntu-latest
     timeout-minutes: 10
