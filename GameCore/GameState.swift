@@ -646,6 +646,8 @@ public struct GameState: Sendable {
     }
 
     private mutating func moveEnemies(deltaTime: Float, events: inout [GameEvent]) {
+        // Street robots cannot reach a pilot above their ground projection.
+        guard (activeCar?.altitude ?? 0) < 3 else { return }
         for index in enemies.indices {
             let position = enemies[index].position
             let offset = player.position - position
