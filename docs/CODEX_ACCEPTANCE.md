@@ -27,9 +27,9 @@ Integration baseline: all 12 scenarios passed on iOS 18.5 in [run `47120780627`]
 
 ### Stage 5 candidate · one deferred iOS acceptance pass
 
-**Single candidate for the next authorized iOS pass:** [`54d4649`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/54d46493d2c636ffb10ad7bf91ffea334a041233), based on 0.9.4 (89). The [comparison](https://github.com/bugaenkoanton-max/-MiniStreetCity/compare/151b658ed1a74235fdd32fcb99a5c38d7a970caf...54d46493d2c636ffb10ad7bf91ffea334a041233) is 14 commits ahead of the current source, 0 behind. All changes below are in this one candidate; do not build each earlier checkpoint or choose by version 89 alone. Record the exact revision in the capture receipt. Latest core run: **126 Linux Debug tests, all passed**. No iOS build, IPA or device run was performed for this revision; 77 remains the simulator baseline.
+**Source and workflow pin for the next authorized iOS pass:** [`04d753c`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/04d753c75d532df08442d64520049e61f761c0f9), version 0.9.4 (89). The [comparison](https://github.com/bugaenkoanton-max/-MiniStreetCity/compare/151b658ed1a74235fdd32fcb99a5c38d7a970caf...04d753c75d532df08442d64520049e61f761c0f9) is 37 commits ahead and 0 behind the current source baseline. **138 Linux Debug tests passed** for this source; no new simulator, iPhone, signing or IPA result exists. Build 77 remains only the historical simulator baseline. Do not select by version 89 alone. This checklist update does not alter source, workflow or assets. If dispatching against the branch after this doc-only update, use the actual workflow checkout SHA and confirm only documentation differs from this pin.
 
-Source preflight: the synchronized Xcode target includes the `MiniStreetCity` folder, and the changed model files are present in that candidate tree: Lada `685b001`, Zhiguli `452ead6`, monster jeep `6bbc8bf` (Git blob prefixes). The project version, deployment target and capture script are unchanged in the comparison. The script still declares eight base scenarios and four vehicle scenarios; this does not prove a successful app package or RealityKit import.
+Source preflight: the synchronized Xcode target includes the `MiniStreetCity` folder, and the changed model files are present in that candidate tree: Lada `685b001`, Zhiguli `452ead6`, monster jeep `6bbc8bf` (Git blob prefixes). The project still declares version 0.9.4 (89). The capture script retains eight base scenarios and four vehicle scenarios in `all` mode; its selector can retry a single failed scenario. A retry is not a substitute for a complete 12-scenario pass. Use `package_ipa: false` for an authorized simulator-only run. Require `capture-source.json` in the capture artifact and match its revision, marketing version and build number to the actual run; this is provenance, not proof of success.
 
 | Once iOS testing is authorized | Pass condition |
 | --- | --- |
@@ -45,6 +45,12 @@ For the rounded traffic routes, observe adjacent corners in the current boss-cit
 For the ground pickups included in the same revision, fly high over a street pickup before descending. It should remain while high above it and collect once when in low range with the existing ground rules; pilot input and landing must still work. The Linux takeoff/descent test does not validate how the pickup looks on iPhone.
 
 In the candidate with the camera corner fix, walk tightly around a facade corner and rotate the view away from the building. A clear arm should not collapse to the anchor just because the smoothed focus approaches the corner. Facing the wall should still retract immediately, and open-space focus should stay smooth. Two new core checks cover the corner and open/blocked sight lines; 126 Linux Debug tests passed. Verify the camera feel in this same deferred iOS pass.
+
+On that same simulator candidate, verify these later gameplay changes instead of starting another build:
+
+- Take off, try to exit during low lift, then land: the exit must work only after touchdown.
+- Approach a street pickup from the opposite side of a standing facade corner, then walk around it: no pickup through the wall; one credit from the clear side. End a mission within pickup range: a loss does not collect cash on the same step.
+- Trigger pause, shop and mission end while holding controls: release or restart must not replay old input. Mission end must stop the automatic vehicle camera recentering; pause and restart must keep working. Inspect the reward HUD once at narrow iPhone width.
 
 Keep failures with the exact receipt or a short clip and open only the smallest corrective task. Do not start a build for this checklist. Device FPS, signing, IPA and merge remain deferred.
 
