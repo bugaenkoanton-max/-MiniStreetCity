@@ -1,9 +1,15 @@
 import Foundation
 
 /// Scene callback timing, not GPU or display presentation timing.
-/// Bounded 5 ms histogram; samples above 500 ms share the last bucket.
+/// Bounded histogram with 1 ms buckets around the 60 FPS target and
+/// wider buckets for stalls. The worst interval is reported separately.
 public struct FrameTiming: Sendable {
-    private var histogram = Array(repeating: 0, count: 101)
+    private static let bucketUpperMilliseconds =
+        Array(1...100)
+        + Array(stride(from: 110, through: 1_000, by: 10))
+        + Array(stride(from: 1_100, through: 10_000, by: 100))
+        + Array(stride(from: 11_000, through: 60_000, by: 1_000))
+    private var histogram = Array(repeating: 0, count: FrameTiming.bucketUpperMilliseconds.count)
     public private(set) var count = 0
     public private(set) var seconds: Double = 0
     public private(set) var maximumMilliseconds: Double = 0
@@ -15,7 +21,7 @@ public struct FrameTiming: Sendable {
         for (index, value) in histogram.enumerated() {
             sum += value
             if sum >= target {
-                return index == 100 ? Int(ceil(maximumMilliseconds)) : (index + 1) * 5
+                return min(Self.bucketUpperMilliseconds[index], Int(ceil(maximumMilliseconds)))
             }
         }
         return 0
@@ -24,10 +30,18 @@ public struct FrameTiming: Sendable {
     public mutating func record(seconds interval: Double) {
         guard interval.isFinite, interval > 0, interval <= 60 else { return }
         let ms = interval * 1000
+        let up = Int(ceil(ms))
+        let index: Int
+        switch up {
+        case ...100: index = up - 1
+        case ...1_000: index = 100 + (up - 101) / 10
+        case ...10_000: index = 190 + (up - 1_001) / 100
+        default: index = 280 + (up - 10_001) / 1_000
+        }
         count += 1
         seconds += interval
         maximumMilliseconds = max(maximumMilliseconds, ms)
-        histogram[min(100,Int(ms / 5))] += 1
+        histogram[index] += 1
     }
 }
 
