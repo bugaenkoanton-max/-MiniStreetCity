@@ -107,6 +107,24 @@ final class GameStateTests: XCTestCase {
         XCTAssertTrue(state.layout.isClear(at: state.player.position, radius: 0.42))
     }
 
+    func testExitDoesNotPassThroughCharacterBetweenCabinAndClearLandingSpot() {
+        var state = GameState()
+        state.car.position = [0, 29]
+        state.player.position = state.car.position
+        state.drivenVehicle = .cityCar
+        // Left door's destination is clear, but its route crosses this enemy.
+        state.enemies = [EnemyState(id: 0, position: [-1.45, 29])]
+        let sideOffset = GameState.carRadius + GameState.playerRadius + 0.3
+        XCTAssertGreaterThan(sideOffset - 1.45, GameState.playerRadius + 0.54)
+
+        XCTAssertTrue(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+
+        XCTAssertFalse(state.isDriving)
+        XCTAssertEqual(state.player.position.x, sideOffset, accuracy: 0.001)
+        XCTAssertEqual(state.player.position.y, 29, accuracy: 0.001)
+    }
+
     func testReverseAndShootInputWhileDriving() {
         var state = GameState()
         state.player.position = state.car.position
