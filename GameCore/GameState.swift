@@ -414,7 +414,8 @@ public struct GameState: Sendable {
             current = Self.advanceHelicopter(current, input: input, delta: deltaTime, layout: layout) { position in
                 layout.isClear(at: position, radius: HelicopterFlight.clearanceRadius) &&
                     isClearOfCars(at: position, radius: HelicopterFlight.clearanceRadius, except: id) &&
-                    !crowd.members.contains { length($0.position - position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius }
+                    !crowd.members.contains { length($0.position - position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius } &&
+                    !enemies.contains { length($0.position - position) < HelicopterFlight.clearanceRadius + Self.enemyRadius }
             }
             // Near ground level retain the existing vehicle collision constraint.
             if current.altitude < 3 && (!isClearOfCars(at: current.position, radius: Self.carRadius, except: id) ||
