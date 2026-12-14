@@ -11,7 +11,7 @@ final class FrameTimingTests: XCTestCase {
         for _ in 0..<60 { timing.record(seconds: 1.0/60) }
         XCTAssertEqual(timing.count, 60)
         XCTAssertEqual(timing.averageFPS, 60, accuracy: 0.001)
-        XCTAssertEqual(timing.p95UpperMilliseconds, 20)
+        XCTAssertEqual(timing.p95UpperMilliseconds, 17)
     }
 
     func testSessionSeparatesStartupWithoutHidingLaterStalls() {
@@ -28,11 +28,39 @@ final class FrameTimingTests: XCTestCase {
         XCTAssertLessThan(session.steady.averageFPS,60)
     }
 
+    func testRareLongOutlierDoesNotReplaceTailPercentile() {
+        var timing = FrameTiming()
+        for _ in 0..<94 { timing.record(seconds: 0.016) }
+        for _ in 0..<5 { timing.record(seconds: 0.75) }
+        timing.record(seconds: 12)
+
+        XCTAssertEqual(timing.count, 100)
+        XCTAssertEqual(timing.p95UpperMilliseconds, 750)
+        XCTAssertEqual(timing.maximumMilliseconds, 12_000)
+    }
+
+    func testPercentileBoundsAcrossHistogramTiers() {
+        for (interval, upper) in [(0.0001, 1), (0.100, 100), (0.1001, 101),
+                                  (0.999, 999), (1.001, 1001), (10.001, 10001),
+                                  (60, 60000)] {
+            var timing = FrameTiming()
+            timing.record(seconds: interval)
+            XCTAssertEqual(timing.p95UpperMilliseconds, upper)
+        }
+        for (interval, upper) in [(0.1001, 110), (1.001, 1100), (10.001, 11000)] {
+            var timing = FrameTiming()
+            for _ in 0..<95 { timing.record(seconds: interval) }
+            for _ in 0..<5 { timing.record(seconds: 60) }
+            XCTAssertEqual(timing.p95UpperMilliseconds, upper)
+            XCTAssertEqual(timing.maximumMilliseconds, 60_000)
+        }
+    }
+
     func testSlowFramesRemainVisible() {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }
         for _ in 0..<6 { timing.record(seconds: 0.060) }
-        XCTAssertEqual(timing.p95UpperMilliseconds, 65)
+        XCTAssertEqual(timing.p95UpperMilliseconds, 60)
         XCTAssertLessThan(timing.averageFPS, 60)
         timing = FrameTiming()
         timing.record(seconds: 0.73)
