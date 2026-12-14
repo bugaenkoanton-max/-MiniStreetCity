@@ -35,6 +35,21 @@ final class HelicopterFlightTests: XCTestCase {
         }
         XCTAssertEqual(hover.altitude, 5, accuracy: 0.01)
     }
+    func testSteeringDuringDescentDoesNotTouchDownOnBlockedPad() {
+        let descending = CarState(position: SIMD2(0, -84), altitude: 0.04, verticalSpeed: -4)
+        let steering = SIMD2<Float>(0.5, 0)
+        let safe = HelicopterFlight.advance(descending, input: steering, delta: 1.0 / 60,
+                                            layout: layout, landingClear: false)
+        XCTAssertEqual(safe.altitude, descending.altitude)
+        XCTAssertEqual(safe.verticalSpeed, 0)
+        let climbing = HelicopterFlight.advance(safe, input: steering, delta: 1.0 / 60,
+                                                layout: layout, landingClear: false)
+        XCTAssertGreaterThan(climbing.altitude, safe.altitude)
+        let clear = HelicopterFlight.advance(descending, input: steering, delta: 1.0 / 60,
+                                             layout: layout, landingClear: true)
+        XCTAssertEqual(clear.altitude, 0)
+    }
+
     func testLowFlightCannotEnterBuilding() {
         let lot = layout.buildings[0]
         let z = lot.position.y + lot.size.y / 2 + HelicopterFlight.clearanceRadius + 0.05
