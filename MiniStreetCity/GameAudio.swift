@@ -80,7 +80,9 @@ final class GameAudio {
             prepare()
             if let p=players[.collapse] { p.stop();p.currentTime=0;p.rate=1;p.volume=0.28*attenuation;p.play() }
         }
-        if (attack || mission.warningPosition != nil),roarCooldown<=0 {
+        // A terminal mission can retain its last warning; don't loop that cue.
+        let warningActive = mission.outcome == .playing && mission.warningPosition != nil
+        if (attack || warningActive),roarCooldown<=0 {
             roarCooldown=3.2
             prepare()
             if let p=players[.roar] { p.stop();p.currentTime=0;p.rate=0.95;p.volume=0.35*attenuation;p.play() }
