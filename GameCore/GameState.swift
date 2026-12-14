@@ -298,8 +298,9 @@ public struct GameState: Sendable {
             friends.update(leaderFrom: previousPosition, to: player.position, ride: ride,
                            cars: VehicleID.allCases.map { vehicle($0).position }, enemies: enemies.map(\.position),
                            deltaTime: step)
-            collectPickups(events: &events)
             if isGameOver || isVictory { break }
+            collectPickups(events: &events)
+            if isVictory { break }
         }
         return events
     }
