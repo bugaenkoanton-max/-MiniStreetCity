@@ -60,7 +60,9 @@ public struct BossMission: Sendable {
     }
     public let maximumHealth: Int
     public private(set) var health: Int
-    public private(set) var remainingTime: Float
+    /// Keep frame-sized subtraction in Double so the same minute costs the same at 60 and 120 Hz.
+    private var countdown: Double
+    public var remainingTime: Float { Float(countdown) }
     public private(set) var buildings: [Building]
     public private(set) var position: SIMD2<Float>
     public private(set) var yaw: Float = 0
@@ -130,7 +132,7 @@ public struct BossMission: Sendable {
     public init(buildings: [Building], position: SIMD2<Float> = SIMD2(0, -42), duration: Float = 600, health: Int = 100, loseAtTimeout: Bool = true) {
         self.buildings = buildings
         self.position = BossBuildingFootprint.clearSpawn(position, among: buildings.compactMap(\.footprint))
-        self.remainingTime = duration.isFinite ? max(0, duration) : 600
+        self.countdown = duration.isFinite ? max(0, Double(duration)) : 600
         self.maximumHealth = max(1, health)
         self.health = max(1, health)
         self.loseAtTimeout = loseAtTimeout
@@ -172,7 +174,7 @@ public struct BossMission: Sendable {
             let step = min(time, 0.1)
             time -= step
             elapsed += step
-            remainingTime = max(0, remainingTime - step)
+            countdown = max(0, countdown - Double(step))
             evaluate()
             guard outcome == .playing else { break }
             isMoving = false
@@ -271,7 +273,7 @@ public struct BossMission: Sendable {
     private mutating func evaluate() {
         if standingCount == 0 { outcome = .lostCity }
         else if health == 0 { outcome = .won }
-        else if loseAtTimeout && remainingTime <= 0 { outcome = .lostTime }
+        else if loseAtTimeout && countdown <= 0 { outcome = .lostTime }
     }
     private func squared(_ value: SIMD2<Float>) -> Float { value.x * value.x + value.y * value.y }
 }
