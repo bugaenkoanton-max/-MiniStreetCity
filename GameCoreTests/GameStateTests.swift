@@ -93,6 +93,34 @@ final class GameStateTests: XCTestCase {
         XCTAssertTrue(state.layout.isClear(at: state.player.position, radius: 0.42))
     }
 
+    func testVehicleEntryDoesNotPassThroughBuildingCorner() {
+        var state = GameState()
+        let building = state.layout.buildings[10]
+        let corner = building.position - building.size / 2
+        let start = corner + [-0.44, 0.35]
+        let parked = corner + [1.2, -1.87]
+        state.player.position = start
+        state.car.position = parked
+
+        let separation = length(parked - start)
+        XCTAssertTrue(state.layout.isClear(at: start, radius: GameState.playerRadius))
+        XCTAssertTrue(state.layout.isClear(at: parked, radius: GameState.carRadius))
+        XCTAssertEqual(state.layout.clearDistance(from: start, direction: parked - start,
+                                                   maximum: separation), separation, accuracy: 0.001)
+        XCTAssertNil(state.nearbyVehicle)
+        XCTAssertFalse(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertFalse(state.isDriving)
+        XCTAssertEqual(state.player.position, start)
+
+        var openApproach = GameState()
+        openApproach.car.position = parked
+        openApproach.player.position = parked + [0, -2.65]
+        XCTAssertTrue(openApproach.canEnterCar)
+        openApproach.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(openApproach.drivenVehicle, .cityCar)
+    }
+
     func testExitFallsBackToOpenSide() {
         var state = GameState()
         state.car.position = SIMD2(-state.layout.halfExtent + 2, 0)
