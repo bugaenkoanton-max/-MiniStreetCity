@@ -20,6 +20,18 @@ final class BossMissionTests: XCTestCase {
         XCTAssertNil(m.damageBuilding(1, attack: .fire))
         XCTAssertEqual(m.advance(deltaTime: 600), [])
     }
+    func testCountdownDoesNotDriftWithFrameSizedSteps() {
+        let buildings: [BossMission.Building] = [.init(position: [700, 700])]
+        var sixty = BossMission(buildings: buildings)
+        var oneTwenty = BossMission(buildings: buildings)
+        for _ in 0..<3_600 { _ = sixty.advance(deltaTime: 1.0 / 60) }
+        for _ in 0..<7_200 { _ = oneTwenty.advance(deltaTime: 1.0 / 120) }
+        XCTAssertEqual(sixty.outcome, .playing)
+        XCTAssertEqual(oneTwenty.outcome, .playing)
+        XCTAssertEqual(sixty.remainingTime, 540, accuracy: 0.001)
+        XCTAssertEqual(oneTwenty.remainingTime, 540, accuracy: 0.001)
+    }
+
     func testCountdownAndOptionalTimeout() {
         var m = BossMission(buildings: [.init(position: .zero)], duration: 1)
         _ = m.advance(deltaTime: 2)
