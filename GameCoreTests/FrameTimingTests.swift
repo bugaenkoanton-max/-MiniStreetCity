@@ -56,6 +56,24 @@ final class FrameTimingTests: XCTestCase {
         }
     }
 
+    func testLongCallbackDelayIsNotSilentlyDiscarded() {
+        var session = SessionFrameTiming()
+        session.record(seconds: 1)
+        for _ in 0..<94 { session.record(seconds: 0.016) }
+        for _ in 0..<5 { session.record(seconds: 65.25) }
+        session.record(seconds: 72)
+        XCTAssertEqual(session.startup.count, 1)
+        XCTAssertEqual(session.steady.count, 100)
+        XCTAssertEqual(session.steady.p95UpperMilliseconds, 72_000)
+        XCTAssertEqual(session.steady.maximumMilliseconds, 72_000, accuracy: 0.001)
+        XCTAssertEqual(session.total.seconds, 400.754, accuracy: 0.001)
+        XCTAssertLessThan(session.steady.averageFPS, 1)
+
+        // Reject intervals whose millisecond representation cannot be reported.
+        session.record(seconds: .greatestFiniteMagnitude)
+        XCTAssertEqual(session.total.count, 101)
+    }
+
     func testSlowFramesRemainVisible() {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }
