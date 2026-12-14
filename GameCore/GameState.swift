@@ -382,7 +382,14 @@ public struct GameState: Sendable {
         let endOffset = driverOnLeft ? CityCarFootprint.halfLength + Self.playerRadius + 0.3 : sideOffset
         for (direction, offset) in [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)] {
             let position = vehicle.position + direction * offset
+            func crossesCharacter(_ character: SIMD2<Float>, radius: Float) -> Bool {
+                let relative = character - vehicle.position
+                let nearest = min(offset, max(0, dot(relative, direction)))
+                return length(relative - direction * nearest) < Self.playerRadius + radius
+            }
             if isClearForPlayer(at: position),
+               !crowd.members.contains(where: { crossesCharacter($0.position, radius: PedestrianCrowd.radius) }),
+               !enemies.contains(where: { crossesCharacter($0.position, radius: Self.enemyRadius) }),
                layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
                                     padding: Self.playerRadius) >= offset - 0.001 {
                 return position
