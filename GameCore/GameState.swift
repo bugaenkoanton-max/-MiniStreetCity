@@ -373,7 +373,7 @@ public struct GameState: Sendable {
     }
 
     private func exitPosition(from vehicle: CarState, driverOnLeft: Bool) -> SIMD2<Float>? {
-        guard abs(vehicle.speed) < 1.8, vehicle.altitude < 0.1 else { return nil }
+        guard abs(vehicle.speed) < 1.8, vehicle.altitude == 0 else { return nil }
 
         let facing = forward(vehicle.yaw)
         let right = SIMD2(-facing.y, facing.x)
