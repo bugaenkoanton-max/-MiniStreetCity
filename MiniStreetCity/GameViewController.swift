@@ -214,7 +214,8 @@ final class GameViewController: UIViewController {
         let delta = Float(min(frameDuration, 1.0 / 15.0))
         lookDelay = max(0, lookDelay - delta)
         purchaseMessageTime = max(0, purchaseMessageTime - delta)
-        if let car = game.activeCar, lookDelay == 0, abs(car.speed) > 1 {
+        if !game.isGameOver, !game.isVictory, let car = game.activeCar,
+           lookDelay == 0, abs(car.speed) > 1 {
             let difference = (car.yaw - cameraYaw).remainder(dividingBy: 2 * .pi)
             cameraYaw += difference * min(1, delta * 3)
             cameraYaw = cameraYaw.remainder(dividingBy: 2 * .pi)
