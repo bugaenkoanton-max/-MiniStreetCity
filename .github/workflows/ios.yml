@@ -230,9 +230,31 @@ jobs:
 
       - name: Capture simulator gameplay
         run: |
-          bash Tools/capture-gameplay.sh \
-            "$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" \
-            "$BUILD_ROOT/gameplay" all
+          set -euo pipefail
+          app="$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
+          output="$BUILD_ROOT/gameplay"
+          revision="$(git rev-parse --verify HEAD)"
+          if [[ "$revision" != "${GITHUB_SHA:?Missing workflow revision}" ]]; then
+            echo "Simulator checkout does not match the workflow revision" >&2
+            exit 1
+          fi
+          mkdir -p "$output"
+          python3 - "$app/Info.plist" "$output/capture-source.json" "$revision" <<'PY'
+          import json, pathlib, plistlib, sys
+
+          info_path, output_path, revision = sys.argv[1:]
+          with open(info_path, "rb") as source:
+              info = plistlib.load(source)
+          metadata = {
+              "revision": revision,
+              "app_version": info["CFBundleShortVersionString"],
+              "app_build": info["CFBundleVersion"],
+              "capture_scope": "iOS Simulator",
+          }
+          # Identity only; per-scenario receipts and the script exit code attest results.
+          pathlib.Path(output_path).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+          PY
+          bash Tools/capture-gameplay.sh "$app" "$output" all
 
       - name: Upload simulator gameplay
         if: always()
