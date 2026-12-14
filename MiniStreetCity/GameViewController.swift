@@ -133,15 +133,26 @@ final class GameViewController: UIViewController {
         active = true
     }
 
+    private var acceptsGameplayInput: Bool {
+        active && !blasterMenuOpen && !game.isGameOver && !game.isVictory
+    }
+
     private func connectHUD() {
-        hud.onMove = { [weak self] movement in self?.movement = movement }
-        hud.onFire = { [weak self] held in
-            self?.fireHeld = held
-            if held { self?.firePressed = true }
+        hud.onMove = { [weak self] movement in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.movement = movement
         }
-        hud.onInteract = { [weak self] in self?.interactPressed = true }
+        hud.onFire = { [weak self] held in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.fireHeld = held
+            if held { self.firePressed = true }
+        }
+        hud.onInteract = { [weak self] in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.interactPressed = true
+        }
         hud.onBuyLipton = { [weak self] in
-            guard let self, self.active else { return }
+            guard let self, self.acceptsGameplayInput else { return }
             if self.game.isNearWeaponShop && self.game.bossMission != nil {
                 self.openBlasterShop()
                 return
@@ -151,7 +162,7 @@ final class GameViewController: UIViewController {
             self.refreshHUD()
         }
         hud.onLook = { [weak self] delta in
-            guard let self else { return }
+            guard let self, self.acceptsGameplayInput else { return }
             self.cameraYaw = (self.cameraYaw + delta.x * 0.008).remainder(dividingBy: 2 * .pi)
             self.cameraPitch = max(0.10, min(0.65, self.cameraPitch + delta.y * 0.004))
             self.lookDelay = 1.3
