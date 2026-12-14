@@ -173,6 +173,34 @@ final class GameStateTests: XCTestCase {
         XCTAssertEqual(state.player.position.y, 29, accuracy: 0.001)
     }
 
+    func testExitWaitsUntilAnActualRouteClears() {
+        var state = GameState()
+        let parked = SIMD2<Float>(0, 29)
+        state.car.position = parked
+        state.player.position = parked
+        state.drivenVehicle = .cityCar
+        // These four blockers stand in the door and bumper paths, not on the exit points.
+        state.enemies = [
+            EnemyState(id: 0, position: parked + [-1.45, 0]),
+            EnemyState(id: 1, position: parked + [1.45, 0]),
+            EnemyState(id: 2, position: parked + [0, -1.45]),
+            EnemyState(id: 3, position: parked + [0, 1.45])
+        ]
+
+        XCTAssertFalse(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(state.drivenVehicle, .cityCar)
+        XCTAssertEqual(state.player.position, parked)
+
+        // Clearing just the right door must be sufficient, with the other paths blocked.
+        state.enemies.removeAll { $0.id == 1 }
+        XCTAssertTrue(state.canExitCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertNil(state.drivenVehicle)
+        XCTAssertEqual(state.player.position.x, GameState.carRadius + GameState.playerRadius + 0.3, accuracy: 0.001)
+        XCTAssertEqual(state.player.position.y, parked.y, accuracy: 0.001)
+    }
+
     func testReverseAndShootInputWhileDriving() {
         var state = GameState()
         state.player.position = state.car.position
