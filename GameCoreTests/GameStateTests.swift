@@ -121,6 +121,26 @@ final class GameStateTests: XCTestCase {
         XCTAssertEqual(openApproach.drivenVehicle, .cityCar)
     }
 
+    func testVehicleEntryWaitsForCharacterToClearDoorApproach() {
+        var state = GameState()
+        let start = SIMD2<Float>(3.4, 29)
+        state.player.position = start
+        state.car.position = [0, 29]
+        // Both endpoints are clear; the character stands in between.
+        state.enemies = [EnemyState(id: 99, position: [1.9, 29])]
+        XCTAssertNil(state.nearbyVehicle)
+        XCTAssertFalse(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertFalse(state.isDriving)
+        XCTAssertEqual(state.player.position, start)
+
+        // A character beside the approach must not block entry.
+        state.enemies[0].position = [1.9, 30.1]
+        XCTAssertTrue(state.canEnterCar)
+        state.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(state.drivenVehicle, .cityCar)
+    }
+
     func testExitFallsBackToOpenSide() {
         var state = GameState()
         state.car.position = SIMD2(-state.layout.halfExtent + 2, 0)
