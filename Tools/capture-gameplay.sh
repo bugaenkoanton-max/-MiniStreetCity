@@ -153,6 +153,37 @@ capture_diagnostics() {
     done
 }
 
+# Read exactly one complete key=value field, regardless of its order.
+receipt_value() {
+    local receipt_line=$1 key=$2 token value="" matches=0
+    local -a fields
+    [[ "$receipt_line" == *[![:space:]]* && "$receipt_line" != *$'\n'* && "$receipt_line" != *$'\r'* ]] || return 1
+    IFS=' ' read -r -a fields <<< "$receipt_line"
+    for token in "${fields[@]}"; do
+        [[ "$token" == "$key="* ]] || continue
+        ((matches += 1))
+        value=${token#*=}
+    done
+    [[ $matches == 1 && -n "$value" ]] || return 1
+    printf '%s\n' "$value"
+}
+
+receipt_expect() {
+    local receipt_line=$1 field actual
+    shift
+    for field in "$@"; do
+        actual=$(receipt_value "$receipt_line" "${field%%=*}") || return 1
+        [[ "$actual" == "${field#*=}" ]] || return 1
+    done
+}
+
+receipt_at_least() {
+    local actual
+    actual=$(receipt_value "$1" "$2") || return 1
+    [[ "$actual" =~ ^(0|[1-9][0-9]{0,8})$ ]] || return 1
+    (( actual >= $3 ))
+}
+
 # Validate counts, not performance. Slow captures still produce usable evidence.
 valid_callback_counts() {
     local receipt_line=$1 key token value matches
@@ -281,84 +312,84 @@ for stage in "${stages[@]}"; do
     if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
         failed=1
     fi
-    if [[ "$receipt_text" != *"car=mustang-gt-convertible wheels=4 anchors=3 rigs=3 hdr=true"* ]]; then
+    if ! receipt_expect "$receipt_text" car=mustang-gt-convertible wheels=4 anchors=3 rigs=3 hdr=true; then
         echo "RealityKit did not load all primary assets for the $stage frame" >&2
         failed=1
     fi
-    if [[ -f "$app/character-preview-fit.json" && "$receipt_text" != *"candidateRigs=3"* ]]; then
+    if [[ -f "$app/character-preview-fit.json" ]] && ! receipt_expect "$receipt_text" candidateRigs=3; then
         echo "Not all three candidate character profiles loaded" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"cityLOD=true"* ]]; then
+    if ! receipt_expect "$receipt_text" cityLOD=true; then
         echo "City near/far detail groups did not pass capture verification" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"facadeTextures=5"* ]]; then
+    if ! receipt_expect "$receipt_text" facadeTextures=5; then
         echo "Coastal facade palette lost its color or normal texture resources" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"clearSky=true"* ]]; then
+    if ! receipt_expect "$receipt_text" clearSky=true; then
         echo "Clear sky presentation was not configured" >&2
         failed=1
     fi
-    if [[ " $receipt_text " != *" coastalBuildings=21 "* ]]; then
+    if ! receipt_expect "$receipt_text" coastalBuildings=21; then
         echo "Expected 21 imported coastal buildings with both detail levels" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"cityGreenery=true"* ]]; then
+    if ! receipt_expect "$receipt_text" cityGreenery=true; then
         echo "City landscaping did not load" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"vehicleArt=true"* ]]; then
+    if ! receipt_expect "$receipt_text" vehicleArt=true; then
         echo "Vehicle preview articulated entities missing" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"helicopterAsset=light-helicopter "* ]]; then
+    if ! receipt_expect "$receipt_text" helicopterAsset=light-helicopter; then
         echo "The offline helicopter and its rotor pivots did not load" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"tankAsset=battle-tank tankTrackLinks=80 "* ]]; then
+    if ! receipt_expect "$receipt_text" tankAsset=battle-tank tankTrackLinks=80; then
         echo "The bundled tank or its animated track assemblies did not load" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"gClassAsset=g-class gClassMaterials=true "* ]]; then
+    if ! receipt_expect "$receipt_text" gClassAsset=g-class gClassMaterials=true; then
         echo "G-Class import or its paint, glass and lamp damage bindings are missing" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"ladaAsset=lada ladaMaterials=true "* ]]; then
+    if ! receipt_expect "$receipt_text" ladaAsset=lada ladaMaterials=true; then
         echo "Lada import or damage material bindings are missing" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"zhiguliAsset=zhiguli zhiguliMaterials=true "* ]]; then
+    if ! receipt_expect "$receipt_text" zhiguliAsset=zhiguli zhiguliMaterials=true; then
         echo "Zhiguli import or damage material bindings are missing" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"monsterJeepAsset=monster-jeep monsterJeepMaterials=true "* ]]; then
+    if ! receipt_expect "$receipt_text" monsterJeepAsset=monster-jeep monsterJeepMaterials=true; then
         echo "Monster jeep import or damage material bindings are missing" >&2
         failed=1
     fi
     case "$stage" in
         gclass|lada|zhiguli|monster-jeep)
-            if [[ "$receipt_text" != "ready $stage rollingWheels=4 damageCycle=true "* ]]; then
+            if ! receipt_expect "$receipt_text" rollingWheels=4 damageCycle=true; then
                 echo "$stage wheel motion or cosmetic damage/reset cycle failed" >&2
                 failed=1
             fi
             ;;
     esac
-    if [[ "$receipt_text" != *"streetWheels=true streetWheelCount=16"* ]]; then
+    if ! receipt_expect "$receipt_text" streetWheels=true streetWheelCount=16; then
         echo "Street vehicle wheel groups missing" >&2
         failed=1
     fi
-    if [[ ! "$receipt_text" =~ pedestrians=([0-9]+) ]] || (( BASH_REMATCH[1] < 12 )); then
+    if ! receipt_at_least "$receipt_text" pedestrians 12; then
         echo "Stateful pedestrian crowd missing" >&2
         failed=1
     fi
-    if [[ ! "$receipt_text" =~ redPaintParts=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then
+    if ! receipt_at_least "$receipt_text" redPaintParts 1; then
         echo "Mustang red body paint did not resolve to a verified single-material part" >&2
         failed=1
     fi
-    if [[ "$receipt_text" != *"bossRig=true bossAsset=boss-reptile bossImport=ok"* ]] ||
-       [[ ! "$receipt_text" =~ bossDorsalSlots=[1-9][0-9]*[[:space:]] ]]; then
+    if ! receipt_expect "$receipt_text" bossRig=true bossAsset=boss-reptile bossImport=ok ||
+       ! receipt_at_least "$receipt_text" bossDorsalSlots 1; then
         echo "The bundled reptile, its articulation or dorsal material did not load" >&2
         failed=1
     fi
@@ -366,15 +397,15 @@ for stage in "${stages[@]}"; do
         printf 'Invalid callback counts for %s: missing, duplicated or inconsistent sample/gap totals\n' "$stage" >&2
         failed=1
     fi
-    if [[ "$stage" == collapse && "$receipt_text" != *"collisionRemoved=true rubbleVisible=true"* ]]; then
+    if [[ "$stage" == collapse ]] && ! receipt_expect "$receipt_text" collisionRemoved=true rubbleVisible=true; then
         echo "Full destruction fixture did not finish" >&2
         failed=1
     fi
-    if [[ "$stage" == damage && "$receipt_text" != *"cosmeticPreview=true"* ]]; then
+    if [[ "$stage" == damage ]] && ! receipt_expect "$receipt_text" cosmeticPreview=true; then
         echo "Damage preview could not resolve Mustang material groups" >&2
         failed=1
     fi
-    if [[ "$stage" == driving && "$receipt_text" != *"seatedRigs=3"* ]]; then
+    if [[ "$stage" == driving ]] && ! receipt_expect "$receipt_text" seatedRigs=3; then
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         failed=1
     fi
