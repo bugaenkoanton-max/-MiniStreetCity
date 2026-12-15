@@ -40,7 +40,38 @@ for stage in "${base_stages[@]}" "${vehicle_stages[@]}"; do
     done
 done
 
-bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+# Catch device builds and incomplete .app bundles before booting a simulator.
+bundle=$(python3 - "$app" <<'PY'
+import os
+import plistlib
+import sys
+from pathlib import Path
+
+app = Path(sys.argv[1])
+try:
+    with (app / "Info.plist").open("rb") as source:
+        info = plistlib.load(source)
+except (OSError, ValueError, plistlib.InvalidFileException) as error:
+    sys.exit(f"Cannot read simulator app Info.plist: {error}")
+
+if not isinstance(info, dict):
+    sys.exit("Expected a simulator app property list dictionary")
+if info.get("CFBundleSupportedPlatforms") != ["iPhoneSimulator"]:
+    sys.exit("Expected an iOS Simulator .app (not an iPhone device build)")
+if info.get("DTPlatformName", "iphonesimulator") != "iphonesimulator":
+    sys.exit("App build platform does not match iOS Simulator")
+identifier = info.get("CFBundleIdentifier")
+if not isinstance(identifier, str) or not identifier.strip():
+    sys.exit("Simulator app is missing CFBundleIdentifier")
+name = info.get("CFBundleExecutable")
+if not isinstance(name, str) or not name or name in {".", ".."} or Path(name).name != name:
+    sys.exit("Simulator app has an invalid CFBundleExecutable")
+executable = app / name
+if not executable.is_file() or not os.access(executable, os.X_OK):
+    sys.exit(f"Simulator app executable is missing or not executable: {name}")
+print(identifier)
+PY
+)
 mkdir -p "$output"
 
 scratch=$(mktemp -d)
