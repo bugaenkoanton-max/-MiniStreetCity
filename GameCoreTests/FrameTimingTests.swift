@@ -28,6 +28,29 @@ final class FrameTimingTests: XCTestCase {
         XCTAssertLessThan(session.steady.averageFPS,60)
     }
 
+    func testSteadyStallAfterExactlyOneSecondAt120HzIsNotClassifiedAsStartup() {
+        for rate in [120, 144] {
+            var s = SessionFrameTiming()
+            for _ in 0..<rate { s.record(seconds: 1.0 / Double(rate)) }
+            s.record(seconds: 0.25)
+            XCTAssertEqual(s.startup.count, rate)
+            XCTAssertEqual(s.steady.count, 1)
+            XCTAssertEqual(s.steady.maximumMilliseconds, 250)
+            XCTAssertEqual(s.steady.gapsOver50Milliseconds, 1)
+            XCTAssertEqual(s.total.count, rate + 1)
+        }
+    }
+
+    func testGenuineIntervalCrossingOneSecondStillBelongsToStartup() {
+        var s = SessionFrameTiming()
+        s.record(seconds: 0.999)
+        s.record(seconds: 0.25)
+        s.record(seconds: 0.017)
+        XCTAssertEqual(s.startup.count, 2)
+        XCTAssertEqual(s.steady.count, 1)
+        XCTAssertEqual(s.steady.maximumMilliseconds, 17)
+    }
+
     func testRareLongOutlierDoesNotReplaceTailPercentile() {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }

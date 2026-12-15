@@ -13,6 +13,7 @@ public struct FrameTiming: Sendable {
     private var histogram = Array(repeating: 0, count: FrameTiming.bucketUpperMilliseconds.count + 1)
     public private(set) var count = 0
     public private(set) var seconds: Double = 0
+    private var secondsRoundingError: Double = 0
     public private(set) var maximumMilliseconds: Double = 0
     public var averageFPS: Double { seconds > 0 ? Double(count) / seconds : 0 }
     /// Callback gaps strictly longer than 50 ms, including overflow stalls.
@@ -47,7 +48,12 @@ public struct FrameTiming: Sendable {
         default: index = Self.bucketUpperMilliseconds.count
         }
         count += 1
-        seconds += interval
+        // Compensate rounding so the first-second split does not absorb the
+        // next callback after a full second of high-refresh-rate samples.
+        let correctedInterval = interval - secondsRoundingError
+        let newTotal = seconds + correctedInterval
+        secondsRoundingError = (newTotal - seconds) - correctedInterval
+        seconds = newTotal
         maximumMilliseconds = max(maximumMilliseconds, ms)
         histogram[index] += 1
     }
