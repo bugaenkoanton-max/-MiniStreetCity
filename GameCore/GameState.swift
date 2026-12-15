@@ -386,12 +386,30 @@ public struct GameState: Sendable {
             let position = vehicle.position + direction * offset
             if isClearForPlayer(at: position),
                !approachCrossesCharacter(from: vehicle.position, to: position),
+               (!driverOnLeft || !cityCarExitCrossesVehicle(from: vehicle.position, direction: direction, distance: offset)),
                layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
                                     padding: Self.playerRadius) >= offset - 0.001 {
                 return position
             }
         }
         return nil
+    }
+
+    /// The drop point may be clear while an adjacent vehicle cuts across the
+    /// door path. Other ground vehicles use the same circles as walking.
+    private func cityCarExitCrossesVehicle(
+        from origin: SIMD2<Float>, direction: SIMD2<Float>, distance: Float
+    ) -> Bool {
+        let clearance = Self.playerRadius + Self.carRadius
+        return VehicleID.allCases.contains { id in
+            guard id != .cityCar else { return false }
+            let other = vehicle(id)
+            guard other.altitude < 3 else { return false }
+            let relative = other.position - origin
+            let progress = max(0, min(distance, dot(relative, direction)))
+            let separation = relative - progress * direction
+            return dot(separation, separation) < clearance * clearance
+        }
     }
 
     private func approachCrossesCharacter(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
