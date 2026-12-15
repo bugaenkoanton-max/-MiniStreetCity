@@ -1,6 +1,6 @@
 # MiniStreetCity 0.9.4 (89): release acceptance
 
-Runtime candidate: `6ecc3abd9325e54220d5d9efc8f242233091eb9a`. This document changes no runtime files. The latest verified Linux run for this SHA passed **179 Debug and 178 Release** tests. The last verified simulator build is **0.8.16 (77)**, not this candidate. Do not mark this candidate release-ready from Linux results or earlier simulator evidence.
+Runtime candidate: `6773cb5d0b85bea6d37a2f7148868634fe8c95ed`. This document changes no runtime files. The latest verified Linux run for this SHA passed **180 Debug and 179 Release** tests. The last verified simulator build is **0.8.16 (77)**, not this candidate. Do not mark this candidate release-ready from Linux results or earlier simulator evidence.
 
 ## One batch on a Mac with Xcode
 
@@ -26,3 +26,24 @@ Keep the build log and the 12 scenario receipts and screenshots from that run. I
 When an authorized physical iPhone and a signed development route are available, check launch, touch controls, background/foreground, visuals and stable gameplay. Record device, OS, precise runtime SHA and elapsed intervals and identify the FPS measurement source. Simulator captures are not physical-iPhone FPS evidence. No IPA, paid CI or merge is authorized by this checklist. Owner acceptance is a separate step; do not request a review of intermediate builds.
 
 Current blocker: Xcode and an available iPhone were not present in the connected Linux environment. No unverified results are claimed.
+
+## Release gates
+
+Status is based on evidence, not a percent estimate. Recheck only gates that a later change can affect. The standing pause on reworking likenesses applies; this checklist does not authorize new personal assets or a redesign.
+
+| Gate | Pass evidence | Current |
+|---|---|---|
+| Core behavior | Linux Debug and Release regression suites for the exact runtime source | Passed on Linux: 180 / 179 |
+| Startup and render | Clean Xcode build, app boot, 12 simulator captures for the exact revision, no unexpected exits | Unverified |
+| Art and animation | Inspect expected city materials, landmarks, vehicles, existing occupants, skies and movement in those captures and the device pass | Three vehicle archives passed local checks; iOS appearance unverified |
+| Input, physics and audio | Walk, drive, board and exit, turn, pause/resume/restart, verify sound continuity and responsiveness | Core tests passed; simulator and device unverified |
+| Complete game loop | Run the existing encounter and outcomes end to end, verify timer, result and restart | Core paths tested; end-to-end iOS playthrough unverified |
+| Performance | Record real iPhone model, OS, revision, frame timing and observed stutters during walking, driving and the main scenario | Not measured |
+| Installable candidate | Explicit signing method, verified checksum, install and cold launch on authorized iPhone; no public IPA | Pending |
+| Owner acceptance | Send the single technically checked candidate and evidence; record the owner’s final test separately | Pending |
+
+## Public infrastructure gate (separate from the game)
+
+Keep the original private until all fetched refs and historical objects, archived reference material, old Actions logs/artifacts and Releases are checked, third-party permissions are confirmed, and branch protections are verified. A search index, a snapshot of one branch or a scanner with unresolved findings does not clear publication. Branch names, logs, artifacts and old commits can become visible. No raw player/character reference may be published. If a complete mirror cannot be obtained, report the blocker; do not change visibility.
+
+Only after approval conditions pass, manually dispatch the exact reviewed candidate, standard `macos-15`, no preview assets and no IPA. The candidate workflow does not upload raw simulator logs, screenshots, character-preview assets or IPA on public runs; use a private reviewed route for detailed evidence and final installation. Do not dispatch the obsolete default-branch workflow. Public traffic monitoring begins only after verified publication.
