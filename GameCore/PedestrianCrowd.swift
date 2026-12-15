@@ -84,24 +84,40 @@ struct PedestrianCrowd: Sendable {
         return members.contains { length($0.position - position) < clearance }
     }
 
-    /// Moving traffic is threatening only when its predicted path approaches
-    /// the pedestrian. A parked vehicle remains a solid obstacle, not a panic source.
+    /// One moving vehicle projected from the fixed fleet snapshot for this update.
+    struct TrafficProjection {
+        let position: SIMD2<Float>
+        let velocity: SIMD2<Float>
+        let speedSquared: Float
+        let range: Float
+
+        init?(car: CarState) {
+            let speed = abs(car.speed)
+            guard car.altitude < 3, speed > 1 else { return nil }
+            position = car.position
+            velocity = forward(car.yaw) * car.speed
+            speedSquared = dot(velocity, velocity)
+            range = 4 + speed*0.8
+        }
+
+        func threat(to person: SIMD2<Float>) -> SIMD2<Float>? {
+            let relative = person - position
+            let approach = dot(relative, velocity) / max(0.001, speedSquared)
+            guard approach > 0 else { return nil }
+            let future = position + velocity * min(0.8, approach)
+            let separation = person - future
+            let distance = length(separation)
+            let clearance: Float = 2.8
+            guard distance < clearance, length(relative) < range else { return nil }
+            if distance > 0.01 { return separation / distance * (1 + (clearance-distance)/clearance) }
+            // Exact path intersection: choose a stable lateral direction.
+            let side = SIMD2<Float>(-velocity.y, velocity.x)
+            return side / max(0.001, length(side))
+        }
+    }
+
     static func trafficThreat(person: SIMD2<Float>, car: CarState) -> SIMD2<Float>? {
-        guard car.altitude < 3, abs(car.speed) > 1 else { return nil }
-        let velocity = forward(car.yaw) * car.speed
-        let relative = person - car.position
-        let speedSquared = dot(velocity, velocity)
-        let approach = dot(relative, velocity) / max(0.001, speedSquared)
-        guard approach > 0 else { return nil }
-        let future = car.position + velocity * min(0.8, approach)
-        let separation = person - future
-        let distance = length(separation)
-        let clearance: Float = 2.8
-        guard distance < clearance, length(relative) < 4 + abs(car.speed)*0.8 else { return nil }
-        if distance > 0.01 { return separation / distance * (1 + (clearance-distance)/clearance) }
-        // Exact path intersection: choose a stable lateral direction.
-        let side = SIMD2<Float>(-velocity.y, velocity.x)
-        return side / max(0.001, length(side))
+        TrafficProjection(car: car)?.threat(to: person)
     }
 
     mutating func alertContact(at position: SIMD2<Float>, yaw: Float, primary: Bool,
@@ -137,6 +153,9 @@ struct PedestrianCrowd: Sendable {
         guard accumulated >= step else { return }
         // The fleet snapshot stays fixed across all movement candidates in this update.
         let primaryBody = Self.primaryFootprint(in: fleet)
+        let traffic: [TrafficProjection] = VehicleID.allCases.compactMap { key in
+            fleet[key].flatMap(TrafficProjection.init(car:))
+        }
         while accumulated >= step {
             accumulated -= step
             // Snapshot only actual contact reactions; indirect alarms do not
@@ -155,9 +174,8 @@ struct PedestrianCrowd: Sendable {
                         person.alarm = 2.5
                     }
                 }
-                for key in VehicleID.allCases {
-                    guard let car = fleet[key],
-                          let threat = Self.trafficThreat(person:person.position,car:car) else { continue }
+                for projection in traffic {
+                    guard let threat = projection.threat(to: person.position) else { continue }
                     away += threat
                     person.alarm = max(person.alarm, 1.3)
                 }
