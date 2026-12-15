@@ -243,12 +243,19 @@ jobs:
             exit 1
           fi
           mkdir -p "$output"
-          python3 - "$app/Info.plist" "$output/capture-source.json" "$revision" <<'PY'
+          project="MiniStreetCity.xcodeproj/project.pbxproj"
+          expected_version="$(awk '/MARKETING_VERSION = / { print $3 }' "$project" | tr -d ';' | sort -u)"
+          expected_build="$(awk '/CURRENT_PROJECT_VERSION = / { print $3 }' "$project" | tr -d ';' | sort -u)"
+          python3 - "$app/Info.plist" "$output/capture-source.json" "$revision" "$expected_version" "$expected_build" <<'PY'
           import json, pathlib, plistlib, sys
 
-          info_path, output_path, revision = sys.argv[1:]
+          info_path, output_path, revision, expected_version, expected_build = sys.argv[1:]
           with open(info_path, "rb") as source:
               info = plistlib.load(source)
+          if (not expected_version or not expected_build
+                  or info.get("CFBundleShortVersionString") != expected_version
+                  or info.get("CFBundleVersion") != expected_build):
+              raise SystemExit("Simulator app version or build does not match the Xcode project")
           metadata = {
               "revision": revision,
               "app_version": info["CFBundleShortVersionString"],
