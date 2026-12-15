@@ -109,6 +109,32 @@ capture_diagnostics() {
     done
 }
 
+# Validate counts, not performance. Slow captures still produce usable evidence.
+valid_callback_counts() {
+    local receipt_line=$1 key token value matches
+    local -a fields values
+    values=()
+    [[ "$receipt_line" == *[![:space:]]* && "$receipt_line" != *$'\n'* ]] || return 1
+    IFS=' ' read -r -a fields <<< "$receipt_line"
+    for key in callbackSamples startupSamples steadySamples callbackGapsOver50ms startupGapsOver50ms steadyGapsOver50ms; do
+        matches=0
+        value=""
+        for token in "${fields[@]}"; do
+            [[ "$token" == "$key="* ]] || continue
+            ((matches += 1))
+            value=${token#*=}
+        done
+        # Only canonical nonnegative integers, within safe arithmetic limits.
+        [[ $matches == 1 && "$value" =~ ^(0|[1-9][0-9]{0,8})$ ]] || return 1
+        values+=("$value")
+    done
+    local total=${values[0]} startup=${values[1]} steady=${values[2]}
+    local gaps=${values[3]} startup_gaps=${values[4]} steady_gaps=${values[5]}
+    (( startup > 0 && total == startup + steady &&
+       gaps == startup_gaps + steady_gaps &&
+       startup_gaps <= startup && steady_gaps <= steady ))
+}
+
 for stage in "${stages[@]}"; do
     rm -f "$receipt"
     touch "$scratch/$stage.started"
@@ -226,12 +252,8 @@ for stage in "${stages[@]}"; do
         echo "The bundled reptile, its articulation or dorsal material did not load" >&2
         failed=1
     fi
-    if [[ ! "$receipt_text" =~ callbackSamples=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then
-        echo "Frame callback metrics missing" >&2
-        failed=1
-    fi
-    if [[ "$receipt_text" != *"startupSamples="* || "$receipt_text" != *"steadySamples="* ]]; then
-        echo "Separate startup and steady-state timing missing" >&2
+    if ! valid_callback_counts "$receipt_text"; then
+        printf 'Invalid callback counts for %s: missing, duplicated or inconsistent sample/gap totals\n' "$stage" >&2
         failed=1
     fi
     if [[ "$stage" == collapse && "$receipt_text" != *"collisionRemoved=true rubbleVisible=true"* ]]; then
