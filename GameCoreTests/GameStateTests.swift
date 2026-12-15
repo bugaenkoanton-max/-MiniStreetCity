@@ -345,6 +345,39 @@ final class GameStateTests: XCTestCase {
         XCTAssertEqual(state.player.position, playerPosition)
     }
 
+    func testRobotContactRespectsStandingFacadeCorner() {
+        var blocked = GameState()
+        let lot = blocked.layout.buildings[10]
+        let corner = lot.position - lot.size / 2
+        let carCenter = corner + SIMD2<Float>(-1.02, 0.90)
+        let hidden = corner + SIMD2<Float>(0.70, -0.55)
+        blocked.car.position = carCenter
+        blocked.player.position = carCenter
+        blocked.drivenVehicle = .cityCar
+        blocked.enemies = [EnemyState(id: 0, position: hidden)]
+
+        XCTAssertTrue(CityCarFootprint(center: carCenter, yaw: 0).isClear(in: blocked.layout))
+        XCTAssertTrue(blocked.layout.isClear(at: hidden, radius: 0.54))
+        let delta = carCenter - hidden
+        let distance = length(delta)
+        XCTAssertLessThan(distance, GameState.carRadius + 0.90)
+        XCTAssertLessThan(blocked.layout.clearDistance(from: hidden, direction: delta, maximum: distance), distance - 0.01)
+        let blockedEvents = blocked.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0)
+        XCTAssertEqual(blocked.player.health, PlayerState.maximumHealth)
+        XCTAssertFalse(blockedEvents.contains(.damaged(amount: 9)))
+
+        // The same contact range still works once the robot comes around the corner.
+        let visible = corner + SIMD2<Float>(0.70, -1.15)
+        let clearDelta = carCenter - visible
+        let clearDistance = length(clearDelta)
+        XCTAssertLessThan(clearDistance, GameState.carRadius + 0.90)
+        XCTAssertEqual(blocked.layout.clearDistance(from: visible, direction: clearDelta, maximum: clearDistance), clearDistance)
+        blocked.enemies = [EnemyState(id: 0, position: visible)]
+        let clearEvents = blocked.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0)
+        XCTAssertEqual(blocked.player.health, PlayerState.maximumHealth - 9)
+        XCTAssertEqual(clearEvents.filter { $0 == .damaged(amount: 9) }.count, 1)
+    }
+
     func testVictoryRequiresClearingLastEnemyAndCollectingItsMoney() {
         var state = GameState()
         state.pickups = []
