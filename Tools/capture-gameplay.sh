@@ -27,6 +27,19 @@ case "$selector" in
         fi
         ;;
 esac
+# Keep the workflow's capture-source.json, but never mix old evidence with a
+# new run. In particular, an early failure must not leave an old PNG beside
+# a new failure receipt. Refuse rather than deleting a previous run.
+for stage in "${base_stages[@]}" "${vehicle_stages[@]}"; do
+    for suffix in .png .txt -launch.txt -system.log -metal-host.log; do
+        artifact="$output/$stage$suffix"
+        if [[ -e "$artifact" || -L "$artifact" ]]; then
+            printf 'Previous capture output exists: %s\nUse a fresh screenshot output directory.\n' "$artifact" >&2
+            exit 2
+        fi
+    done
+done
+
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 mkdir -p "$output"
 
