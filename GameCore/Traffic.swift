@@ -139,13 +139,20 @@ struct Traffic: Sendable {
             if pedestrians.isEmpty {
                 pedestrianAhead = false
             } else {
-                // Every pedestrian is checked in the same vehicle-local frame.
+                // The model's yaw can lag behind the path at a turn. Check both
+                // the direction the car faces and the segment it will actually drive.
                 let heading = forward(vehicle.yaw)
                 let across = SIMD2(-heading.y, heading.x)
+                let pathDirection: SIMD2<Float>? = distance > 0.035 ? offset / distance : nil
+                let pathLookAhead = min(6, distance + GameState.carRadius)
                 pedestrianAhead = pedestrians.contains { point in
                     let offset = point - vehicle.position
                     let ahead = dot(offset, heading)
-                    return ahead > 0 && ahead < 6 && abs(dot(offset, across)) < 2.4
+                    if ahead > 0 && ahead < 6 && abs(dot(offset, across)) < 2.4 { return true }
+                    guard let pathDirection else { return false }
+                    let pathAhead = dot(offset, pathDirection)
+                    let pathAcross = SIMD2(-pathDirection.y, pathDirection.x)
+                    return pathAhead > 0 && pathAhead < pathLookAhead && abs(dot(offset, pathAcross)) < 2.4
                 }
             }
             let targetSpeed: Float = pedestrianAhead ? 0 : (isPullingOver ? min(2.8, distance * 5) : (nearby ? min(2.8, route.speed) : route.speed))
