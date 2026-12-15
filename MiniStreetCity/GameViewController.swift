@@ -208,6 +208,11 @@ final class GameViewController: UIViewController {
             statsTime = 0
             statsFrames = 0
             frameTiming = SessionFrameTiming()
+            // A pre-pause value is not a sample of the resumed game.
+            if fps != 0 {
+                fps = 0
+                refreshHUD()
+            }
             return
         }
 
