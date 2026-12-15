@@ -281,6 +281,7 @@ final class CityScene {
                                   contact: person.contactPose(fraction: game.pedestrianTickFraction),
                                   rightKneeDown: i.isMultiple(of: 2))
         }
+        let previousVisualDriver = activeVisualVehicle
         activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
@@ -289,16 +290,14 @@ final class CityScene {
             updateVehicleDamage(id: id, vehicle: vehicle, entity: entity, focus: game.player.position, delta: delta)
             if let radius = streetWheelRadii[id], let wheels = streetWheels[id] {
                 let prior = streetPreviousPose[id]
-                let motion = VehicleVisualMotion.wheelMotion(previous: prior, current: vehicle,
-                    radius: radius, previousRoll: streetWheelRoll[id] ?? 0,
-                    usesDriverSteering: game.drivenVehicle == id)
+                let usesDriverSteering = game.drivenVehicle == id
                 streetPreviousPose[id] = vehicle
-                streetWheelRoll[id] = motion.roll
-                // The driver's steering and wheel roll can remain unchanged for
-                // long periods while parked. Skip redundant component writes.
-                if prior == nil || prior?.position != vehicle.position ||
-                    prior?.yaw != vehicle.yaw || prior?.steeringAngle != vehicle.steeringAngle ||
-                    abs(vehicle.speed) > 0.001 || abs(prior?.speed ?? 0) > 0.001 {
+                if VehicleVisualMotion.needsStreetWheelUpdate(previous: prior, current: vehicle,
+                    steeringSourceChanged: (previousVisualDriver == id) != usesDriverSteering) {
+                    let motion = VehicleVisualMotion.wheelMotion(previous: prior, current: vehicle,
+                        radius: radius, previousRoll: streetWheelRoll[id] ?? 0,
+                        usesDriverSteering: usesDriverSteering)
+                    streetWheelRoll[id] = motion.roll
                     for wheel in wheels {
                         wheel.steering.orientation = orientation(wheel.front ? motion.steering : 0)
                         wheel.spin.orientation = simd_quatf(angle: motion.roll, axis: [1,0,0])

@@ -84,6 +84,16 @@ public enum VehicleVisualMotion {
         return (bottom + radius * (1 + cos(a)), -straight / 2 - radius * sin(a), -.pi - a)
     }
 
+    /// Parked street wheels can retain their pose without recalculating travel.
+    /// A driver change still refreshes the steering source with no movement.
+    public static func needsStreetWheelUpdate(previous: CarState?, current: CarState,
+                                              steeringSourceChanged: Bool) -> Bool {
+        guard let previous else { return true }
+        return steeringSourceChanged || previous.position != current.position ||
+            previous.yaw != current.yaw || previous.steeringAngle != current.steeringAngle ||
+            abs(current.speed) > 0.001 || abs(previous.speed) > 0.001
+    }
+
     /// Signed travel prevents wheels spinning through blocked movement or teleporting.
     public static func wheelMotion(previous: CarState?, current: CarState, radius: Float,
                                    previousRoll: Float, usesDriverSteering: Bool) -> (roll: Float, steering: Float) {
