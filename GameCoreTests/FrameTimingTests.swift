@@ -74,6 +74,23 @@ final class FrameTimingTests: XCTestCase {
         XCTAssertEqual(session.total.count, 101)
     }
 
+    func testRareSteadyGapsAreCountedEvenWithNormalP95() {
+        var session = SessionFrameTiming()
+        session.record(seconds: 1.1)
+        for _ in 0..<96 { session.record(seconds: 0.016) }
+        session.record(seconds: 0.0499)
+        session.record(seconds: 0.0500)
+        session.record(seconds: 0.0501)
+        session.record(seconds: 75)
+        session.record(seconds: .infinity)
+        XCTAssertEqual(session.steady.count, 100)
+        XCTAssertEqual(session.steady.p95UpperMilliseconds, 16)
+        XCTAssertEqual(session.steady.gapsOver50Milliseconds, 2)
+        XCTAssertEqual(session.startup.gapsOver50Milliseconds, 1)
+        XCTAssertEqual(session.total.gapsOver50Milliseconds, 3)
+        XCTAssertEqual(FrameTiming().gapsOver50Milliseconds, 0)
+    }
+
     func testSlowFramesRemainVisible() {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }
