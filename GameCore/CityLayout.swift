@@ -117,13 +117,15 @@ public struct CityLayout: Sendable {
     func isClear(at position: SIMD2<Float>, radius: Float) -> Bool {
         guard abs(position.x) + radius <= halfExtent, abs(position.y) + radius <= halfExtent else { return false }
 
+        let radiusSquared = radius * radius
         for building in buildings {
-            let delta = position - building.position
-            let gap = SIMD2(
-                max(0, abs(delta.x) - building.size.x / 2),
-                max(0, abs(delta.y) - building.size.y / 2)
-            )
-            if dot(gap, gap) < radius * radius { return false }
+            let gapX = max(0, abs(position.x - building.position.x) - building.size.x / 2)
+            let gapXSquared = gapX * gapX
+            // If one axis already clears the circle, the other cannot make it hit.
+            // Comparing the squared gap keeps the original exact tangent rule.
+            if gapXSquared >= radiusSquared { continue }
+            let gapZ = max(0, abs(position.y - building.position.y) - building.size.y / 2)
+            if gapXSquared + gapZ * gapZ < radiusSquared { return false }
         }
         return true
     }
