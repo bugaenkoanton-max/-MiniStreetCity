@@ -15,6 +15,10 @@ public struct FrameTiming: Sendable {
     public private(set) var seconds: Double = 0
     public private(set) var maximumMilliseconds: Double = 0
     public var averageFPS: Double { seconds > 0 ? Double(count) / seconds : 0 }
+    /// Callback gaps strictly longer than 50 ms, including overflow stalls.
+    /// The first 50 (1 ms) histogram buckets end at precisely 50 ms.
+    public var gapsOver50Milliseconds: Int { histogram.dropFirst(50).reduce(0, +) }
+
     public var p95UpperMilliseconds: Int {
         guard count > 0 else { return 0 }
         let target = Int(ceil(Double(count) * 0.95))
