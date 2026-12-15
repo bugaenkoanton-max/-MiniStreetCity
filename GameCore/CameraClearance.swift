@@ -38,7 +38,8 @@ public enum CameraClearance {
                     if near > far { intersects = false; break }
                 }
             }
-            if intersects { allowed = min(allowed,max(0,near-0.015)) }
+            // Merely touching at the origin must not trap the camera when the ray is leaving.
+            if intersects && far > 0 { allowed = min(allowed,max(0,near-0.015)) }
         }
         return max(0,min(1,allowed))
     }
