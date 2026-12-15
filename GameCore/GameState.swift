@@ -685,6 +685,9 @@ public struct GameState: Sendable {
             let offset = player.position - position
             let distance = length(offset)
             guard distance < 17 else { continue }
+            // A standing facade blocks contact as well as pursuit.
+            guard distance == 0 || layout.clearDistance(from: position, direction: offset, maximum: distance) >= distance
+            else { continue }
 
             let contactDistance: Float = isDriving ? Self.carRadius + 0.9 : 1.05
             if distance <= contactDistance + 0.04 {
@@ -700,7 +703,6 @@ public struct GameState: Sendable {
             }
 
             let direction = offset / distance
-            guard layout.clearDistance(from: position, direction: direction, maximum: distance) >= distance else { continue }
             enemies[index].yaw = heading(direction)
             let enemySpeed: Float = 2.35 + Float(enemies[index].id % 3) * 0.22
             let displacement = direction * min(enemySpeed * deltaTime, distance - contactDistance)
