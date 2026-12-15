@@ -102,6 +102,9 @@ final class GameAudio {
     func stop() {
         stopLoop()
         for player in players.values { player.stop(); player.currentTime = 0 }
+        // A suspended or interrupted session can make initialization fail.
+        // Retry failed voices at this lifecycle boundary, not every frame.
+        attemptedVoices.removeAll(keepingCapacity: true)
     }
 
     private static func wave(_ voice: Voice) -> Data {
