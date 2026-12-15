@@ -31,6 +31,7 @@ struct PedestrianCrowd: Sendable {
 
     init(layout: CityLayout, fleet: [VehicleID: CarState], enabled: Bool) {
         guard enabled else { return }
+        let primaryBody = Self.primaryFootprint(in: fleet)
         for id in 0..<Self.capacity {
             let axis = id < 10 ? 1 : 0
             let road = layout.roadCenters[id % layout.roadCenters.count]
@@ -42,7 +43,8 @@ struct PedestrianCrowd: Sendable {
                 point[axis] = start + offset
                 point[1 - axis] = lane
                 guard length(point - SIMD2(0,20)) > 5,
-                      clear(point, ignoring: nil, layout: layout, fleet: fleet, player: SIMD2(0,20)) else { continue }
+                      clear(point, ignoring: nil, layout: layout, fleet: fleet,
+                            primaryBody: primaryBody, player: SIMD2(0,20)) else { continue }
                 let direction: Float = id % 2 == 0 ? 1 : -1
                 var facing = SIMD2<Float>.zero
                 facing[axis] = direction
@@ -53,25 +55,33 @@ struct PedestrianCrowd: Sendable {
         }
     }
 
+    private static func primaryFootprint(in fleet: [VehicleID: CarState]) -> CityCarFootprint? {
+        guard let car = fleet[.cityCar], car.altitude < 3 else { return nil }
+        return CityCarFootprint(center: car.position, yaw: car.yaw)
+    }
+
     private func clear(_ point: SIMD2<Float>, ignoring id: Int?, layout: CityLayout,
-                       fleet: [VehicleID: CarState], player: SIMD2<Float>?) -> Bool {
+                       fleet: [VehicleID: CarState], primaryBody: CityCarFootprint?, player: SIMD2<Float>?) -> Bool {
         guard layout.isClear(at: point, radius: Self.radius) else { return false }
         if let player, length(player - point) < Self.radius + GameState.playerRadius { return false }
         guard members.allSatisfy({ $0.id == id || length($0.position - point) >= 2 * Self.radius }) else { return false }
         return fleet.allSatisfy { key, car in
             guard car.altitude < 3 else { return true }
             if key == .cityCar {
-                return !CityCarFootprint(center: car.position, yaw: car.yaw).overlaps(circleAt: point, radius: Self.radius)
+                return primaryBody?.overlaps(circleAt: point, radius: Self.radius) != true
             }
             return length(car.position - point) >= GameState.carRadius + Self.radius
         }
     }
 
     func obstructs(_ position: SIMD2<Float>, yaw: Float, primary: Bool) -> Bool {
-        members.contains { person in
-            if primary { return CityCarFootprint(center: position, yaw: yaw).overlaps(circleAt: person.position, radius: Self.radius) }
-            return length(person.position - position) < GameState.carRadius + Self.radius
+        guard !members.isEmpty else { return false }
+        if primary {
+            let body = CityCarFootprint(center: position, yaw: yaw)
+            return members.contains { body.overlaps(circleAt: $0.position, radius: Self.radius) }
         }
+        let clearance = GameState.carRadius + Self.radius
+        return members.contains { length($0.position - position) < clearance }
     }
 
     /// Moving traffic is threatening only when its predicted path approaches
@@ -124,6 +134,9 @@ struct PedestrianCrowd: Sendable {
         guard !members.isEmpty, delta.isFinite, delta > 0 else { return }
         accumulated += min(delta, 0.1)
         let step = PedestrianContact.step
+        guard accumulated >= step else { return }
+        // The fleet snapshot stays fixed across all movement candidates in this update.
+        let primaryBody = Self.primaryFootprint(in: fleet)
         while accumulated >= step {
             accumulated -= step
             // Snapshot only actual contact reactions; indirect alarms do not
@@ -208,7 +221,8 @@ struct PedestrianCrowd: Sendable {
                 for (choice,direction) in candidates.enumerated() {
                     if let outward, dot(direction, outward) < -0.0001 { continue }
                     let next = person.position + direction * (speed * step)
-                    if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
+                    if clear(next, ignoring: person.id, layout: layout, fleet: fleet,
+                             primaryBody: primaryBody, player: player) {
                         person.position = next; person.yaw = heading(direction)
                         person.avoidanceSide = choice == 0 ? 0 : (choice == 1 || choice == 3 ? preference : -preference)
                         person.activity = fleeing ? .fleeing : .walking
