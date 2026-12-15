@@ -39,6 +39,17 @@ final class CameraClearanceTests: XCTestCase {
         XCTAssertEqual(CameraClearance.resolvedFocus(actual: actual, proposed: [10, 2, 0], layout: layout), actual)
     }
 
+    func testTouchingPaddedFacadeDoesNotTrapAnOutwardCamera() {
+        let padding: Float = 0.24
+        let actual = SIMD3<Float>(lot.position.x + lot.size.x / 2 + padding, 2, 0)
+        let outward = actual + SIMD3<Float>(4, 0, 0)
+        let inward = actual + SIMD3<Float>(-4, 0, 0)
+
+        XCTAssertEqual(CameraClearance.fraction(from:actual,to:outward,layout:layout,padding:padding),1)
+        XCTAssertEqual(CameraClearance.resolvedFocus(actual:actual,proposed:outward,layout:layout),outward)
+        XCTAssertEqual(CameraClearance.fraction(from:actual,to:inward,layout:layout,padding:padding),0)
+    }
+
     func testDestroyedBuildingAndCityBoundary() {
         let empty = CityLayout(halfExtent:50,roadCenters:[0],roadWidth:10,buildings:[])
         XCTAssertEqual(CameraClearance.fraction(from:[0,2,0],to:[10,2,0],layout:empty),1)
