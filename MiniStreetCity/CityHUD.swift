@@ -167,9 +167,9 @@ final class CityHUD: UIView {
         }
         outcomeOverlay.isHidden = isPlaying
         updateControls()
-        if !isPlaying {
-            UIAccessibility.post(notification: .screenChanged, argument: outcomeTitle)
-        }
+        // Return VoiceOver to a visible gameplay element when the result card closes.
+        let focus: UIView = isPlaying ? healthReadout : outcomeTitle
+        UIAccessibility.post(notification: .screenChanged, argument: focus)
     }
 
     func resetInput() {
