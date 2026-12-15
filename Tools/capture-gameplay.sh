@@ -179,6 +179,72 @@ valid_callback_counts() {
        startup_gaps <= startup && steady_gaps <= steady ))
 }
 
+# simctl can report success before a usable render artifact is present.
+# Require a complete PNG and verify the dimensions again after rotation.
+png_geometry() {
+    python3 - "$1" <<'PYPNG'
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+try:
+    data = Path(sys.argv[1]).read_bytes()
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        raise ValueError("not a PNG")
+    cursor = 8
+    size = None
+    pixels = False
+    complete = False
+    while cursor + 12 <= len(data):
+        length, kind = struct.unpack_from(">I4s", data, cursor)
+        body = cursor + 8
+        end = body + length
+        if end + 4 > len(data):
+            raise ValueError("truncated PNG chunk")
+        crc, = struct.unpack_from(">I", data, end)
+        if zlib.crc32(data[cursor + 4:end]) != crc:
+            raise ValueError("damaged PNG chunk")
+        if kind == b"IHDR":
+            if cursor != 8 or length != 13:
+                raise ValueError("invalid PNG header")
+            width, height = struct.unpack_from(">II", data, body)
+            if min(width, height) < 64:
+                raise ValueError("screenshot dimensions are too small")
+            size = width, height
+        elif size is None:
+            raise ValueError("missing PNG header")
+        elif kind == b"IDAT":
+            pixels = pixels or length > 0
+        elif kind == b"IEND":
+            complete = length == 0 and end + 4 == len(data)
+            break
+        cursor = end + 4
+    if not (size and pixels and complete):
+        raise ValueError("missing PNG image data or end marker")
+    print(*size)
+except (OSError, ValueError, struct.error) as error:
+    sys.exit(f"Invalid simulator screenshot: {error}")
+PYPNG
+}
+
+capture_png() {
+    local screenshot=$1 dimensions width height rotated expected_width expected_height
+    xcrun simctl io "$device" screenshot "$screenshot" || return 1
+    dimensions=$(png_geometry "$screenshot") || return 1
+    read -r width height <<< "$dimensions"
+    if (( height > width )); then
+        expected_width=$height
+        expected_height=$width
+        sips --rotate 270 "$screenshot" >/dev/null || return 1
+        rotated=$(png_geometry "$screenshot") || return 1
+        if [[ "$rotated" != "$expected_width $expected_height" ]]; then
+            echo "Simulator screenshot rotation did not produce the expected dimensions" >&2
+            return 1
+        fi
+    fi
+}
+
 for stage in "${stages[@]}"; do
     rm -f "$receipt"
     touch "$scratch/$stage.started"
@@ -313,13 +379,9 @@ for stage in "${stages[@]}"; do
         failed=1
     fi
     sleep 1
-    xcrun simctl io "$device" screenshot "$output/$stage.png"
-    screenshot="$output/$stage.png"
-    test -s "$screenshot"
-    width=$(sips -g pixelWidth "$screenshot" | awk '/pixelWidth:/ {print $2}')
-    height=$(sips -g pixelHeight "$screenshot" | awk '/pixelHeight:/ {print $2}')
-    if ((height > width)); then
-        sips --rotate 270 "$screenshot" >/dev/null
+    if ! capture_png "$output/$stage.png"; then
+        printf 'No verified gameplay image for %s\n' "$stage" >&2
+        failed=1
     fi
     xcrun simctl terminate "$device" "$bundle"
     # The console stays attached until the deliberate termination above.
