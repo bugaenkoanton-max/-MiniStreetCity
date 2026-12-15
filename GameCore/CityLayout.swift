@@ -209,6 +209,29 @@ struct CityCarFootprint {
         return dot(gap, gap) < radius * radius
     }
 
+    /// Sweep a walking player's circle against the rectangle. Side strips
+    /// and round corners preserve the same footprint as the point test.
+    func crossesPath(from origin: SIMD2<Float>, direction: SIMD2<Float>, distance: Float, radius: Float) -> Bool {
+        let offset = origin - center
+        let start = SIMD2(dot(offset, right), dot(offset, front))
+        let travel = SIMD2(dot(direction, right), dot(direction, front))
+        let width = Self.halfWidth, depth = Self.halfLength
+        for bounds in [SIMD2(width + radius, depth), SIMD2(width, depth + radius)] {
+            if rayBoxDistance(origin: start, direction: travel, lower: -bounds, upper: bounds, maximum: distance) != nil {
+                return true
+            }
+        }
+        for x in [-width, width] {
+            for y in [-depth, depth] {
+                let relative = SIMD2(x, y) - start
+                let progress = max(0, min(distance, dot(relative, travel)))
+                let gap = relative - progress * travel
+                if dot(gap, gap) < radius * radius { return true }
+            }
+        }
+        return false
+    }
+
     /// Unit normal of the contacted panel or corner, including shallow
     /// penetrations where the next proposed step lands inside the rectangle.
     func contactNormal(at position: SIMD2<Float>) -> SIMD2<Float> {
