@@ -430,8 +430,11 @@ final class GameViewController: UIViewController {
         // Use one result for both the action button and its caption on this frame.
         let nearby = game.nearbyVehicle
         let canStop = nearby.map(game.isVehicleCruising) ?? false
+        let flyingVehicle = game.drivenVehicle == .helicopter
         hud.setDriving(game.isDriving, canEnter: nearby != nil && !canStop,
-                       canExit: game.canExitCar, canStop: canStop, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
+                       canExit: game.canExitCar, canStop: canStop,
+                       tank: game.drivenVehicle == .tank || flyingVehicle, helicopter: flyingVehicle,
+                       needsLanding: flyingVehicle && (game.activeCar?.altitude ?? 0) > 0)
         let selectedVehicle = game.drivenVehicle ?? nearby
         hud.setVehicleName(selectedVehicle.map { id in
             let name = id == .cityCar ? city.primaryVehicleName : id.displayName

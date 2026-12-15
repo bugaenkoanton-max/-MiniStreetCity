@@ -53,6 +53,8 @@ final class CityHUD: UIView {
 
     private var isDriving = false
     private var isTank = false
+    private var isHelicopter = false
+    private var needsLanding = false
     private var canEnterCar = false
     private var canExitCar = false
     private var canStopCar = false
@@ -111,12 +113,15 @@ final class CityHUD: UIView {
                                        cityPercent: cityPercent, seconds: seconds, bossPhase: bossPhase)
     }
 
-    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool, tank: Bool = false) {
-        guard isTank != tank || isDriving != driving || canEnterCar != canEnter || canExitCar != canExit || canStopCar != canStop else {
-            return
-        }
+    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool,
+                    tank: Bool = false, helicopter: Bool = false, needsLanding: Bool = false) {
+        guard isTank != tank || isDriving != driving || isHelicopter != helicopter ||
+              self.needsLanding != needsLanding || canEnterCar != canEnter ||
+              canExitCar != canExit || canStopCar != canStop else { return }
         isDriving = driving
         isTank = tank
+        isHelicopter = helicopter
+        self.needsLanding = needsLanding
         canEnterCar = canEnter
         canExitCar = canExit
         canStopCar = canStop
@@ -186,13 +191,22 @@ final class CityHUD: UIView {
         }
         fireButton.isEnabled = canFire
         carButton.isEnabled = isPlaying && (isDriving ? canExitCar : canEnterCar || canStopCar)
+        let mustLand = isDriving && isHelicopter && needsLanding
         carButton.setDisplay(
-            title: isDriving ? "Выйти" : (canStopCar ? "Стоп" : "Сесть"),
-            icon: isDriving ? "arrow.right.square" : (canStopCar ? "hand.raised.fill" : "car.side.fill")
+            title: mustLand ? "Посадка" : (isDriving ? "Выйти" : (canStopCar ? "Стоп" : "Сесть")),
+            icon: mustLand ? "arrow.down.circle" : (isDriving ? "arrow.right.square" :
+                (canStopCar ? "hand.raised.fill" : "car.side.fill"))
         )
-        carButton.accessibilityHint = isDriving ? "Остановите машину на свободном месте" : nil
+        if mustLand {
+            carButton.accessibilityHint = "Отпустите джойстик над свободным местом для посадки"
+        } else if isDriving && !canExitCar {
+            carButton.accessibilityHint = isHelicopter ? "Для выхода нужно свободное место рядом" :
+                "Остановите машину на свободном месте"
+        } else {
+            carButton.accessibilityHint = nil
+        }
         reticle.isHidden = !canFire
-        movementCaption.setTitle(isDriving ? "Руль и газ" : "Движение")
+        movementCaption.setTitle(isDriving ? (isHelicopter ? "Полёт" : "Руль и газ") : "Движение")
     }
 
     private func buildLayout() {
