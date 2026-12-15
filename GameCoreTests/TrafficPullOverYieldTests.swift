@@ -41,4 +41,30 @@ final class TrafficPullOverYieldTests: XCTestCase {
         XCTAssertEqual(fleet[.ferrari]?.position, car.position)
         XCTAssertEqual(fleet[.ferrari]?.speed, 0)
     }
+
+    func testRepeatedStopAllowsStationaryCarToParkWithoutMovingTowardPedestrian() throws {
+        var traffic = Traffic(roundTurns: true)
+        var car = try XCTUnwrap(Traffic.initialFleet[.ferrari])
+        car.speed = 0
+        var fleet = [VehicleID.ferrari: car]
+        let crossing = car.position + SIMD2<Float>(0, 4.2)
+        traffic.requestStop(.ferrari, vehicle: car, layout: .downtown)
+        for _ in 0..<60 {
+            traffic.update(fleet: &fleet, layout: .downtown, player: [88, 88],
+                           deltaTime: 1.0 / 60, pedestrians: [crossing])
+        }
+        let waiting = try XCTUnwrap(fleet[.ferrari])
+        XCTAssertTrue(traffic.isCruising(.ferrari))
+        XCTAssertEqual(waiting.position, car.position)
+        var moving = waiting
+        moving.speed = 1
+        traffic.requestStop(.ferrari, vehicle: moving, layout: .downtown)
+        XCTAssertTrue(traffic.isCruising(.ferrari), "Repeat stop must not cancel a moving route.")
+        traffic.requestStop(.ferrari, vehicle: waiting, layout: .downtown)
+        XCTAssertFalse(traffic.isCruising(.ferrari))
+        traffic.update(fleet: &fleet, layout: .downtown, player: [88, 88],
+                       deltaTime: 1.0 / 60, pedestrians: [crossing])
+        XCTAssertEqual(fleet[.ferrari]?.position, car.position)
+        XCTAssertEqual(fleet[.ferrari]?.speed, 0)
+    }
 }

@@ -25,6 +25,7 @@ struct Traffic: Sendable {
         let speed: Float
         var next = 0
         var pullOver: SIMD2<Float>?
+        var waitingForPedestrian = false
     }
 
     /// Keep the straight lane segments. Replace only the corner approaches by
@@ -110,7 +111,13 @@ struct Traffic: Sendable {
     func isCruising(_ id: VehicleID) -> Bool { routes[id] != nil }
 
     mutating func requestStop(_ id: VehicleID, vehicle: CarState, layout: CityLayout) {
-        guard let route = routes[id], route.pullOver == nil else { return }
+        guard let route = routes[id] else { return }
+        if route.pullOver != nil {
+            // A repeated request can park a yielding, already stationary car in place.
+            // It never moves through the pedestrian or skips normal boarding checks.
+            if route.waitingForPedestrian && vehicle.speed == 0 { routes.removeValue(forKey: id) }
+            return
+        }
         let direction = forward(vehicle.yaw)
         let crossAxis = abs(direction.x) > abs(direction.y) ? 1 : 0
         let laneCoordinate = vehicle.position[crossAxis]
@@ -190,7 +197,10 @@ struct Traffic: Sendable {
             if isPullingOver && (distance <= 0.07 || (vehicle.speed == 0 && !heldForPedestrian)) {
                 vehicle.speed = 0
                 routes.removeValue(forKey: id)
-            } else if !isPullingOver && reachedWaypoint {
+            } else if isPullingOver {
+                route.waitingForPedestrian = heldForPedestrian && vehicle.speed == 0
+                routes[id] = route
+            } else if reachedWaypoint {
                 route.next = (route.next + 1) % route.waypoints.count
                 routes[id] = route
             }
