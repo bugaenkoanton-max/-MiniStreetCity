@@ -161,12 +161,17 @@ struct Traffic: Sendable {
             vehicle.speed += targetSpeed > vehicle.speed ? speedChange : -speedChange
 
             var reachedWaypoint = distance <= 0.035
+            var heldForPedestrian = false
             if !reachedWaypoint {
                 let direction = offset / distance
                 let step = min(distance, vehicle.speed * deltaTime)
                 let next = vehicle.position + direction * step
-                if canOccupy(next, except: id, fleet: fleet, layout: layout, player: groundPlayer) &&
-                    !pedestrians.contains(where: { length($0 - next) < GameState.carRadius + PedestrianCrowd.radius }) {
+                let openToVehicles = canOccupy(next, except: id, fleet: fleet, layout: layout, player: groundPlayer)
+                let pedestrianOverlap = openToVehicles && pedestrians.contains {
+                    length($0 - next) < GameState.carRadius + PedestrianCrowd.radius
+                }
+                heldForPedestrian = openToVehicles && (pedestrianAhead || pedestrianOverlap)
+                if openToVehicles && !pedestrianOverlap {
                     vehicle.position = next
                     reachedWaypoint = roundTurns && step >= distance - 0.0001
                     // A car waiting for a pedestrian must keep its pose.
@@ -180,7 +185,9 @@ struct Traffic: Sendable {
                 }
             }
 
-            if isPullingOver && (distance <= 0.07 || vehicle.speed == 0) {
+            // Yielding to a pedestrian is temporary. Keep the requested curb stop
+            // pending, but retain the in-place stop for an obstructed curb or lane.
+            if isPullingOver && (distance <= 0.07 || (vehicle.speed == 0 && !heldForPedestrian)) {
                 vehicle.speed = 0
                 routes.removeValue(forKey: id)
             } else if !isPullingOver && reachedWaypoint {
