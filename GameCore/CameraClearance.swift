@@ -39,7 +39,11 @@ public enum CameraClearance {
             var intersects = true
             for axis in 0..<3 {
                 if abs(delta[axis]) < 0.00001 {
-                    if start[axis] < lower[axis] || start[axis] > upper[axis] {
+                    // The swept segment may slide along the exterior of a padded face.
+                    // Require exact tangency, so a tiny inward move still retracts.
+                    let tangent = delta[axis] == 0 &&
+                        (start[axis] == lower[axis] || start[axis] == upper[axis])
+                    if tangent || start[axis] < lower[axis] || start[axis] > upper[axis] {
                         intersects = false; break
                     }
                 } else {

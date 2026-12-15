@@ -50,6 +50,19 @@ final class CameraClearanceTests: XCTestCase {
         XCTAssertEqual(CameraClearance.fraction(from:actual,to:inward,layout:layout,padding:padding),0)
     }
 
+    func testCameraCanSlideAlongThePaddingOfAWallOrRoof() {
+        let padding: Float = 0.24
+        let wall = lot.position.x + lot.size.x / 2 + padding
+        let roof = lot.height + 1.1 + padding
+        let alongWall: SIMD3<Float> = [wall, 2, 3]
+        let onWall: SIMD3<Float> = [wall, 2, 0]
+        XCTAssertEqual(CameraClearance.fraction(from: onWall, to: alongWall, layout: layout, padding: padding), 1)
+        XCTAssertEqual(CameraClearance.resolvedFocus(actual: onWall, proposed: alongWall, layout: layout), alongWall)
+        XCTAssertEqual(CameraClearance.fraction(from: [5, roof, 0], to: [8, roof, 0], layout: layout, padding: padding), 1)
+        XCTAssertEqual(CameraClearance.fraction(from: onWall, to: [wall - 0.01, 2, 3], layout: layout, padding: padding), 0)
+        XCTAssertEqual(CameraClearance.fraction(from: [wall - 0.01, 2, 0], to: [wall - 0.01, 2, 3], layout: layout, padding: padding), 0)
+    }
+
     func testDestroyedBuildingAndCityBoundary() {
         let empty = CityLayout(halfExtent:50,roadCenters:[0],roadWidth:10,buildings:[])
         XCTAssertEqual(CameraClearance.fraction(from:[0,2,0],to:[10,2,0],layout:empty),1)
