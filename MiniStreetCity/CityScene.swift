@@ -261,13 +261,15 @@ final class CityScene {
         }
         let people = game.pedestrians
         lastPedestrianCount = people.count
+        var nextPedestrian = people.startIndex
         for (i, figure) in walkers.enumerated() {
-            guard let person = people.first(where: { $0.id == i }) else {
-                figure.root.isEnabled = false
+            guard let person = CityVisualPolicy.nextPedestrian(in: people, for: i, cursor: &nextPedestrian) else {
+                if figure.root.isEnabled { figure.root.isEnabled = false }
                 continue
             }
-            figure.root.isEnabled = simd_length_squared(person.position - game.player.position) < 60 * 60
-            guard figure.root.isEnabled else { continue }
+            let visible = simd_length_squared(person.position - game.player.position) < 60 * 60
+            if figure.root.isEnabled != visible { figure.root.isEnabled = visible }
+            guard visible else { continue }
             figure.root.position = world(person.position)
             let lean: Float = person.activity == .fleeing ? 0.14 : 0
             let oldYaw = pedestrianRenderYaw[i] ?? person.yaw
