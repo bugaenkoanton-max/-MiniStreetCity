@@ -17,12 +17,23 @@ public enum CameraClearance {
                 allowed = min(allowed, max(0,(boundary-start[axis])/delta[axis]))
             }
         }
+        // Skip distant buildings before the three-axis slab intersection.
+        // Keep overlaps at the boundary so touching and corner handling are unchanged.
+        let minX = min(start.x, end.x), maxX = max(start.x, end.x)
+        let minZ = min(start.z, end.z), maxZ = max(start.z, end.z)
+        let minY = min(start.y, end.y), maxY = max(start.y, end.y)
         for lot in layout.buildings {
-            let lower = SIMD3<Float>(lot.position.x-lot.size.x/2-margin,-margin,
-                                     lot.position.y-lot.size.y/2-margin)
+            let left = lot.position.x-lot.size.x/2-margin
+            let right = lot.position.x+lot.size.x/2+margin
+            guard left <= maxX, right >= minX else { continue }
+            let back = lot.position.y-lot.size.y/2-margin
+            let front = lot.position.y+lot.size.y/2+margin
+            guard back <= maxZ, front >= minZ else { continue }
             // Conservative allowance for roof trim and rooftop utility structures.
-            let upper = SIMD3<Float>(lot.position.x+lot.size.x/2+margin,lot.height+1.1+margin,
-                                     lot.position.y+lot.size.y/2+margin)
+            let roof = lot.height+1.1+margin
+            guard -margin <= maxY, roof >= minY else { continue }
+            let lower = SIMD3<Float>(left,-margin,back)
+            let upper = SIMD3<Float>(right,roof,front)
             var near: Float = 0
             var far = allowed
             var intersects = true
