@@ -34,7 +34,7 @@ concurrency:
 
 jobs:
   prepare-characters:
-    if: github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
+    if: github.event.repository.private == true && github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -62,7 +62,7 @@ jobs:
   ios:
     name: Test and package for iPhone
     needs: prepare-characters
-    if: "!cancelled() && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
+    if: "!cancelled() && (github.event.repository.private == true || github.event_name == 'workflow_dispatch') && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -70,6 +70,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check Xcode and SDK
         run: |
@@ -128,7 +130,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
 
       - name: Build unsigned iPhone app
-        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
+        if: github.event.repository.private == true && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
         # Keep Release optimization enabled; mission update isolated for Swift ownership-pass stability.
         run: |
           xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
@@ -137,7 +139,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
 
       - name: Validate and package unsigned IPA
-        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
+        if: github.event.repository.private == true && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
         run: |
           app="$BUILD_ROOT/device/Build/Products/Release-iphoneos/MiniStreetCity.app"
           executable="$app/MiniStreetCity"
@@ -217,7 +219,7 @@ jobs:
           )
 
       - name: Upload unsigned IPA
-        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
+        if: github.event.repository.private == true && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
         id: upload
         uses: actions/upload-artifact@v4
         with:
@@ -229,6 +231,8 @@ jobs:
           retention-days: 30
 
       - name: Capture simulator gameplay
+        env:
+          KEEP_PRIVATE_DIAGNOSTICS: ${{ github.event.repository.private == true }}
         run: |
           set -euo pipefail
           app="$BUILD_ROOT/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
@@ -254,10 +258,20 @@ jobs:
           # Identity only; per-scenario receipts and the script exit code attest results.
           pathlib.Path(output_path).write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
           PY
-          bash Tools/capture-gameplay.sh "$app" "$output" all
+          if [[ "${KEEP_PRIVATE_DIAGNOSTICS:-false}" == true ]]; then
+            bash Tools/capture-gameplay.sh "$app" "$output" all
+          else
+            # Never emit local screenshots, raw receipts or simulator logs to a public run.
+            if bash Tools/capture-gameplay.sh "$app" "$output" all > "$RUNNER_TEMP/simulator-capture.log" 2>&1; then
+              printf 'All simulator capture scenarios passed.\n'
+            else
+              printf 'Simulator capture failed; detailed diagnostics are not published.\n' >&2
+              exit 1
+            fi
+          fi
 
       - name: Upload simulator gameplay
-        if: always()
+        if: always() && github.event.repository.private == true
         uses: actions/upload-artifact@v4
         with:
           name: MiniStreetCity-gameplay
@@ -266,7 +280,7 @@ jobs:
           retention-days: 30
 
       - name: Write download link
-        if: github.event_name != 'workflow_dispatch' || inputs.package_ipa
+        if: github.event.repository.private == true && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
@@ -274,7 +288,7 @@ jobs:
 
   release:
     name: Publish standalone IPA
-    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
+    if: github.event.repository.private == true && startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || inputs.package_ipa)
     needs: ios
     runs-on: ubuntu-latest
     timeout-minutes: 10
