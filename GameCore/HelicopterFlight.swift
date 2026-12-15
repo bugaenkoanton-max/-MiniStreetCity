@@ -19,6 +19,19 @@ enum HelicopterFlight {
         return floor
     }
 
+    private static func minimumAltitude(from start: SIMD2<Float>, to end: SIMD2<Float>,
+                                        layout: CityLayout) -> Float {
+        var floor: Float = 0
+        for lot in layout.buildings {
+            let half = lot.size / 2
+            if sweptDiskBlocks(from: start, to: end, lower: lot.position - half, upper: lot.position + half,
+                               radius: clearanceRadius) {
+                floor = max(floor, lot.height + 2.5)
+            }
+        }
+        return floor
+    }
+
     static func advance(_ original: CarState, input: SIMD2<Float>, delta: Float,
                         layout: CityLayout, landingClear: Bool) -> CarState {
         guard delta.isFinite, delta > 0, input.x.isFinite, input.y.isFinite else { return original }
@@ -44,7 +57,9 @@ enum HelicopterFlight {
         let target = state.position + forward(state.yaw) * state.speed * dt
         let inside = abs(target.x) <= layout.halfExtent - clearanceRadius &&
             abs(target.y) <= layout.halfExtent - clearanceRadius
-        if inside && state.altitude >= minimumAltitude(at: target, layout: layout) {
+        if inside && state.altitude >= (state.altitude < floor
+            ? minimumAltitude(at: target, layout: layout) // Allow an already intruding craft to leave.
+            : minimumAltitude(from: state.position, to: target, layout: layout)) {
             state.position = target
         } else {
             state.speed = 0
