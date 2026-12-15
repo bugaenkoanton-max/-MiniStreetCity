@@ -43,6 +43,29 @@ final class VehicleVisualMotionTests: XCTestCase {
         XCTAssertEqual(VehicleVisualMotion.wheelMotion(previous: origin, current: CarState(position: SIMD2(10,0)), radius: 0.3, previousRoll: 1, usesDriverSteering: false).roll, 0)
     }
 
+    func testRotorTravelIsIndependentOfRenderCadence() {
+        for fps in [30, 60, 120] {
+            var speed: Float = 0, travel: Float = 0
+            for _ in 0..<fps * 3 {
+                let next = VehicleVisualMotion.rotorStep(previous: speed, running: true, delta: 1 / Float(fps))
+                speed = next.speed
+                travel += next.travel
+            }
+            XCTAssertEqual(speed, 22, accuracy: 0.0001)
+            XCTAssertEqual(travel, 44, accuracy: 0.0002)
+
+            speed = 2
+            travel = 0
+            for _ in 0..<fps {
+                let next = VehicleVisualMotion.rotorStep(previous: speed, running: false, delta: 1 / Float(fps))
+                speed = next.speed
+                travel += next.travel
+            }
+            XCTAssertEqual(speed, 0)
+            XCTAssertEqual(travel, 2 / 7, accuracy: 0.0002)
+        }
+    }
+
     func testRotorGraduallySpoolsAndStops() {
         XCTAssertEqual(VehicleVisualMotion.rotorSpeed(previous: 0, running: true, delta: 1), 11)
         XCTAssertEqual(VehicleVisualMotion.rotorSpeed(previous: 11, running: true, delta: 2), 22)

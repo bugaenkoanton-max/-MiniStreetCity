@@ -328,8 +328,9 @@ final class CityScene {
                 let desiredPitch = vehicle.altitude > 0.25 ? max(-0.15, min(0.15, vehicle.speed / 150)) : 0
                 flightPitch += (desiredPitch - flightPitch) * min(1, delta * 4)
                 entity.orientation = orientation(vehicle.yaw) * simd_quatf(angle: -flightPitch, axis: [1,0,0])
-                rotorSpeed = VehicleVisualMotion.rotorSpeed(previous: rotorSpeed, running: running, delta: delta)
-                rotorAngle = (rotorAngle + rotorSpeed * delta).truncatingRemainder(dividingBy: 2 * .pi)
+                let rotor = VehicleVisualMotion.rotorStep(previous: rotorSpeed, running: running, delta: delta)
+                rotorSpeed = rotor.speed
+                rotorAngle = (rotorAngle + rotor.travel).truncatingRemainder(dividingBy: 2 * .pi)
                 if renderedRotorAngle != rotorAngle {
                     renderedRotorAngle = rotorAngle
                     helicopterRotor?.orientation = simd_quatf(angle:rotorAngle,axis:[0,1,0])

@@ -110,9 +110,20 @@ public enum VehicleVisualMotion {
         return (roll, max(-0.53, min(0.53, turn)))
     }
 
+    /// Integrate the rotation across the speed ramp, including hitting the
+    /// speed cap or stopping partway through a rendered frame.
+    public static func rotorStep(previous: Float, running: Bool, delta: Float) -> (speed: Float, travel: Float) {
+        guard previous.isFinite, delta.isFinite, delta >= 0 else { return (0, 0) }
+        let start = max(0, min(22, previous))
+        let rate: Float = running ? 11 : -7
+        let goal: Float = running ? 22 : 0
+        let ramp = min(delta, (goal - start) / rate)
+        let speed = max(0, min(22, start + rate * ramp))
+        let travel = (start + speed) * 0.5 * ramp + speed * (delta - ramp)
+        return (speed, travel.isFinite ? travel : 0)
+    }
+
     public static func rotorSpeed(previous: Float, running: Bool, delta: Float) -> Float {
-        guard previous.isFinite, delta.isFinite, delta >= 0 else { return 0 }
-        let speed = max(0, min(22, previous))
-        return running ? min(22, speed + delta * 11) : max(0, speed - delta * 7)
+        rotorStep(previous: previous, running: running, delta: delta).speed
     }
 }
