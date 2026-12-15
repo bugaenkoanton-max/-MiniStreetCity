@@ -185,9 +185,9 @@ public struct GameState: Sendable {
                   layout.clearDistance(from: player.position, direction: offset, maximum: distance,
                                        padding: Self.playerRadius) >= distance - 0.001,
                   !approachCrossesCharacter(from: player.position, to: target),
-                  (id != .cityCar || !doorPathCrossesVehicle(
-                    from: player.position, direction: distance > 0 ? offset / distance : .zero,
-                    distance: distance, except: .cityCar)) else { continue }
+                  !doorPathCrossesVehicle(from: player.position,
+                                          direction: distance > 0 ? offset / distance : .zero,
+                                          distance: distance, except: id) else { continue }
             nearest = id
             nearestDistance = distance
         }
