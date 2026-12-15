@@ -4,6 +4,18 @@ Do one task per session. Use one agent by default. Read AGENTS.md, the current c
 
 Integration baseline: all 12 scenarios passed on iOS 18.5 in [run `47120780627`](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627). Keep `Tools/capture-gameplay.sh` in `all` mode on a simulator runtime from the active SDK line. Preserve walking, parked, driving, boarding, alighting, damage, boss and collapse, plus G-Class, Lada, Zhiguli and monster jeep. Each street vehicle must report the intended asset, paint/glass/lamp bindings, four rolling wheels and damage restoration. A missing receipt or early exit remains a failure. Player-character art is closed. The active acceptance target includes the boss encounter, street planting and the build-87 architecture.
 
+## Current cumulative Linux checkpoint: 0.9.4 (89)
+
+Runtime pin: [`ca15f2a8`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/ca15f2a8dff17688e8ed2c37e281e00f54f3f781). Based on the [earlier verified pin](https://github.com/bugaenkoanton-max/-MiniStreetCity/compare/e0d98dc7d6741ce40209d45edb37f67b312aff20...ca15f2a8dff17688e8ed2c37e281e00f54f3f781); the eight changed Swift, capture and test files match their GitHub blobs. The local Swift 6.2.1 suite passed **156 Debug / 155 Release** on Linux. The one-count difference is the existing Debug-only monster jeep fixture. The changed HUD passed Swift syntax parsing; the capture helper passed Bash syntax and 14 screenshot fixtures with mocked simulator commands.
+
+When the single simulator run is available, use the full 12-scenario checklist below and add the following observations during the same run:
+
+- Park near another vehicle and check that the driver leaves through a free route, with no change to ordinary exits when the left door is clear.
+- Stop next to a pedestrian, wait, and then continue; the car should keep its heading while stopped and regain normal turning as it moves. Verify that dealing with a nearby pedestrian still stops driving and does not create repeated contact.
+- In VoiceOver, restart after a mission result and check focus returns to the live health label. During capture, keep the source receipt and a validated PNG for each scenario.
+
+The newest confirmed simulator run is still **0.8.16 (77)**. This check did not execute Xcode, RealityKit, a simulator, signing, IPA packaging, or device FPS/installation; it does not authorize owner acceptance or a release. Later doc-only commits do not change the runtime pin.
+
 ## A. Giant monster
 - Build 85 adds attack-specific windups, mouth-to-wall breath, facade damage, three collapsing sections and shared rubble with distance-based detail. In the same iOS acceptance session, approach an ordinary building, the shop and the station from different sides. Check that the warning and impact align, the flame follows the mouth, a hit leaves damage on the attacked side, debris survives the switch to distant detail and restart restores the buildings. Compare gameplay timing with the ten-hit regression. Build 85 passed 90 Linux tests and offline asset checks. Runtime acceptance is open.
 - Preserve the textured reptile, build-83 planted walking stance and build-84 clearance against downtown lots including both landmark canopies. Verify a corner approach, a blocked pursuit, a hit on a visible facade, a neighbouring collapse and the boss falling beside a wall in RealityKit. Check foot contact in turns. Keep the ten-hit rule, reward, countdown and aggression phases.
