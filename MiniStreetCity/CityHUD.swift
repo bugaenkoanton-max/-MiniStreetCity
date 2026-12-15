@@ -76,17 +76,39 @@ final class CityHUD: UIView {
         return hit === self ? nil : hit
     }
 
+    private struct StatsSnapshot {
+        let cash: Int
+        let health: Int
+        let fps: Int
+        let bossHealth: Int
+        let cityPercent: Int
+        let seconds: Int
+        let bossPhase: BossMission.Phase
+    }
+
+    private var displayedStats: StatsSnapshot?
+
     func setStats(cash: Int, health: Int, fps: Int, bossHealth: Int, cityPercent: Int, seconds: Int,
                   bossPhase: BossMission.Phase = .initial) {
-        cashReadout.update("$\(cash)")
-        healthReadout.update("\(health)%")
-        healthReadout.setTint(health > 25 ? HUDPalette.mint : HUDPalette.coral)
-        dronesReadout.update("\(bossHealth)%")
-        dronesReadout.setTint(bossPhase == .desperate ? HUDPalette.coral : (bossPhase == .aggressive ? HUDPalette.gold : HUDPalette.mint))
-        pickupsReadout.update("\(cityPercent)%")
-        timerReadout.update(String(format: "%02d:%02d", seconds / 60, seconds % 60))
-        timerReadout.setTint(seconds <= 60 ? HUDPalette.coral : HUDPalette.gold)
-        fpsReadout.update(fps > 0 ? String(fps) : "—")
+        // Most values are unchanged on most frames. Compare the inputs before formatting or tinting.
+        let previous = displayedStats
+        if previous?.cash != cash { cashReadout.update("$\(cash)") }
+        if previous?.health != health {
+            healthReadout.update("\(health)%")
+            healthReadout.setTint(health > 25 ? HUDPalette.mint : HUDPalette.coral)
+        }
+        if previous?.bossHealth != bossHealth { dronesReadout.update("\(bossHealth)%") }
+        if previous?.bossPhase != bossPhase {
+            dronesReadout.setTint(bossPhase == .desperate ? HUDPalette.coral : (bossPhase == .aggressive ? HUDPalette.gold : HUDPalette.mint))
+        }
+        if previous?.cityPercent != cityPercent { pickupsReadout.update("\(cityPercent)%") }
+        if previous?.seconds != seconds {
+            timerReadout.update(String(format: "%02d:%02d", seconds / 60, seconds % 60))
+            timerReadout.setTint(seconds <= 60 ? HUDPalette.coral : HUDPalette.gold)
+        }
+        if previous?.fps != fps { fpsReadout.update(fps > 0 ? String(fps) : "—") }
+        displayedStats = StatsSnapshot(cash: cash, health: health, fps: fps, bossHealth: bossHealth,
+                                       cityPercent: cityPercent, seconds: seconds, bossPhase: bossPhase)
     }
 
     func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool, tank: Bool = false) {
