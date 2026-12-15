@@ -402,6 +402,8 @@ final class GameViewController: UIViewController {
             let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f startupSamples=%d startupMaxMs=%.1f steadySamples=%d steadyFPS=%.1f steadyP95msUpper=%d steadyMaxMs=%.1f",
                 total.count,total.averageFPS,total.p95UpperMilliseconds,total.maximumMilliseconds,
                 startup.count,startup.maximumMilliseconds,steady.count,steady.averageFPS,steady.p95UpperMilliseconds,steady.maximumMilliseconds)
+                + " callbackGapsOver50ms=\(total.gapsOver50Milliseconds) startupGapsOver50ms=\(startup.gapsOver50Milliseconds)"
+                + " steadyGapsOver50ms=\(steady.gapsOver50Milliseconds)"
             let setup = " sceneSetupMs=\(sceneSetupMilliseconds) initPhases=\(city.startupProfile)"
             try (message + " " + city.captureAssetReport + timing + setup).write(to: receipt, atomically: true, encoding: .utf8)
             captureFinished = true
