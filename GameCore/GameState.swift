@@ -178,12 +178,16 @@ public struct GameState: Sendable {
         var nearest: VehicleID?
         var nearestDistance: Float = 3.5
         for id in VehicleID.allCases {
-            let offset = vehicle(id).position - player.position
+            let target = vehicle(id).position
+            let offset = target - player.position
             let distance = length(offset)
             guard distance <= nearestDistance,
                   layout.clearDistance(from: player.position, direction: offset, maximum: distance,
                                        padding: Self.playerRadius) >= distance - 0.001,
-                  !approachCrossesCharacter(from: player.position, to: vehicle(id).position) else { continue }
+                  !approachCrossesCharacter(from: player.position, to: target),
+                  (id != .cityCar || !cityCarDoorPathCrossesVehicle(
+                    from: player.position, direction: distance > 0 ? offset / distance : .zero,
+                    distance: distance)) else { continue }
             nearest = id
             nearestDistance = distance
         }
@@ -386,7 +390,7 @@ public struct GameState: Sendable {
             let position = vehicle.position + direction * offset
             if isClearForPlayer(at: position),
                !approachCrossesCharacter(from: vehicle.position, to: position),
-               (!driverOnLeft || !cityCarExitCrossesVehicle(from: vehicle.position, direction: direction, distance: offset)),
+               (!driverOnLeft || !cityCarDoorPathCrossesVehicle(from: vehicle.position, direction: direction, distance: offset)),
                layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
                                     padding: Self.playerRadius) >= offset - 0.001 {
                 return position
@@ -395,9 +399,9 @@ public struct GameState: Sendable {
         return nil
     }
 
-    /// The drop point may be clear while an adjacent vehicle cuts across the
-    /// door path. Other ground vehicles use the same circles as walking.
-    private func cityCarExitCrossesVehicle(
+    /// An adjacent vehicle can cut the path to or from the city car even
+    /// when both endpoints are clear. Use the same circles as walking.
+    private func cityCarDoorPathCrossesVehicle(
         from origin: SIMD2<Float>, direction: SIMD2<Float>, distance: Float
     ) -> Bool {
         let clearance = Self.playerRadius + Self.carRadius
