@@ -419,9 +419,13 @@ final class GameViewController: UIViewController {
             seconds: Int(ceil(game.bossMission?.remainingTime ?? 0)),
             bossPhase: game.bossMission?.phase ?? .initial
         )
-        hud.setDriving(game.isDriving, canEnter: game.canEnterCar,
-                       canExit: game.canExitCar, canStop: game.canStopNearbyVehicle, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
-        let selectedVehicle = game.drivenVehicle ?? game.nearbyVehicle
+        // A nearby vehicle lookup sweeps paths against the city and its characters.
+        // Use one result for both the action button and its caption on this frame.
+        let nearby = game.nearbyVehicle
+        let canStop = nearby.map(game.isVehicleCruising) ?? false
+        hud.setDriving(game.isDriving, canEnter: nearby != nil && !canStop,
+                       canExit: game.canExitCar, canStop: canStop, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
+        let selectedVehicle = game.drivenVehicle ?? nearby
         hud.setVehicleName(selectedVehicle.map { id in
             let name = id == .cityCar ? city.primaryVehicleName : id.displayName
             return game.isDriving ? "\(name) · \(game.vehicle(id).condition)%" : name
