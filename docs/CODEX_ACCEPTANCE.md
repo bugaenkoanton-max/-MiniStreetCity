@@ -27,7 +27,13 @@ Integration baseline: all 12 scenarios passed on iOS 18.5 in [run `47120780627`]
 
 ### Stage 5 candidate · one deferred iOS acceptance pass
 
-**Current source pin, 2026-12-15:** [`b1d9d76`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/b1d9d76bf418a8c53092523467e7a75928b9dc84), unchanged version `0.9.4 (89)`. Use the exact SHA, not the version number, to identify the next candidate. The most recent known passing iOS simulator baseline is still build 77, not this source.
+**Current source pin, 2026-12-15:** [`e0d98dc`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/e0d98dc7d6741ce40209d45edb37f67b312aff20), unchanged version `0.9.4 (89)`. This is a cumulative **source** checkpoint, not an iOS build. The latest known passing iOS Simulator baseline is still build 77.
+
+- **Swift 6.2.1 / Linux:** 152 Debug and 151 Release tests passed; the difference is the Debug-only monster-jeep fixture. The package manifest and 47 Swift core/test files matched the pinned GitHub blobs. This includes the callback-gap and traffic-heading regressions added after the prior pin.
+- Swift syntax: `GameAudio.swift`, `CityHUD.swift` and `GameViewController.swift`. Bash syntax: `Tools/capture-gameplay.sh`. No UIKit/RealityKit linking, simulator boot, iPhone FPS, signing, or installation checked here.
+- For the deferred iOS pass, use a fresh screenshot directory and keep the source receipt and all 12 scenarios. In addition to the prior pin's spot checks below, verify that a car waiting for a pedestrian stays still without turning, then smoothly resumes; check vehicle audio on returning to the game. Callback gap counts are evidence, not a device performance signoff.
+
+**Previous source pin, 2026-12-15:** [`b1d9d76`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/b1d9d76bf418a8c53092523467e7a75928b9dc84), unchanged version `0.9.4 (89)`. Use the exact SHA, not the version number, to identify the next candidate. The most recent known passing iOS simulator baseline is still build 77, not this source.
 
 - **Swift 6.2.1 / Linux:** 150 Debug and 149 Release tests passed. The one difference is the Debug-only monster-jeep capture fixture, not a skipped or failing Release test. Package manifest, 46 local core/test files and the three files below matched the candidate's GitHub blobs.
 - `GameViewController.swift`, `CityHUD.swift` and `CityScene.swift` passed Swift syntax parsing. UIKit, RealityKit, Xcode compile/link, signing, display FPS and installation were not tested.
