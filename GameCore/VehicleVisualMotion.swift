@@ -87,10 +87,12 @@ public enum VehicleVisualMotion {
     /// Signed travel prevents wheels spinning through blocked movement or teleporting.
     public static func wheelMotion(previous: CarState?, current: CarState, radius: Float,
                                    previousRoll: Float, usesDriverSteering: Bool) -> (roll: Float, steering: Float) {
-        guard let previous, radius.isFinite, radius > 0 else { return (0, 0) }
+        guard radius.isFinite, radius > 0 else { return (0, 0) }
+        let resetSteering = usesDriverSteering ? max(-0.53, min(0.53, current.steeringAngle)) : 0
+        guard let previous else { return (0, resetSteering) }
         let delta = current.position - previous.position
         let distanceSquared = delta.x * delta.x + delta.y * delta.y
-        guard distanceSquared.isFinite, distanceSquared < 9 else { return (0, 0) }
+        guard distanceSquared.isFinite, distanceSquared < 9 else { return (0, resetSteering) }
         let heading = SIMD2<Float>(sin(current.yaw), -cos(current.yaw))
         let signedTravel = delta.x * heading.x + delta.y * heading.y
         let roll = (previousRoll - signedTravel / radius).truncatingRemainder(dividingBy: 2 * .pi)
