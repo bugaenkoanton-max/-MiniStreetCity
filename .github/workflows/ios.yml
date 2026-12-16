@@ -302,7 +302,9 @@ jobs:
           stage=scenario-capture
           app="$root/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
           if ! python3 - "$app" "$root/gameplay" "$root/diagnostics.log" <<'PY_CAPTURE'
+          import json
           import os
+          from pathlib import Path
           import re
           import signal
           import subprocess
@@ -353,6 +355,31 @@ jobs:
                       flags.add("primary-assets-check-failed")
                   if line.startswith("An error was encountered processing the command"):
                       flags.add("simctl-command-failed")
+          # Crash reports remain in the runner's temporary directory. Emit only literal categories.
+          crash = set()
+          signals = {"SIGABRT", "SIGBUS", "SIGILL", "SIGKILL", "SIGSEGV", "SIGTRAP"}
+          namespaces = {"DYLD", "JETSAM", "FRONTBOARD", "RUNNINGBOARD", "WATCHDOG", "CODESIGNING"}
+          if "app-exited" in flags:
+              for path in sorted(Path(output).glob("MiniStreetCity*.ips"))[-4:]:
+                  try:
+                      if path.stat().st_size > 4_000_000:
+                          continue
+                      encoded = path.read_text(encoding="utf-8")
+                      decoder = json.JSONDecoder()
+                      head, end = decoder.raw_decode(encoded.lstrip())
+                      remainder = encoded.lstrip()[end:].lstrip()
+                      report = json.loads(remainder) if remainder else head
+                      if not isinstance(report, dict) or report.get("procName") != "MiniStreetCity":
+                          continue
+                      detail = report.get("exception")
+                      termination = report.get("termination")
+                      if isinstance(detail, dict) and detail.get("signal") in signals:
+                          crash.add(detail["signal"])
+                      if isinstance(termination, dict) and termination.get("namespace") in namespaces:
+                          crash.add(termination["namespace"])
+                  except (OSError, ValueError, TypeError):
+                      continue
+          print("Simulator exit categories:", ",".join(sorted(crash)) or "none", flush=True)
           print("Simulator last started fixture:", last or "none (setup)", flush=True)
           print("Simulator receipt:", receipt, flush=True)
           print("Simulator status flags:", ",".join(sorted(flags)) or "none", flush=True)
