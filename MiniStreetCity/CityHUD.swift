@@ -119,6 +119,11 @@ final class CityHUD: UIView {
         guard isTank != tank || isDriving != driving || isHelicopter != helicopter ||
               self.needsLanding != needsLanding || canEnterCar != canEnter ||
               canExitCar != canExit || canStopCar != canStop else { return }
+        // A car can finish pulling over while Stop is held. Require a fresh tap to enter.
+        if carButton.isTracking, canStopCar != canStop || isDriving != driving {
+            carButton.cancelTracking(with: nil)
+            carButton.isHighlighted = false
+        }
         isDriving = driving
         isTank = tank
         isHelicopter = helicopter
