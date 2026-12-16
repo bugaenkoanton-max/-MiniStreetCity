@@ -301,5 +301,41 @@ jobs:
           printf 'Xcode simulator build passed.\n'
           stage=scenario-capture
           app="$root/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
-          check bash Tools/capture-gameplay.sh "$app" "$root/gameplay" all
+          if ! python3 - "$app" "$root/gameplay" "$root/diagnostics.log" <<'PY_CAPTURE'
+          import os
+          import re
+          import signal
+          import subprocess
+          import sys
+
+          app, output, log_path = sys.argv[1:]
+          with open(log_path, "wb") as log:
+              process = subprocess.Popen(
+                  ["bash", "Tools/capture-gameplay.sh", app, output, "all"],
+                  stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+              )
+              try:
+                  result = process.wait(timeout=900)
+              except subprocess.TimeoutExpired:
+                  result = 124
+                  try:
+                      os.killpg(process.pid, signal.SIGKILL)
+                  except ProcessLookupError:
+                      pass
+                  process.wait()
+          allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
+          last = None
+          with open(log_path, encoding="utf-8", errors="replace") as log:
+              for line in log:
+                  if match := allowed.fullmatch(line.rstrip("\n")):
+                      last = match.group(1)
+          print("Simulator last started fixture:", last or "none (setup)", flush=True)
+          if result == 124:
+              print("Simulator scenario check exceeded 900 seconds.", flush=True)
+          sys.exit(0 if result == 0 else 1)
+          PY_CAPTURE
+          then
+            printf 'Simulator acceptance failed: %s\n' "$stage" >&2
+            exit 1
+          fi
           printf 'Core tests, simulator build and simulator capture scenarios passed.\n'
