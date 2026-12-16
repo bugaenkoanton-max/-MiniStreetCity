@@ -22,11 +22,11 @@ enum BossEffectArt {
         mesh.positions = MeshBuffers.Positions([[x,-0.5,0], [x+1,-0.5,0], [x+1,0.5,0], [x,0.5,0]])
         mesh.normals = MeshBuffers.Normals(Array(repeating: SIMD3<Float>(0,0,1), count: 4))
         mesh.textureCoordinates = MeshBuffers.TextureCoordinates([[0,0],[1,0],[1,1],[0,1]])
-        mesh.primitives = .triangles([0,1,2,0,2,3])
+        // Reverse every triangle to show both faces on iOS 17 as well.
+        mesh.primitives = .triangles([0,1,2,0,2,3,2,1,0,3,2,0])
         guard let resource = try? MeshResource.generate(from: [mesh]) else { return nil }
         var material = UnlitMaterial()
         material.color = .init(tint: .white, texture: .init(texture))
-        material.faceCulling = .none
         material.blending = .transparent(opacity: .init(floatLiteral: 1))
         let template = ModelEntity(mesh: resource, materials: [material])
         templates[image] = template

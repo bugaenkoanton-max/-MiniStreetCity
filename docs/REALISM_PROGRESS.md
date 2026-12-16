@@ -12,6 +12,8 @@ Updated: 2026-12-16
 
 **Camera and audio:** Tangential walls/roofs no longer peg the camera sweep. Total Linux checks: 134 Debug and 133 Release (including a 9,000-sweep reference comparison). The Codex audio patch caps retries after a transient failure and resumes them after a playback/lifecycle transition; its Swift test uses doubles, not real iPhone output. First standard Mac run for code e75e0b8 reached Xcode after passing the core tests but did not compile the simulator app. The next run prints bounded redacted build diagnostics; raw logs, screenshots and IPA files are not uploaded.
 
+**iOS 17 compatibility and traffic:** Xcode 16.4 traced the simulator compile failure to BossEffectArt using an iOS 18-only material property. The effect now uses both triangle windings to keep both visible sides without that property. Cars yield temporarily to pedestrians when pulling over; a second Stop can park a confirmed stationary yielding car without abruptly stopping a moving one. Linux: 137 Debug / 136 Release. Real Xcode and simulator recheck pending.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
