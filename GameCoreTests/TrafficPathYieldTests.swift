@@ -26,3 +26,39 @@ final class TrafficPathYieldTests: XCTestCase {
         }
     }
 }
+
+extension TrafficPathYieldTests {
+    func testBorrowedCrowdCoordinatesMatchOwnedPositionsThroughoutCurbStop() throws {
+        let layout = CityLayout.downtown
+        let start = try XCTUnwrap(Traffic.initialFleet[.ferrari])
+        for rounded in [false, true] {
+            var borrowed = Traffic(roundTurns: rounded)
+            var owned = Traffic(roundTurns: rounded)
+            var borrowedFleet = Traffic.initialFleet
+            var ownedFleet = borrowedFleet
+            for frame in 0..<420 {
+                if frame == 90 {
+                    borrowed.requestStop(.ferrari, vehicle: try XCTUnwrap(borrowedFleet[.ferrari]), layout: layout)
+                    owned.requestStop(.ferrari, vehicle: try XCTUnwrap(ownedFleet[.ferrari]), layout: layout)
+                }
+                let crowd: [PedestrianState] = (90..<130).contains(frame)
+                    ? (0..<20).map { index in
+                        let offset = index == 0
+                            ? SIMD2<Float>(0, 7 + Float(frame - 90) * 0.025)
+                            : SIMD2<Float>(Float(index), -30)
+                        return PedestrianState(id: index, position: start.position + offset)
+                    } : []
+                borrowed.update(fleet: &borrowedFleet, layout: layout, player: [88, 88],
+                                deltaTime: 1 / 60, crowd: crowd)
+                owned.update(fleet: &ownedFleet, layout: layout, player: [88, 88],
+                             deltaTime: 1 / 60, pedestrians: crowd.map(\.position))
+                for vehicle in VehicleID.allCases {
+                    XCTAssertEqual(borrowedFleet[vehicle]?.position, ownedFleet[vehicle]?.position)
+                    XCTAssertEqual(borrowedFleet[vehicle]?.speed, ownedFleet[vehicle]?.speed)
+                    XCTAssertEqual(borrowedFleet[vehicle]?.yaw, ownedFleet[vehicle]?.yaw)
+                    XCTAssertEqual(borrowed.isCruising(vehicle), owned.isCruising(vehicle))
+                }
+            }
+        }
+    }
+}

@@ -128,6 +128,23 @@ struct Traffic: Sendable {
         fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>?, deltaTime: Float,
         pedestrians: [SIMD2<Float>] = []
     ) {
+        update(fleet: &fleet, layout: layout, player: player, deltaTime: deltaTime,
+               positions: pedestrians)
+    }
+
+    mutating func update(
+        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>?, deltaTime: Float,
+        crowd: [PedestrianState]
+    ) {
+        // Borrow the current positions for this substep without allocating a second array.
+        update(fleet: &fleet, layout: layout, player: player, deltaTime: deltaTime,
+               positions: crowd.lazy.map(\.position))
+    }
+
+    private mutating func update<Positions: Collection>(
+        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>?, deltaTime: Float,
+        positions pedestrians: Positions
+    ) where Positions.Element == SIMD2<Float> {
         for id in VehicleID.allCases {
             guard var route = routes[id], var vehicle = fleet[id] else { continue }
             let target = route.pullOver ?? route.waypoints[route.next]
@@ -144,14 +161,14 @@ struct Traffic: Sendable {
                 let heading = forward(vehicle.yaw)
                 let across = SIMD2(-heading.y, heading.x)
                 let pathDirection: SIMD2<Float>? = distance > 0.035 ? offset / distance : nil
+                let pathAcross = pathDirection.map { SIMD2(-$0.y, $0.x) }
                 let pathLookAhead = min(6, distance + GameState.carRadius)
                 pedestrianAhead = pedestrians.contains { point in
                     let offset = point - vehicle.position
                     let ahead = dot(offset, heading)
                     if ahead > 0 && ahead < 6 && abs(dot(offset, across)) < 2.4 { return true }
-                    guard let pathDirection else { return false }
+                    guard let pathDirection, let pathAcross else { return false }
                     let pathAhead = dot(offset, pathDirection)
-                    let pathAcross = SIMD2(-pathDirection.y, pathDirection.x)
                     return pathAhead > 0 && pathAhead < pathLookAhead && abs(dot(offset, pathAcross)) < 2.4
                 }
             }
