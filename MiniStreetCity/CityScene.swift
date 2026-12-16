@@ -99,6 +99,7 @@ final class CityScene {
     private var walkPhase: Float = 0
     private var lastPlayerPosition: SIMD2<Float>?
     private var cameraFocus: SIMD2<Float>?
+    private var cameraDriveProgress: Float?
     private var cameraClearFraction: Float?
     private var cameraLastAltitude: Float?
 
@@ -770,6 +771,7 @@ final class CityScene {
         actor.resetForMission()
         companions.values.forEach { $0.resetForMission() }
         cameraFocus = nil
+        cameraDriveProgress = nil
         cameraClearFraction = nil
         cameraLastAltitude = nil
         walkPhase = 0
@@ -868,7 +870,16 @@ final class CityScene {
     }
 
     private func moveCamera(focus: SIMD2<Float>, yaw: Float, pitch: Float, driving: Bool, altitude: Float, delta: Float) {
-        let height: Float = driving ? 1.25 : 1.42
+        // Blend the framing before clearance so walls can still retract the camera immediately.
+        let previous = cameraDriveProgress ?? (driving ? 1 : 0)
+        let step = max(0, delta) / 0.25
+        let progress = driving ? min(1, previous + step) : max(0, previous - step)
+        cameraDriveProgress = progress
+        let blend = progress * progress * (3 - 2 * progress)
+        func framing(_ walking: Float, _ seated: Float) -> Float {
+            walking + (seated - walking) * blend
+        }
+        let height = framing(1.42, 1.25)
         let actual = world(focus,y:altitude+height)
         var smoothed = cameraFocus.map { $0 + (focus - $0) * min(1, delta * 12) } ?? focus
         if let previous = cameraFocus, simd_length_squared(focus-previous)>100 {
@@ -882,7 +893,7 @@ final class CityScene {
         smoothed = SIMD2(anchor.x, anchor.z)
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
-        let distance: Float = driving ? 8.1 : 6.4
+        let distance = framing(6.4, 8.1)
         let desired = anchor + world(back * (distance*cos(pitch)), y:distance*sin(pitch))
         let allowed = CameraClearance.fraction(from:anchor,to:desired,layout:layout)
         let fraction = CameraClearance.smoothedFraction(previous:cameraClearFraction,allowed:allowed,delta:delta)
@@ -890,8 +901,8 @@ final class CityScene {
         // When retracted, preserve height and aim toward the player rather than
         // looking through a wall toward the original distant composition point.
         let eye = anchor+(desired-anchor)*fraction+[0,0.12*(1-fraction),0]
-        let target = world(smoothed-back*(driving ? 3 : 6)*fraction,
-                           y:altitude+(driving ? 0.85 : 0.30))
+        let target = world(smoothed - back * framing(6, 3) * fraction,
+                           y: altitude + framing(0.30, 0.85))
         camera.look(at:target,from:eye,relativeTo:root)
     }
 
