@@ -26,8 +26,12 @@ struct PedestrianCrowd: Sendable {
     static let radius: Float = 0.31
     static let capacity = 20
     var members: [PedestrianState] = []
-    private var accumulated: Float = 0
-    var tickFraction: Float { accumulated / PedestrianContact.step }
+    private static let tickSeconds = 1.0 / 20.0
+    // Frame intervals arrive as Float. Allow only their rounding noise at a tick boundary.
+    private static let tickTolerance = 8 * Double(PedestrianContact.step.ulp)
+    private var accumulated: Double = 0
+    var tickFraction: Float { Float(accumulated / Self.tickSeconds) }
+    private var canStep: Bool { accumulated >= Self.tickSeconds - Self.tickTolerance }
 
     init(layout: CityLayout, fleet: [VehicleID: CarState], enabled: Bool) {
         guard enabled else { return }
@@ -122,10 +126,10 @@ struct PedestrianCrowd: Sendable {
                          player: SIMD2<Float>?, boss: SIMD2<Float>?,
                          danger: BossBuildingFootprint? = nil, collapse: BossBuildingFootprint? = nil) {
         guard !members.isEmpty, delta.isFinite, delta > 0 else { return }
-        accumulated += min(delta, 0.1)
+        accumulated += min(Double(delta), 0.1)
         let step = PedestrianContact.step
-        while accumulated >= step {
-            accumulated -= step
+        while canStep {
+            accumulated = max(0, accumulated - Self.tickSeconds)
             // Snapshot only actual contact reactions; indirect alarms do not
             // propagate recursively and cannot keep the whole crowd in panic.
             let startledNeighbors = members.filter { $0.contact.alertsNeighbors }
