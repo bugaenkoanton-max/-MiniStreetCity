@@ -130,7 +130,7 @@ public struct CityLayout: Sendable {
 }
 
 struct CityCarFootprint {
-    private static let halfWidth: Float = 0.96
+    static let halfWidth: Float = 0.96
     static let halfLength: Float = 2.39
 
     let center: SIMD2<Float>
@@ -205,6 +205,27 @@ struct CityCarFootprint {
             max(0, abs(dot(offset, right)) - Self.halfWidth)
         )
         return dot(gap, gap) < radius * radius
+    }
+
+    func crossesPath(from origin: SIMD2<Float>, direction: SIMD2<Float>, distance: Float, radius: Float) -> Bool {
+        let offset = origin - center
+        let start = SIMD2(dot(offset, right), dot(offset, front))
+        let travel = SIMD2(dot(direction, right), dot(direction, front))
+        let width = Self.halfWidth, depth = Self.halfLength
+        for bounds in [SIMD2(width + radius, depth), SIMD2(width, depth + radius)] {
+            if rayBoxDistance(origin: start, direction: travel, lower: -bounds, upper: bounds, maximum: distance) != nil {
+                return true
+            }
+        }
+        for x in [-width, width] {
+            for y in [-depth, depth] {
+                let relative = SIMD2(x, y) - start
+                let progress = max(0, min(distance, dot(relative, travel)))
+                let gap = relative - progress * travel
+                if dot(gap, gap) < radius * radius { return true }
+            }
+        }
+        return false
     }
 
     /// Unit normal of the contacted panel or corner, including shallow

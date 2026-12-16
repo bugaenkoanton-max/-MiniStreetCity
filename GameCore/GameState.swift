@@ -178,10 +178,16 @@ public struct GameState: Sendable {
         var nearest: VehicleID?
         var nearestDistance: Float = 3.5
         for id in VehicleID.allCases {
-            let offset = vehicle(id).position - player.position
+            let target = vehicle(id).position
+            let offset = target - player.position
             let distance = length(offset)
             guard distance <= nearestDistance,
-                  layout.clearDistance(from: player.position, direction: offset, maximum: distance) >= distance else { continue }
+                  layout.clearDistance(from: player.position, direction: offset, maximum: distance,
+                                       padding: Self.playerRadius) >= distance - 0.001,
+                  !approachCrossesCharacter(from: player.position, to: target),
+                  !doorPathCrossesVehicle(from: player.position,
+                                          direction: distance > 0 ? offset / distance : .zero,
+                                          distance: distance, except: id) else { continue }
             nearest = id
             nearestDistance = distance
         }
@@ -193,7 +199,7 @@ public struct GameState: Sendable {
 
     public var canExitCar: Bool {
         guard let id = drivenVehicle, !isGameOver, !isVictory else { return false }
-        return exitPosition(from: vehicle(id), driverOnLeft: id == .cityCar) != nil
+        return exitPosition(from: vehicle(id), vehicleID: id) != nil
     }
 
     public init(bossMissionEnabled: Bool = false, bossHealth: Int = 100,
@@ -349,7 +355,7 @@ public struct GameState: Sendable {
     private mutating func toggleDriving() {
         if let id = drivenVehicle {
             var vehicle = vehicle(id)
-            guard let position = exitPosition(from: vehicle, driverOnLeft: id == .cityCar) else { return }
+            guard let position = exitPosition(from: vehicle, vehicleID: id) else { return }
             player.position = position
             player.yaw = vehicle.yaw
             vehicle.speed = 0
@@ -369,23 +375,63 @@ public struct GameState: Sendable {
         }
     }
 
-    private func exitPosition(from vehicle: CarState, driverOnLeft: Bool) -> SIMD2<Float>? {
-        guard abs(vehicle.speed) < 1.8, vehicle.altitude < 0.1 else { return nil }
+    private func exitPosition(from vehicle: CarState, vehicleID: VehicleID) -> SIMD2<Float>? {
+        guard abs(vehicle.speed) < 1.8, vehicle.altitude == 0 else { return nil }
 
         let facing = forward(vehicle.yaw)
         let right = SIMD2(-facing.y, facing.x)
+        let driverOnLeft = vehicleID == .cityCar
         let doorSide = driverOnLeft ? -right : right
         let sideOffset = Self.carRadius + Self.playerRadius + 0.3
         let endOffset = driverOnLeft ? CityCarFootprint.halfLength + Self.playerRadius + 0.3 : sideOffset
-        for (direction, offset) in [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)] {
+        let normalOffsets = [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)]
+        let compactSide = CityCarFootprint.halfWidth + Self.playerRadius + 0.3
+        let compactOffsets = driverOnLeft ? [(doorSide, compactSide), (-doorSide, compactSide)] : []
+        for (direction, offset) in normalOffsets + compactOffsets {
             let position = vehicle.position + direction * offset
             if isClearForPlayer(at: position),
+               !approachCrossesCharacter(from: vehicle.position, to: position),
+               !doorPathCrossesVehicle(from: vehicle.position, direction: direction, distance: offset, except: vehicleID),
                layout.clearDistance(from: vehicle.position, direction: direction, maximum: offset,
                                     padding: Self.playerRadius) >= offset - 0.001 {
                 return position
             }
         }
         return nil
+    }
+
+    /// The endpoint may be clear even when the door path crosses another vehicle.
+    private func doorPathCrossesVehicle(
+        from origin: SIMD2<Float>, direction: SIMD2<Float>, distance: Float, except vehicleID: VehicleID
+    ) -> Bool {
+        let clearance = Self.playerRadius + Self.carRadius
+        return VehicleID.allCases.contains { id in
+            guard id != vehicleID else { return false }
+            let other = vehicle(id)
+            guard other.altitude < 3 else { return false }
+            if id == .cityCar {
+                return CityCarFootprint(center: other.position, yaw: other.yaw)
+                    .crossesPath(from: origin, direction: direction, distance: distance, radius: Self.playerRadius)
+            }
+            let relative = other.position - origin
+            let progress = max(0, min(distance, dot(relative, direction)))
+            let separation = relative - progress * direction
+            return dot(separation, separation) < clearance * clearance
+        }
+    }
+
+    private func approachCrossesCharacter(from start: SIMD2<Float>, to end: SIMD2<Float>) -> Bool {
+        let offset = end - start
+        let squaredDistance = dot(offset, offset)
+        func crosses(_ character: SIMD2<Float>, radius: Float) -> Bool {
+            let relative = character - start
+            let fraction = squaredDistance > 0 ? min(1, max(0, dot(relative, offset) / squaredDistance)) : 0
+            let separation = relative - offset * fraction
+            let clearance = Self.playerRadius + radius
+            return dot(separation, separation) < clearance * clearance
+        }
+        return crowd.members.contains { crosses($0.position, radius: PedestrianCrowd.radius) } ||
+            enemies.contains { crosses($0.position, radius: Self.enemyRadius) }
     }
 
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {

@@ -8,6 +8,8 @@ Updated: 2026-12-16
 
 **Canonical checkpoint · 2026-12-16:** Localized damage is now reconciled against the canonical realitykit-realism-0.6.0 baseline a15ddbd3: hits mark their own front, rear or side zone, glancing contacts apply side scuffs, and impact particles follow the contact side. No character or vehicle assets changed. Linux: 18 focused damage tests, 121 Debug and 120 Release total. Three changed presentation files pass Swift parsing, not Xcode or device validation. The public simulator workflow now has a manual, artifact-free standard macOS job; no signing or IPA packaging is part of that job. Next: run this exact candidate in Xcode and the iPhone simulator, then fix only verified findings.
 
+**Parking maneuvers:** Boarding and dismount now check the actual path for nearby obstacles, with safe compact side exits in narrow gaps. Eight focused checks and all 128 Linux Debug tests passed. Not yet verified in the simulator build.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
