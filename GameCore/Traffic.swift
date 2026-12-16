@@ -99,10 +99,25 @@ struct Traffic: Sendable {
             let distance = length(offset)
             let isPullingOver = route.pullOver != nil
             let nearby = player.map { length($0 - vehicle.position) < 6 } ?? false
-            let pedestrianAhead = pedestrians.contains { point in
-                let offset = point - vehicle.position
-                let ahead = dot(offset, forward(vehicle.yaw))
-                return ahead > 0 && ahead < 6 && abs(dot(offset, SIMD2(-forward(vehicle.yaw).y, forward(vehicle.yaw).x))) < 2.4
+            let pedestrianAhead: Bool
+            if pedestrians.isEmpty {
+                pedestrianAhead = false
+            } else {
+                // The model's yaw can lag behind the path at a turn. Check both
+                // the direction the car faces and the segment it will actually drive.
+                let heading = forward(vehicle.yaw)
+                let across = SIMD2(-heading.y, heading.x)
+                let pathDirection: SIMD2<Float>? = distance > 0.035 ? offset / distance : nil
+                let pathLookAhead = min(6, distance + GameState.carRadius)
+                pedestrianAhead = pedestrians.contains { point in
+                    let offset = point - vehicle.position
+                    let ahead = dot(offset, heading)
+                    if ahead > 0 && ahead < 6 && abs(dot(offset, across)) < 2.4 { return true }
+                    guard let pathDirection else { return false }
+                    let pathAhead = dot(offset, pathDirection)
+                    let pathAcross = SIMD2(-pathDirection.y, pathDirection.x)
+                    return pathAhead > 0 && pathAhead < pathLookAhead && abs(dot(offset, pathAcross)) < 2.4
+                }
             }
             let targetSpeed: Float = pedestrianAhead ? 0 : (isPullingOver ? min(2.8, distance * 5) : (nearby ? min(2.8, route.speed) : route.speed))
             let acceleration: Float = isPullingOver ? 12 : 6
