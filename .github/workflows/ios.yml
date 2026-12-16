@@ -347,6 +347,8 @@ jobs:
                       receipt = "rejected"
                   if re.fullmatch(rf"Simulator app exited during the {last} capture \(simctl status [0-9]+\)", line):
                       flags.add("app-exited")
+                  if re.fullmatch(rf"Simulator launch rejected during the {last} capture \(simctl status [0-9]+\)", line):
+                      flags.add("launch-rejected")
                   if "Connection to SimMetalHost" in line and "was lost" in line:
                       flags.add("metal-disconnected")
                   if line.startswith("Saved screenshot to:"):
@@ -359,7 +361,7 @@ jobs:
           crash = set()
           signals = {"SIGABRT", "SIGBUS", "SIGILL", "SIGKILL", "SIGSEGV", "SIGTRAP"}
           namespaces = {"DYLD", "JETSAM", "FRONTBOARD", "RUNNINGBOARD", "WATCHDOG", "CODESIGNING"}
-          if "app-exited" in flags:
+          if flags & {"app-exited", "launch-rejected"} or receipt == "missing":
               for path in sorted(Path(output).glob("MiniStreetCity*.ips"))[-4:]:
                   try:
                       if path.stat().st_size > 4_000_000:

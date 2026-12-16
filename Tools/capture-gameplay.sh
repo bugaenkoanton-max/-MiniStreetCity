@@ -8,15 +8,10 @@ mkdir -p "$output"
 
 scratch=$(mktemp -d)
 device=""
-console_pid=""
 cleanup() {
     if [[ -n "$device" ]]; then
         xcrun simctl shutdown "$device" || true
         xcrun simctl delete "$device" || true
-    fi
-    if [[ -n "$console_pid" ]]; then
-        kill "$console_pid" 2>/dev/null || true
-        wait "$console_pid" 2>/dev/null || true
     fi
     rm -rf "$scratch"
 }
@@ -97,33 +92,32 @@ for stage in "${stages[@]}"; do
     rm -f "$receipt"
     touch "$scratch/$stage.started"
     printf 'Launching capture %s\n' "$stage"
-    SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
-        xcrun simctl launch --console "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1 &
-    console_pid=$!
+    # The simctl console stream can end independently of the launched application.
+    # Treat a successful launch command as setup only; the app must write a fresh receipt.
+    if SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
+        xcrun simctl launch "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1; then
+        :
+    else
+        launch_exit=$?
+        printf 'Simulator launch rejected during the %s capture (simctl status %s)\n' "$stage" "$launch_exit" | \
+            tee "$output/$stage.txt" >&2
+        capture_diagnostics "$stage"
+        exit 1
+    fi
 
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
         if [[ -s "$receipt" ]]; then break; fi
-        if ! kill -0 "$console_pid" 2>/dev/null; then
-            launch_exit=0
-            wait "$console_pid" || launch_exit=$?
-            console_pid=""
-            printf 'Simulator app exited during the %s capture (simctl status %s)\n' "$stage" "$launch_exit" | \
-                tee "$output/$stage.txt" >&2
-            capture_diagnostics "$stage"
-            exit 1
-        fi
         sleep 1
     done
 
-    receipt_text=""
-    if [[ -s "$receipt" ]]; then
-        receipt_text=$(cat "$receipt")
-    else
-        receipt_text="failed $stage: no gameplay receipt"
+    if [[ ! -s "$receipt" ]]; then
+        printf 'failed %s: no gameplay receipt\n' "$stage" | tee "$output/$stage.txt" >&2
         capture_diagnostics "$stage"
+        exit 1
     fi
+    receipt_text=$(cat "$receipt")
     printf '%s\n' "$receipt_text" | tee "$output/$stage.txt"
     # Retain screenshots and receipts even when a pose or resource check fails.
     if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
@@ -240,8 +234,5 @@ for stage in "${stages[@]}"; do
         sips --rotate 270 "$screenshot" >/dev/null
     fi
     xcrun simctl terminate "$device" "$bundle"
-    # The console stays attached until the deliberate termination above.
-    wait "$console_pid" || true
-    console_pid=""
 done
 exit "$failed"
