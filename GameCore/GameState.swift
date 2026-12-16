@@ -757,6 +757,7 @@ public struct GameState: Sendable {
     }
 
     private mutating func collectPickups(events: inout [GameEvent]) {
+        guard (activeCar?.altitude ?? 0) < 3 else { return }
         let radius: Float = isDriving ? 2.25 : 1.3
         let position = player.position
         var collected = 0
