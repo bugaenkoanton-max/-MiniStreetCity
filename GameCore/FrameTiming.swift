@@ -6,6 +6,7 @@ public struct FrameTiming: Sendable {
     private var histogram = Array(repeating: 0, count: 101)
     public private(set) var count = 0
     public private(set) var seconds: Double = 0
+    private var roundingError: Double = 0
     public private(set) var maximumMilliseconds: Double = 0
     public var averageFPS: Double { seconds > 0 ? Double(count) / seconds : 0 }
     public var p95UpperMilliseconds: Int {
@@ -25,7 +26,11 @@ public struct FrameTiming: Sendable {
         guard interval.isFinite, interval > 0, interval <= 60 else { return }
         let ms = interval * 1000
         count += 1
-        seconds += interval
+        // Compensated summation keeps a whole second of fractional frames on the session boundary.
+        let adjusted = interval - roundingError
+        let sum = seconds + adjusted
+        roundingError = (sum - seconds) - adjusted
+        seconds = sum
         maximumMilliseconds = max(maximumMilliseconds, ms)
         histogram[min(100,Int(ms / 5))] += 1
     }

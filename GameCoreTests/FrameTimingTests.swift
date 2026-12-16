@@ -28,6 +28,25 @@ final class FrameTimingTests: XCTestCase {
         XCTAssertLessThan(session.steady.averageFPS,60)
     }
 
+    func testStallAfterOneSecondBelongsToSteadyFrames() {
+        for hz in [30, 60, 120] {
+            var session = SessionFrameTiming()
+            for _ in 0..<hz { session.record(seconds: 1 / Double(hz)) }
+            session.record(seconds: 0.25)
+            XCTAssertEqual(session.startup.count, hz, "\(hz) Hz")
+            XCTAssertEqual(session.steady.maximumMilliseconds, 250, "\(hz) Hz")
+            XCTAssertEqual(session.total.count, hz + 1)
+        }
+    }
+
+    func testIntervalStartingJustBeforeOneSecondStaysInStartup() {
+        var session = SessionFrameTiming()
+        session.record(seconds: Double(1).nextDown)
+        session.record(seconds: 0.25)
+        XCTAssertEqual(session.startup.count, 2)
+        XCTAssertEqual(session.steady.count, 0)
+    }
+
     func testSlowFramesRemainVisible() {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }
