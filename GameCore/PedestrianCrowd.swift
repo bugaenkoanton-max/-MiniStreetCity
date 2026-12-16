@@ -185,32 +185,39 @@ struct PedestrianCrowd: Sendable {
                     continue
                 }
                 let fleeing = person.alarm > 0
-                var desired = SIMD2<Float>.zero
+                var travel = SIMD2<Float>.zero
                 if fleeing {
-                    desired = length(person.escapeDirection) > 0.05 ? person.escapeDirection : forward(person.yaw)
+                    travel = length(person.escapeDirection) > 0.05 ? person.escapeDirection : forward(person.yaw)
                 } else {
                     if abs(person.position[person.routeAxis]) >= layout.halfExtent - 9 {
                         person.direction = person.position[person.routeAxis] > 0 ? -1 : 1
                     }
-                    desired[person.routeAxis] = person.direction
+                    travel[person.routeAxis] = person.direction
+                }
+                // Steer back to the lane only if clear. Keep detours aligned with the
+                // route so lane correction cannot turn a sidestep back into a bumper.
+                var desired = travel
+                if !fleeing {
                     desired[1 - person.routeAxis] = max(-1, min(1, person.lane - person.position[1 - person.routeAxis]))
                     desired /= max(1, length(desired))
                 }
                 let targetSpeed: Float = fleeing ? 3.25 : 1.0 + Float(person.id % 4) * 0.14
                 // Accelerate progressively; stop immediately if no clear step.
                 let speed = min(targetSpeed, person.speed + (fleeing ? 0.55 : 0.20))
-                let side = SIMD2(-desired.y, desired.x)
+                let side = SIMD2(-travel.y, travel.x)
                 let preference: Float = person.avoidanceSide == 0 ? (person.id%2 == 0 ? 1 : -1) : person.avoidanceSide
                 let preferred = side * preference
-                let candidates: [SIMD2<Float>] = [desired, (desired + preferred) * 0.7071,
-                    (desired - preferred) * 0.7071, preferred, -preferred]
+                let candidates: [SIMD2<Float>] = [desired, travel, (travel + preferred) * 0.7071,
+                    (travel - preferred) * 0.7071, preferred, -preferred]
                 var moved = false
                 for (choice,direction) in candidates.enumerated() {
+                    if choice == 1 && travel == desired { continue }
                     if let outward, dot(direction, outward) < -0.0001 { continue }
                     let next = person.position + direction * (speed * step)
                     if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
                         person.position = next; person.yaw = heading(direction)
-                        person.avoidanceSide = choice == 0 ? 0 : (choice == 1 || choice == 3 ? preference : -preference)
+                        if choice == 0 { person.avoidanceSide = 0 }
+                        else if choice >= 2 { person.avoidanceSide = choice.isMultiple(of: 2) ? preference : -preference }
                         person.activity = fleeing ? .fleeing : .walking
                         person.speed = speed; moved = true; break
                     }

@@ -147,6 +147,27 @@ final class PedestrianCrowdTests: XCTestCase {
         XCTAssertTrue(layout.isClear(at: crowd.members[0].position, radius: PedestrianCrowd.radius))
     }
 
+    func testWalkersPassParkedCarsAndReturnToTheirLane() {
+        for (vehicle, axis): (VehicleID, Int) in [(.cityCar, 1), (.cityCar, 0), (.lada, 1)] {
+            let center: SIMD2<Float> = axis == 1 ? [6.3, 0] : [0, 6.3]
+            let fleet = [vehicle: CarState(position: center)]
+            for (id, direction): (Int, Float) in [(0, 1), (1, -1)] {
+                var crowd = PedestrianCrowd(layout: layout, fleet: fleet, enabled: false)
+                var start = center
+                start[axis] = -4 * direction
+                crowd.members = [PedestrianState(id: id, position: start, routeAxis: axis,
+                                                 lane: 6.3, direction: direction)]
+                for _ in 0..<300 {
+                    crowd.update(delta: 0.05, layout: layout, fleet: fleet, player: nil, boss: nil)
+                    XCTAssertFalse(crowd.obstructs(center, yaw: 0, primary: vehicle == .cityCar))
+                }
+                let end = crowd.members[0].position
+                XCTAssertGreaterThan(end[axis] * direction, 3, "\(vehicle) axis \(axis) direction \(direction)")
+                XCTAssertEqual(end[1 - axis], 6.3, accuracy: 0.5)
+            }
+        }
+    }
+
     func testMovingTrafficThreatIsDirectionalAndParkedCarDoesNotScare() {
         guard var car = Traffic.initialFleet[.cityCar] else { return XCTFail("Missing primary car") }
         car.position = .zero
