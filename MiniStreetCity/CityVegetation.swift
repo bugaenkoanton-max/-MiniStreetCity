@@ -63,10 +63,12 @@ final class CityVegetation {
         beds.append(Bed(site: site, near: near, far: far))
     }
 
-    func update(viewpoint: SIMD3<Float>) {
+    func update(viewpoint: SIMD3<Float>, resetDetail: Bool) {
         for bed in beds {
             guard let far = bed.far else { continue }
-            let useNear = bed.site.useNearDetail(viewpoint: viewpoint, wasNear: bed.near.isEnabled)
+            // Beds with both levels start at far detail when the city is built.
+            let wasNear = !resetDetail && bed.near.isEnabled
+            let useNear = bed.site.useNearDetail(viewpoint: viewpoint, wasNear: wasNear)
             if useNear != bed.near.isEnabled {
                 bed.near.isEnabled = useNear
                 far.isEnabled = !useNear

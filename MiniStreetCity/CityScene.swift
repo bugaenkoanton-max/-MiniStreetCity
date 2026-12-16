@@ -709,7 +709,7 @@ final class CityScene {
         // On restart, use the same initially-near state as a freshly built city.
         let firstDetailUpdate = lastDetailFocus == nil
         lastDetailFocus = viewpoint
-        vegetation.update(viewpoint: viewpoint)
+        vegetation.update(viewpoint: viewpoint, resetDetail: firstDetailUpdate)
         destructionArt.updateDetail(viewpoint: viewpoint)
         for building in buildingDetails {
             let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,
