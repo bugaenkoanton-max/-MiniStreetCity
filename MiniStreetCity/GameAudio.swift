@@ -7,7 +7,8 @@ import GameCore
 final class GameAudio {
     private enum Voice: Hashable { case road, heavy, rotor, pulse, impact, roar, collapse }
     private var players: [Voice: AVAudioPlayer] = [:]
-    private var prepared = false
+    private enum SessionPreparation { case pending, ready, failed }
+    private var preparation = SessionPreparation.pending
     private var attemptedVoices: Set<Voice> = []
     private var current: Voice?
     private var bossSerial=0
@@ -16,15 +17,20 @@ final class GameAudio {
     private var roarCooldown:Float=0
 
     private func player(for voice: Voice) -> AVAudioPlayer? {
+        if preparation == .pending {
+            do {
+                // Ambient audio respects the silent switch and other applications' playback.
+                try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+                preparation = .ready
+            } catch {
+                preparation = .failed
+            }
+        }
+        guard preparation == .ready else { return nil }
         if let cached = players[voice] { return cached }
         // Generate just the requested waveform. The first cue should not generate
         // the whole sound bank during the same gameplay frame.
         guard attemptedVoices.insert(voice).inserted else { return nil }
-        if !prepared {
-            prepared = true
-            // Ambient audio respects the silent switch and other applications' playback.
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-        }
         guard let player = try? AVAudioPlayer(data: Self.wave(voice)) else { return nil }
         player.numberOfLoops = voice == .road || voice == .heavy || voice == .rotor ? -1 : 0
         player.enableRate = true
@@ -107,6 +113,7 @@ final class GameAudio {
         // A suspended or interrupted session can make initialization fail.
         // Retry failed voices at this lifecycle boundary, not every frame.
         attemptedVoices.removeAll(keepingCapacity: true)
+        if preparation == .failed { preparation = .pending }
     }
 
     private static func wave(_ voice: Voice) -> Data {
