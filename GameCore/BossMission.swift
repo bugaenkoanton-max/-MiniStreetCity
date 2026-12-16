@@ -117,7 +117,8 @@ public struct BossMission: Sendable {
     }
 
     public var impendingAttack: Attack? { buildingWindup?.attack }
-    public var standingCount: Int { buildings.filter { $0.health > 0 }.count }
+    // Buildings lose health only in damageBuilding; track their count without scanning each frame.
+    public private(set) var standingCount: Int
     public var cityPercent: Int { buildings.isEmpty ? 0 : standingCount * 100 / buildings.count }
     public var healthPercent: Int { health * 100 / maximumHealth }
     public var phase: Phase {
@@ -130,6 +131,7 @@ public struct BossMission: Sendable {
     public var reward: Int { baseReward + savedBuildingBonus }
     public init(buildings: [Building], position: SIMD2<Float> = SIMD2(0, -42), duration: Float = 600, health: Int = 100, loseAtTimeout: Bool = true) {
         self.buildings = buildings
+        self.standingCount = buildings.reduce(into: 0) { if $1.health > 0 { $0 += 1 } }
         self.position = BossBuildingFootprint.clearSpawn(position, among: buildings.compactMap(\.footprint))
         self.remainingSeconds = duration.isFinite ? Double(max(0, duration)) : 600
         self.maximumHealth = max(1, health)
@@ -152,6 +154,7 @@ public struct BossMission: Sendable {
         attackSerial += 1
         let impact = Impact(buildingIndex: index, attack: attack, destroyed: buildings[index].health == 0)
         if impact.destroyed {
+            standingCount -= 1
             lastCollapseIndex = index
             lastBuildingHit = nil
             buildings[index].blocksUntil = elapsed + DestructionVisualPolicy.collapseDuration

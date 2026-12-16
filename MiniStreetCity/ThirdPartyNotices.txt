@@ -21,10 +21,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---------------------------------------------------------------------------
-The MIT license above covers the source code in this repository. The character
+The MIT license above applies to the upstream Ara 3D Gen tool source code,
+not the MiniStreetCity game source code. The character
 data it downloads and builds (MakeHuman base mesh, targets, skins, proxies) is
 CC0 1.0 (public domain); see scripts/ASSETS_LICENSE.txt. Characters you export
 are yours to use, commercially or otherwise, without attribution.
+
+Character walking and running animations include data from the Carnegie Mellon
+University Graphics Lab Motion Capture Database (https://mocap.cs.cmu.edu/).
+The database was created with funding from NSF EIA-0196217.
 
 ---------------------------------------------------------------------------
 Ford Mustang GT 2019 by broawz.n.nove
