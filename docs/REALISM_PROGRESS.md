@@ -14,6 +14,8 @@ Updated: 2026-12-16
 
 **iOS 17 compatibility and traffic:** Xcode 16.4 traced the simulator compile failure to BossEffectArt using an iOS 18-only material property. The effect now uses both triangle windings to keep both visible sides without that property. Cars yield temporarily to pedestrians when pulling over; a second Stop can park a confirmed stationary yielding car without abruptly stopping a moving one. Linux: 137 Debug / 136 Release. Real Xcode and simulator recheck pending.
 
+**Input and pedestrian rendering:** Codex integrated cancelling delayed touch actions across pause, shop and mission transitions; the source-backed component checks passed locally, not on a phone. Pedestrian rendering reuses one lookup per frame and skips unchanged visibility writes; dense, sparse, empty and repeat-pass comparisons preserved the prior render decisions. Total Linux gameplay suite: 138 Debug / 137 Release. No device FPS claim.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |

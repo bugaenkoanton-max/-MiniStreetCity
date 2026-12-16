@@ -11,6 +11,22 @@ final class CityVisualPolicyTests: XCTestCase {
         XCTAssertFalse(CityVisualPolicy.useNearDetail(for: lot, viewpoint: SIMD3(93, 0, 0), wasNear: true))
     }
 
+    func testPedestrianRenderSweepMatchesSparseIDsAndRestartsEachFrame() {
+        for ids in [Array(0..<20), [1, 4, 19], [0, 3, 18, 21], []] {
+            let people = ids.map { PedestrianState(id: $0, position: [Float($0), 2]) }
+            for _ in 0..<2 {
+                var cursor = people.startIndex
+                for slot in 0..<20 {
+                    let original = people.first { $0.id == slot }
+                    let indexed = CityVisualPolicy.nextPedestrian(in: people, for: slot, cursor: &cursor)
+                    XCTAssertEqual(indexed?.id, original?.id)
+                    XCTAssertEqual(indexed?.position, original?.position)
+                }
+                XCTAssertEqual(cursor, ids.filter { $0 < 20 }.count)
+            }
+        }
+    }
+
     func testVerticalMovementRefreshesDetail() {
         XCTAssertTrue(CityVisualPolicy.shouldRefresh(previous: .zero, current: SIMD3(0, 4, 0)))
         XCTAssertFalse(CityVisualPolicy.shouldRefresh(previous: .zero, current: SIMD3(0, 3, 0)))
