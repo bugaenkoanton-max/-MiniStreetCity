@@ -8,18 +8,33 @@ mkdir -p "$output"
 
 scratch=$(mktemp -d)
 device=""
+# CoreSimulator can stop responding at teardown or while collecting diagnostics.
+# Bound individual tool calls so a runner can retain the failing checkpoint.
+run_bounded() {
+    python3 -c '
+import subprocess, sys
+seconds, *command = sys.argv[1:]
+try:
+    status = subprocess.run(command, timeout=float(seconds)).returncode
+except subprocess.TimeoutExpired:
+    print("Timed out after " + seconds + " s: " + " ".join(command[:3]), file=sys.stderr)
+    status = 124
+sys.exit(status)
+' "$@"
+}
+
 cleanup() {
     if [[ -n "$device" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
-        xcrun simctl shutdown "$device" || true
-        xcrun simctl delete "$device" || true
+        run_bounded 20 xcrun simctl shutdown "$device" || true
+        run_bounded 20 xcrun simctl delete "$device" || true
     fi
     rm -rf "$scratch"
 }
 trap cleanup EXIT
 
 printf 'Simulator checkpoint: inventory\n'
-xcrun simctl list --json > "$scratch/simulators.json"
-sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
+run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json"
+sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version)
 selection=$(python3 - "$scratch/simulators.json" "$sdk_version" <<'PY'
 import json
 import sys
@@ -52,19 +67,19 @@ PY
 read -r device_type runtime <<< "$selection"
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
 printf 'Simulator checkpoint: create\n'
-device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
 # In CI the wrapper owns a bounded teardown after publishing the result.
 if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
     printf '%s\n' "$device" > "$MSC_SIM_DEVICE_STATE"
 fi
 printf 'Simulator checkpoint: boot\n'
-xcrun simctl boot "$device"
+run_bounded 45 xcrun simctl boot "$device"
 printf 'Simulator checkpoint: boot-status\n'
-xcrun simctl bootstatus "$device" -b
+run_bounded 180 xcrun simctl bootstatus "$device" -b
 printf 'Simulator checkpoint: install\n'
-xcrun simctl install "$device" "$app"
+run_bounded 90 xcrun simctl install "$device" "$app"
 printf 'Simulator checkpoint: container\n'
-container=$(xcrun simctl get_app_container "$device" "$bundle" data)
+container=$(run_bounded 25 xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 progress="$container/Documents/ministreet-capture-progress.txt"
 failed=0
@@ -74,11 +89,11 @@ capture_diagnostics() {
     local report_dir
     local predicate='process == "MiniStreetCity" OR eventMessage CONTAINS[c] "com.ministreetcity.game" OR eventMessage CONTAINS[c] "Jetsam"'
     tail -n 40 "$output/$stage-launch.txt" >&2
-    xcrun simctl spawn "$device" log show --last 3m --style compact --predicate "$predicate" \
+    run_bounded 20 xcrun simctl spawn "$device" log show --last 3m --style compact --predicate "$predicate" \
         > "$output/$stage-system.log" 2>&1 || true
     tail -n 60 "$output/$stage-system.log" >&2
     if grep -q 'Connection to SimMetalHost.*was lost' "$output/$stage-system.log" && [[ -x /usr/bin/log ]]; then
-        /usr/bin/log show --last 3m --style compact --predicate 'process == "SimMetalHost"' \
+        run_bounded 20 /usr/bin/log show --last 3m --style compact --predicate 'process == "SimMetalHost"' \
             > "$output/$stage-metal-host.log" 2>&1 || true
     fi
     for report_dir in "$HOME/Library/Logs/DiagnosticReports" \
@@ -284,7 +299,11 @@ except subprocess.TimeoutExpired:
     fi
     sleep 1
     printf 'Simulator checkpoint: screenshot\n'
-    xcrun simctl io "$device" screenshot "$output/$stage.png"
+    if ! run_bounded 30 xcrun simctl io "$device" screenshot "$output/$stage.png"; then
+        printf 'Screenshot failed during the %s capture\n' "$stage" >&2
+        capture_diagnostics "$stage"
+        exit 1
+    fi
     screenshot="$output/$stage.png"
     test -s "$screenshot"
     width=$(sips -g pixelWidth "$screenshot" | awk '/pixelWidth:/ {print $2}')
