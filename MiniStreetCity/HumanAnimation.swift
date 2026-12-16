@@ -74,6 +74,12 @@ final class HumanAnimation {
         playback?.time = TimeInterval(time)
     }
 
+    func resetForMission() {
+        playback?.stop()
+        playback = nil
+        pose = nil
+    }
+
     private static func animatedEntity(in entity: Entity) -> Entity? {
         if !entity.availableAnimations.isEmpty { return entity }
         for child in entity.children {

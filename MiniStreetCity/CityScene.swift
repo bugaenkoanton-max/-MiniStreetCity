@@ -766,8 +766,9 @@ final class CityScene {
         flightPitch = 0
         tankKick = 0
         activeVisualVehicle = nil
-        actor.resetPlacement()
-        companions.values.forEach { $0.resetPlacement() }
+        recoil = 0
+        actor.resetForMission()
+        companions.values.forEach { $0.resetForMission() }
         cameraFocus = nil
         cameraClearFraction = nil
         cameraLastAltitude = nil
@@ -1266,6 +1267,11 @@ private final class Figure {
         boarding = nil
         doorOpenness = 0
         placementBlend = 0
+    }
+
+    func resetForMission() {
+        resetPlacement()
+        human?.resetForMission()
     }
 
     private enum PhotoLook { case danya, roma, tolik }
