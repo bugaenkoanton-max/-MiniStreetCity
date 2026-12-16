@@ -387,7 +387,10 @@ public struct GameState: Sendable {
         let doorSide = driverOnLeft ? -right : right
         let sideOffset = Self.carRadius + Self.playerRadius + 0.3
         let endOffset = driverOnLeft ? CityCarFootprint.halfLength + Self.playerRadius + 0.3 : sideOffset
-        for (direction, offset) in [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)] {
+        let normalOffsets = [(doorSide, sideOffset), (-doorSide, sideOffset), (facing, endOffset), (-facing, endOffset)]
+        let compactSide = CityCarFootprint.halfWidth + Self.playerRadius + 0.3
+        let compactOffsets = driverOnLeft ? [(doorSide, compactSide), (-doorSide, compactSide)] : []
+        for (direction, offset) in normalOffsets + compactOffsets {
             let position = vehicle.position + direction * offset
             if isClearForPlayer(at: position),
                !approachCrossesCharacter(from: vehicle.position, to: position),

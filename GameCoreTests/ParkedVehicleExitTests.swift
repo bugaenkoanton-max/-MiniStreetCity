@@ -61,4 +61,19 @@ final class ParkedVehicleExitTests: XCTestCase {
         XCTAssertNil(s.drivenVehicle)
         XCTAssertEqual(s.player.position.x, -2.57, accuracy: 0.001)
     }
+
+    func testPrimaryCarCanExitIntoAUsableNarrowGap() {
+        var s = GameState()
+        s.car.position = [114, 0]
+        s.car.yaw = 0
+        s.ferrari.position = [110, 0]
+        s.player.position = s.car.position
+        s.drivenVehicle = .cityCar
+        s.enemies = [EnemyState(id: 0, position: [114, -3.2]),
+                     EnemyState(id: 1, position: [114, 3.2])]
+        XCTAssertTrue(s.canExitCar)
+        s.update(deltaTime: 0.001, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertNil(s.drivenVehicle)
+        XCTAssertEqual(s.player.position.x, 112.32, accuracy: 0.001)
+    }
 }

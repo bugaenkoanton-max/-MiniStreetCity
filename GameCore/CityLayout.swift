@@ -135,7 +135,7 @@ public struct CityLayout: Sendable {
 }
 
 struct CityCarFootprint {
-    private static let halfWidth: Float = 0.96
+    static let halfWidth: Float = 0.96
     static let halfLength: Float = 2.39
 
     let center: SIMD2<Float>
