@@ -459,6 +459,8 @@ final class GameViewController: UIViewController {
     }
 
     private func restart() {
+        // The next frame interval can include time from the previous mission.
+        resetClock = true
         gameAudio.resetMission()
         hud.resetInput()
         game = GameState(bossMissionEnabled: true)
