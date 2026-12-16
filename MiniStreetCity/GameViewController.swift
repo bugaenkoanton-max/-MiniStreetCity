@@ -41,7 +41,8 @@ final class GameViewController: UIViewController {
     private var frameTiming = SessionFrameTiming()
     private var sceneSetupMilliseconds = 0
     private var purchaseMessageTime: Float = 0
-    private var blasterMenuOpen = false
+    private var blasterMenuID: UUID?
+    private var blasterMenuOpen: Bool { blasterMenuID != nil }
 
 #if DEBUG && targetEnvironment(simulator)
     private enum CaptureStage: String {
@@ -201,7 +202,8 @@ final class GameViewController: UIViewController {
 
     private func openBlasterShop() {
         guard !blasterMenuOpen, presentedViewController == nil, game.isNearWeaponShop else { return }
-        blasterMenuOpen = true
+        let menuID = UUID()
+        blasterMenuID = menuID
         hud.resetInput()
         gameAudio.stop()
         let alert = UIAlertController(title: "Бластеры", message: "Выберите экипировку против Годзиллы. Баланс: $\(game.money)", preferredStyle: .alert)
@@ -210,18 +212,20 @@ final class GameViewController: UIViewController {
             let title = game.selectedBlaster == blaster ? "\(blaster.displayName) · выбран" :
                 "\(blaster.displayName) · \(owned ? "в наличии" : "$\(blaster.price)")"
             let action = UIAlertAction(title: title, style: .default) { [weak self] _ in
-                guard let self else { return }
-                if self.game.selectBlaster(blaster) { self.purchaseMessageTime = 2.2 }
-                self.blasterMenuOpen = false
+                guard let self, self.blasterMenuID == menuID else { return }
+                self.blasterMenuID = nil
                 self.resetClock = true
+                guard self.active else { return }
+                if self.game.selectBlaster(blaster) { self.purchaseMessageTime = 2.2 }
                 self.refreshHUD()
             }
             action.isEnabled = game.canSelectBlaster(blaster)
             alert.addAction(action)
         }
         alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel) { [weak self] _ in
-            self?.blasterMenuOpen = false
-            self?.resetClock = true
+            guard let self, self.blasterMenuID == menuID else { return }
+            self.blasterMenuID = nil
+            self.resetClock = true
         })
         present(alert, animated: true)
     }
