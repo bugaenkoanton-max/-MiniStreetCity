@@ -1,9 +1,12 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-12
+Updated: 2026-12-16
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
 **Current source revision** 0.9.4 (89) adds pedestrian contact and recovery. The car stops, and the pedestrian either flinches or drops to one knee, stands up and retreats. IPA packaging is deferred at the owner's request.
+
+
+**Canonical checkpoint · 2026-12-16:** Localized damage is now reconciled against the canonical realitykit-realism-0.6.0 baseline a15ddbd3: hits mark their own front, rear or side zone, glancing contacts apply side scuffs, and impact particles follow the contact side. No character or vehicle assets changed. Linux: 18 focused damage tests, 121 Debug and 120 Release total. Three changed presentation files pass Swift parsing, not Xcode or device validation. The public simulator workflow now has a manual, artifact-free standard macOS job; no signing or IPA packaging is part of that job. Next: run this exact candidate in Xcode and the iPhone simulator, then fix only verified findings.
 
 | Stage | Local estimate | Remaining work |
 |---|---:|---|

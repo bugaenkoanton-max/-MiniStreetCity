@@ -81,6 +81,39 @@ public struct CityLayout: Sendable {
         return distance
     }
 
+    /// Damage-only contact normal for street cars with the circular footprint.
+    /// Use the nearest point of the same building rectangle checked by isClear.
+    func circularBuildingImpact(at position: SIMD2<Float>, radius: Float) -> SIMD2<Float>? {
+        var direction: SIMD2<Float>?
+        var leastDepth: Float = .infinity
+        for lot in buildings {
+            let fromCenter = position - lot.position
+            let halfSize = lot.size / 2
+            let nearest = SIMD2(
+                max(-halfSize.x, min(halfSize.x, fromCenter.x)),
+                max(-halfSize.y, min(halfSize.y, fromCenter.y))
+            )
+            let offset = nearest - fromCenter
+            let square = dot(offset, offset)
+            guard square < radius * radius else { continue }
+            let distance = sqrt(square)
+            let depth = radius - distance
+            guard depth < leastDepth else { continue }
+
+            if distance > 0.00001 {
+                direction = offset / distance
+            } else {
+                // Starting on or inside a face: use the inward normal of the nearest face.
+                let gap = halfSize - SIMD2(abs(fromCenter.x), abs(fromCenter.y))
+                direction = gap.x <= gap.y
+                    ? [fromCenter.x < 0 ? 1 : -1, 0]
+                    : [0, fromCenter.y < 0 ? 1 : -1]
+            }
+            leastDepth = depth
+        }
+        return direction
+    }
+
     func isClear(at position: SIMD2<Float>, radius: Float) -> Bool {
         guard abs(position.x) + radius <= halfExtent, abs(position.y) + radius <= halfExtent else { return false }
 
@@ -118,19 +151,51 @@ struct CityCarFootprint {
     func isClear(in layout: CityLayout) -> Bool {
         guard abs(center.x) + bounds.x <= layout.halfExtent,
               abs(center.y) + bounds.y <= layout.halfExtent else { return false }
+        return !layout.buildings.contains { contact(with: $0) != nil }
+    }
 
-        return !layout.buildings.contains { building in
-            let offset = building.position - center
-            let halfSize = building.size / 2
-            guard abs(offset.x) < bounds.x + halfSize.x,
-                  abs(offset.y) < bounds.y + halfSize.y else { return false }
-
-            // Project the building onto the two car axes for the full overlap test.
-            let alongLength = abs(front.x) * halfSize.x + abs(front.y) * halfSize.y
-            let acrossWidth = abs(right.x) * halfSize.x + abs(right.y) * halfSize.y
-            return abs(dot(offset, front)) < Self.halfLength + alongLength &&
-                abs(dot(offset, right)) < Self.halfWidth + acrossWidth
+    /// Approximate direction into the contacted building, using the least-depth
+    /// axis of the same rectangle overlap test that constrains driving.
+    func buildingImpact(in layout: CityLayout) -> SIMD2<Float>? {
+        var closest: (depth: Float, direction: SIMD2<Float>)?
+        for building in layout.buildings {
+            guard let overlap = contact(with: building), overlap.depth < (closest?.depth ?? .infinity) else {
+                continue
+            }
+            closest = overlap
         }
+        return closest?.direction
+    }
+
+    private func contact(with building: BuildingLot) -> (depth: Float, direction: SIMD2<Float>)? {
+        let offset = building.position - center
+        let halfSize = building.size / 2
+        let x = bounds.x + halfSize.x - abs(offset.x)
+        let z = bounds.y + halfSize.y - abs(offset.y)
+        guard x > 0, z > 0 else { return nil }
+
+        let alongLength = abs(front.x) * halfSize.x + abs(front.y) * halfSize.y
+        let acrossWidth = abs(right.x) * halfSize.x + abs(right.y) * halfSize.y
+        let along = dot(offset, front), across = dot(offset, right)
+        let end = Self.halfLength + alongLength - abs(along)
+        let side = Self.halfWidth + acrossWidth - abs(across)
+        guard end > 0, side > 0 else { return nil }
+
+        var depth = x
+        var direction = SIMD2<Float>(offset.x < 0 ? -1 : 1, 0)
+        if z < depth {
+            depth = z
+            direction = SIMD2<Float>(0, offset.y < 0 ? -1 : 1)
+        }
+        if end < depth {
+            depth = end
+            direction = along < 0 ? -front : front
+        }
+        if side < depth {
+            depth = side
+            direction = across < 0 ? -right : right
+        }
+        return (depth, direction)
     }
 
     func overlaps(circleAt position: SIMD2<Float>, radius: Float) -> Bool {

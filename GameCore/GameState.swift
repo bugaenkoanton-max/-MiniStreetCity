@@ -14,6 +14,7 @@ public struct CarState: Sendable {
     public internal(set) var altitude: Float = 0
     public internal(set) var verticalSpeed: Float = 0
     public internal(set) var condition: Int = 100
+    public internal(set) var damagePanels = VehicleDamage.Panels()
     /// Front-wheel angle in radians, positive to the driver's right.
     public internal(set) var steeringAngle: Float = 0
 }
@@ -334,8 +335,11 @@ public struct GameState: Sendable {
         player.health -= damage
         if let id = drivenVehicle {
             var damagedVehicle = vehicle(id)
+            let impactDamage = directStrike ? 15 : 6
             damagedVehicle.condition = VehicleDamage.afterImpact(condition:damagedVehicle.condition,
-                damage:directStrike ? 15 : 6)
+                damage:impactDamage)
+            damagedVehicle.damagePanels.record(impactDamage, toward: mission.position - damagedVehicle.position,
+                                               yaw: damagedVehicle.yaw)
             updateVehicle(id,to:damagedVehicle)
         }
         damageCooldown = 1.5
@@ -440,8 +444,27 @@ public struct GameState: Sendable {
                 crowd.alertContact(at: nextPosition, yaw: nextYaw, primary: id == .cityCar,
                                    speed: travelSpeed, course: course)
             } else if bossMission != nil {
-                let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank)
+                // Use the surface actually contacted by the street car.
+                // Keep the leading-end fallback for unclassified contacts.
+                var contact: SIMD2<Float>?
+                if id == .cityCar {
+                    let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
+                    if let building = body.buildingImpact(in: layout) {
+                        contact = building
+                    } else if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
+                        contact = body.contactNormal(at: obstacle)
+                    }
+                } else if id != .tank {
+                    contact = layout.circularBuildingImpact(at: nextPosition, radius: Self.carRadius)
+                        ?? circularCarImpact(at: nextPosition, except: id)
+                }
+                let direction = forward(course) * (travelSpeed < 0 ? -1 : 1)
+                let alignment = contact.map { dot(direction, $0) } ?? 1
+                let severity = VehicleDamage.collisionDamage(speed: travelSpeed, armored: id == .tank,
+                                                             surfaceAlignment: alignment)
                 current.condition = VehicleDamage.afterImpact(condition: current.condition, damage: severity)
+                current.damagePanels.record(severity, toward: contact ?? (nextPosition - current.position),
+                                            yaw: nextYaw)
             }
             // At the next substep the car starts from rest, so holding the
             // joystick against a wall cannot repeatedly apply a full-speed impact.
@@ -455,12 +478,49 @@ public struct GameState: Sendable {
     private func canDrive(_ id: VehicleID, to position: SIMD2<Float>, yaw: Float) -> Bool {
         if id == .cityCar {
             let body = CityCarFootprint(center: position, yaw: yaw)
-            return body.isClear(in: layout) && VehicleID.allCases.allSatisfy { otherID in
-                otherID == id || !body.overlaps(circleAt: vehicle(otherID).position, radius: Self.carRadius)
-            }
+            return body.isClear(in: layout) && primaryCarOverlappingVehicle(body) == nil
         }
         return layout.isClear(at: position, radius: Self.carRadius) &&
             isClearOfCars(at: position, radius: Self.carRadius, except: id)
+    }
+
+    private func primaryCarOverlappingVehicle(_ body: CityCarFootprint) -> SIMD2<Float>? {
+        var nearest: SIMD2<Float>?
+        var bestDistance: Float = .infinity
+        for otherID in VehicleID.allCases where otherID != .cityCar {
+            let position = vehicle(otherID).position
+            guard body.overlaps(circleAt: position, radius: Self.carRadius) else { continue }
+            let offset = position - body.center
+            let distance = dot(offset, offset)
+            if distance < bestDistance {
+                bestDistance = distance
+                nearest = position
+            }
+        }
+        return nearest
+    }
+
+    /// Damage-only direction into a vehicle already blocking the proposed move.
+    private func circularCarImpact(at position: SIMD2<Float>, except id: VehicleID) -> SIMD2<Float>? {
+        var closestDistance: Float = .infinity
+        var contact: SIMD2<Float>?
+        for otherID in VehicleID.allCases where otherID != id {
+            let other = vehicle(otherID)
+            let offset = other.position - position
+            let distance = length(offset)
+            guard distance < closestDistance else { continue }
+            if otherID == .cityCar {
+                let body = CityCarFootprint(center: other.position, yaw: other.yaw)
+                guard body.overlaps(circleAt: position, radius: Self.carRadius) else { continue }
+                // The rectangle returns its outward normal; the damage model wants inward.
+                contact = -body.contactNormal(at: position)
+            } else {
+                guard distance > 0.00001, distance < 2 * Self.carRadius else { continue }
+                contact = offset / distance
+            }
+            closestDistance = distance
+        }
+        return contact
     }
 
     private mutating func updateVehicle(_ id: VehicleID, to state: CarState) {

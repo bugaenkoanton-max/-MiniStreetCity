@@ -347,7 +347,8 @@ final class GameViewController: UIViewController {
             guard captureElapsed >= 0.95 else { return }
             let isDrivingJeep = game.drivenVehicle == vehicle && abs(game.vehicle(vehicle).speed) > 1
             if (stage != .monsterJeep || isDrivingJeep) && city.captureWheelsRolling(vehicle, asset: stage.streetAssetName) {
-                let restored = city.captureStreetDamageCycle(vehicle, condition: game.vehicle(vehicle).condition)
+                let state = game.vehicle(vehicle)
+                let restored = city.captureStreetDamageCycle(vehicle, condition: state.condition, panels: state.damagePanels)
                 message = restored ? "ready \(stage.rawValue) rollingWheels=4 damageCycle=true" : "failed \(stage.rawValue) damage cycle"
             } else {
                 guard captureElapsed >= 8 else { return }

@@ -70,7 +70,7 @@ final class CityScene {
     }
     private var damageSmoke: [DamageSmoke] = []
     private var nextVehicleSmoke: [VehicleID: Float] = [:]
-    private var vehicleCondition: [VehicleID: Int] = [:]
+    private var lastVehicleDamage: [VehicleID: (condition: Int, panels: VehicleDamage.Panels)] = [:]
     private var vehicleDamageArt: [VehicleID: VehicleDamageArt] = [:]
     private var time: Float = 0
     private lazy var rex = CityExtras.rex()
@@ -550,13 +550,13 @@ final class CityScene {
 
     /// Simulator fixture: exercise the imported cosmetic hierarchy and restore
     /// the current condition before the next frame is displayed.
-    func captureStreetDamageCycle(_ id: VehicleID, condition: Int) -> Bool {
+    func captureStreetDamageCycle(_ id: VehicleID, condition: Int, panels: VehicleDamage.Panels) -> Bool {
         guard let car = vehicles[id], let art = vehicleDamageArt[id],
               let scuffs = car.findEntity(named: "damage-scuffs"),
               let cracks = car.findEntity(named: "damage-cracks"),
               let front = car.findEntity(named: "damage-bumper-front"),
               let rear = car.findEntity(named: "damage-bumper-rear") else { return false }
-        defer { art.apply(condition: condition) }
+        defer { art.apply(condition: condition, panels: panels) }
         art.apply(condition: 100)
         let frontRest = front.position
         let rearRest = rear.position
@@ -566,8 +566,43 @@ final class CityScene {
         art.apply(condition: 20)
         guard scuffs.isEnabled && cracks.isEnabled,
               front.position.z > frontRest.z, rear.position.z < rearRest.z else { return false }
+        var frontOnly = VehicleDamage.Panels()
+        frontOnly.record(70, toward: [0,-1], yaw: 0)
+        art.apply(condition: 20, panels: frontOnly)
+        guard front.position.z > frontRest.z, rear.position == rearRest else { return false }
+        var rearOnly = VehicleDamage.Panels()
+        rearOnly.record(70, toward: [0,1], yaw: 0)
+        art.apply(condition: 20, panels: rearOnly)
+        guard front.position == frontRest, rear.position.z < rearRest.z else { return false }
         art.apply(condition: 100)
-        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest && rear.position == rearRest
+        return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
+            rear.position == rearRest && captureSplitScuffCycle()
+    }
+
+    private func captureSplitScuffCycle() -> Bool {
+        let car = Entity()
+        VehicleDamageArt.addScuffs(to: car, x: 0.8, y: 0.6)
+        guard let group = car.findEntity(named: "damage-scuffs"),
+              let left = group.findEntity(named: "damage-scuffs-left"),
+              let right = group.findEntity(named: "damage-scuffs-right"),
+              left.children.count == 5, right.children.count == 5 else { return false }
+        let art = VehicleDamageArt(root: car)
+        art.apply(condition: 75)
+        guard group.isEnabled && left.isEnabled && right.isEnabled else { return false }
+        var frontOnly = VehicleDamage.Panels()
+        frontOnly.record(25, toward: [0,-1], yaw: 0)
+        art.apply(condition: 75, panels: frontOnly)
+        guard !group.isEnabled && !left.isEnabled && !right.isEnabled else { return false }
+        var leftOnly = VehicleDamage.Panels()
+        leftOnly.record(25, toward: [-1,0], yaw: 0)
+        art.apply(condition: 75, panels: leftOnly)
+        guard group.isEnabled && left.isEnabled && !right.isEnabled else { return false }
+        var rightOnly = VehicleDamage.Panels()
+        rightOnly.record(25, toward: [1,0], yaw: 0)
+        art.apply(condition: 75, panels: rightOnly)
+        guard group.isEnabled && !left.isEnabled && right.isEnabled else { return false }
+        art.apply(condition: 100, panels: .init())
+        return !group.isEnabled && !left.isEnabled && !right.isEnabled
     }
 
     func inspectCar(_ id: VehicleID, yaw: Float, pitch: Float) {
@@ -597,14 +632,18 @@ final class CityScene {
     // Bounded, deliberately lightweight visual placeholders; no permanent mesh edits.
     private func updateVehicleDamage(id: VehicleID, vehicle: CarState, entity: Entity,
                                      focus: SIMD2<Float>, delta: Float) {
-        let previous = vehicleCondition[id] ?? 100
-        vehicleCondition[id] = vehicle.condition
-        vehicleDamageArt[id]?.apply(condition: vehicle.condition)
+        let previous = lastVehicleDamage[id] ?? (condition: 100, panels: VehicleDamage.Panels())
+        lastVehicleDamage[id] = (vehicle.condition, vehicle.damagePanels)
+        vehicleDamageArt[id]?.apply(condition: vehicle.condition, panels: vehicle.damagePanels)
         guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
-        if vehicle.condition < previous, effects.count < 28 {
-            let front = entity.orientation.act(SIMD3<Float>(0,0,-1.65))
+        if vehicle.condition < previous.condition, effects.count < 28 {
+            let panel = vehicle.damagePanels.impactEffectPanel(since: previous.panels)
+            let width: Float = id == .monsterJeep ? 1.50 : 1.0
+            let local = VehicleDamage.impactEffectOffset(panel, halfWidth: width, halfLength: 1.65,
+                                                         height: id == .monsterJeep && panel != nil ? 1.40 : 0.62)
+            let horizontal = entity.orientation.act(SIMD3<Float>(local.x, 0, local.z))
             let puff = CityArt.sphere(radius: 0.16, color: 0x9C9589)
-            puff.position = entity.position + front + [0,0.62,0]
+            puff.position = entity.position + horizontal + [0,local.y,0]
             addEffect(puff, for: 0.16)
         }
         guard let interval = VehicleDamage.smokeInterval(condition: vehicle.condition),
@@ -699,7 +738,7 @@ final class CityScene {
         damageSmoke.forEach { $0.entity.removeFromParent() }
         damageSmoke.removeAll()
         nextVehicleSmoke.removeAll()
-        vehicleCondition.removeAll()
+        lastVehicleDamage.removeAll()
         vehicleDamageArt.values.forEach { $0.apply(condition: 100) }
         lastPlayerPosition = nil
         lastCarPosition = nil

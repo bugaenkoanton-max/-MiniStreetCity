@@ -30,7 +30,7 @@ concurrency:
 
 jobs:
   prepare-characters:
-    if: github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
+    if: github.event.repository.private == true && github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -58,7 +58,7 @@ jobs:
   ios:
     name: Test and package for iPhone
     needs: prepare-characters
-    if: "!cancelled() && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
+    if: "!cancelled() && github.event.repository.private == true && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -231,7 +231,7 @@ jobs:
 
   release:
     name: Publish standalone IPA
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event.repository.private == true && startsWith(github.ref, 'refs/tags/v')
     needs: ios
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -260,3 +260,37 @@ jobs:
           gh release create "$TAG" "$asset" --verify-tag \
             --title "Mini Street City $version" \
             --notes "Неподписанный IPA для установки через AltStore Classic или AltServer."
+
+  simulator:
+    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0'
+    permissions:
+      contents: read
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check simulator candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$(mktemp -d "${RUNNER_TEMP:?}/ministreetcity.XXXXXX")"
+          trap 'rm -rf "$root"' EXIT
+          [[ "$(git rev-parse HEAD)" == "${GITHUB_SHA:?}" ]]
+          stage=toolchain
+          check() {
+            if ! "$@" > "$root/diagnostics.log" 2>&1; then
+              printf 'Simulator acceptance failed: %s\n' "$stage" >&2
+              return 1
+            fi
+          }
+          check xcodebuild -version
+          stage=core-tests
+          check swift test --scratch-path "$root/core"
+          stage=xcode-simulator-build
+          check xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/simulator" CODE_SIGNING_ALLOWED=NO build
+          stage=scenario-capture
+          app="$root/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
+          check bash Tools/capture-gameplay.sh "$app" "$root/gameplay" all
+          printf 'Core tests, simulator build and simulator capture scenarios passed.\n'
