@@ -8,7 +8,9 @@ final class GameAudio {
     private enum Voice: CaseIterable { case road, heavy, rotor, pulse, impact, roar, collapse }
     private var players: [Voice: AVAudioPlayer] = [:]
     private var sessionConfigured = false
+    private static let retryInterval: Float = 2
     private var attemptedPreparation = false
+    private var preparationRetryDelay: Float = 0
     private var wasPlaying = true
     private var current: Voice?
     private var bossSerial=0
@@ -17,9 +19,14 @@ final class GameAudio {
     private var roarCooldown:Float=0
 
     private func prepare() -> Bool {
-        // One lazy attempt per gameplay interval, shared by loops and effects.
-        guard !attemptedPreparation else { return sessionConfigured }
+        // Retry interrupted preparation during play without rebuilding healthy players
+        // or hitting AVFoundation on every frame.
+        let missingPlayers = players.count < Voice.allCases.count
+        guard !attemptedPreparation || (missingPlayers && preparationRetryDelay == 0) else {
+            return sessionConfigured
+        }
         attemptedPreparation = true
+        preparationRetryDelay = Self.retryInterval
         if !sessionConfigured {
             do {
                 // Respect the silent switch and other applications' playback.
@@ -42,11 +49,20 @@ final class GameAudio {
 
     private func allowRetry() {
         attemptedPreparation = false
+        preparationRetryDelay = 0
+    }
+
+    private func invalidate(_ voice: Voice) {
+        players[voice] = nil
+        preparationRetryDelay = Self.retryInterval
     }
 
     func update(vehicle: VehicleID?, speed: Float, altitude: Float, playing: Bool, delta: Float) {
         // Walking also stops the engine loop, but does not start a new gameplay interval.
         if playing && !wasPlaying { allowRetry() }
+        if playing && delta.isFinite && delta > 0 && preparationRetryDelay > 0 {
+            preparationRetryDelay = max(0, preparationRetryDelay - delta)
+        }
         wasPlaying = playing
         guard playing, let vehicle else { stopLoop(); return }
         guard prepare() else { return }
@@ -56,7 +72,7 @@ final class GameAudio {
             guard let player = players[voice] else { return }
             player.volume = 0
             guard player.play() else {
-                players[voice] = nil
+                invalidate(voice)
                 return
             }
             current = voice
@@ -81,7 +97,7 @@ final class GameAudio {
         player.rate = rate
         player.volume = volume
         guard player.play() else {
-            players[voice] = nil
+            invalidate(voice)
             return false
         }
         return true
