@@ -361,6 +361,56 @@ jobs:
           crash = set()
           signals = {"SIGABRT", "SIGBUS", "SIGILL", "SIGKILL", "SIGSEGV", "SIGTRAP"}
           namespaces = {"DYLD", "JETSAM", "FRONTBOARD", "RUNNINGBOARD", "WATCHDOG", "CODESIGNING"}
+          crash_frames = set()
+          # Print only fixed labels, never crash messages, paths, symbols, or addresses.
+          frame_rules = (
+              ("swift-fatal", ("_assertionFailure", "swift_reportFatalError", "swift_unexpectedError")),
+              ("swift-exclusive-access", ("swift_beginAccess", "swift::runtime::AccessSet")),
+              ("objc-exception", ("objc_exception_throw", "objc_terminate")),
+              ("cpp-exception", ("__cxa_throw", "__cxa_terminate")),
+              ("malloc-assertion", ("malloc_report", "malloc_zone_error")),
+              ("dispatch-assertion", ("_dispatch_assert_queue_fail", "__DISPATCH_WAIT_FOR_QUEUE__")),
+          )
+          image_rules = (
+              ("realitykit", ("RealityKit", "RealityFoundation", "RealitySimulation", "RealityRendering", "USDKit")),
+              ("metal", ("Metal", "MetalKit", "AGXMetal", "SimMetalHost", "MetalTools")),
+              ("spatial-audio", ("AVFAudio", "AudioToolbox", "CoreAudio")),
+              ("physics", ("PhysicsKit", "PhysX")),
+              ("game", ("MiniStreetCity", "MiniStreetCity.debug.dylib")),
+          )
+          def classify_frames(report):
+              images = report.get("usedImages")
+              images = images if isinstance(images, list) else []
+              threads = report.get("threads")
+              threads = threads if isinstance(threads, list) else []
+              candidate = report.get("faultingThread")
+              framesets = []
+              if type(candidate) is int and 0 <= candidate < len(threads) and isinstance(threads[candidate], dict):
+                  framesets.append(threads[candidate].get("frames"))
+              else:
+                  framesets.extend(t.get("frames") for t in threads
+                                   if isinstance(t, dict) and t.get("triggered") is True)
+              if isinstance(report.get("lastExceptionBacktrace"), list) and report["lastExceptionBacktrace"]:
+                  framesets.append(report["lastExceptionBacktrace"])
+                  crash_frames.add("language-exception")
+              for frames in framesets:
+                  if not isinstance(frames, list):
+                      continue
+                  for frame in frames[:24]:
+                      if not isinstance(frame, dict):
+                          continue
+                      symbol = frame.get("symbol")
+                      if isinstance(symbol, str):
+                          for label, terms in frame_rules:
+                              if any(term in symbol for term in terms):
+                                  crash_frames.add(label)
+                      index = frame.get("imageIndex")
+                      if type(index) is int and 0 <= index < len(images) and isinstance(images[index], dict):
+                          name = images[index].get("name")
+                          if isinstance(name, str):
+                              for label, names in image_rules:
+                                  if name in names:
+                                      crash_frames.add(label)
           if flags & {"app-exited", "launch-rejected"} or receipt == "missing":
               for path in sorted(Path(output).glob("MiniStreetCity*.ips"))[-4:]:
                   try:
@@ -373,6 +423,7 @@ jobs:
                       report = json.loads(remainder) if remainder else head
                       if not isinstance(report, dict) or report.get("procName") != "MiniStreetCity":
                           continue
+                      classify_frames(report)
                       detail = report.get("exception")
                       termination = report.get("termination")
                       if isinstance(detail, dict) and detail.get("signal") in signals:
@@ -382,6 +433,7 @@ jobs:
                   except (OSError, ValueError, TypeError):
                       continue
           print("Simulator exit categories:", ",".join(sorted(crash)) or "none", flush=True)
+          print("Simulator faulting stack categories:", ",".join(sorted(crash_frames)) or "none", flush=True)
           print("Simulator last started fixture:", last or "none (setup)", flush=True)
           print("Simulator receipt:", receipt, flush=True)
           print("Simulator status flags:", ",".join(sorted(flags)) or "none", flush=True)
