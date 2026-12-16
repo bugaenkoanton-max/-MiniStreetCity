@@ -106,7 +106,9 @@ final class GameAudio {
         let attenuation=max(0,1-distance/95)
         guard attenuation>0.02 else { return }
         if destroyed { playEffect(.collapse, volume: 0.28 * attenuation) }
-        if (attack || mission.warningPosition != nil), roarCooldown <= 0,
+        // Keep the final strike, but don't replay a warning frozen on the result screen.
+        let warning = wasPlaying && mission.warningPosition != nil
+        if (attack || warning), roarCooldown <= 0,
            playEffect(.roar, rate: 0.95, volume: 0.35 * attenuation) {
             roarCooldown=3.2
         }

@@ -180,6 +180,42 @@ import Foundation
         check(recovered.count == 1, "effect did not recover on foot")
         print("effect: failed player calls=\(pulse.plays), active replacements=\(recovered.count)")
     }
+    static func missionEnd() {
+        session.reset()
+        let audio = GameAudio()
+        var mission = BossMission()
+        mission.attackSerial = 0
+        mission.warningPosition = .zero
+        func frame(playing: Bool) {
+            audio.update(vehicle: nil, speed: 0, altitude: 0, playing: playing)
+            audio.updateBoss(mission, listener: .zero, delta: 0.05)
+        }
+        frame(playing: true)
+        guard let roar = AVAudioPlayer.created.first(where: { $0.data.count == 75014 }) else {
+            check(false, "missing roar")
+            return
+        }
+        check(roar.plays == 1, "first warning on foot")
+        // A win or timeout can freeze the warning across several cooldowns.
+        for _ in 0..<150 { frame(playing: false) }
+        print("mission end: warning replays=\(roar.plays - 1)")
+        check(roar.plays == 1, "repeated warning after mission end")
+        let beforeRestart = roar.plays
+        audio.resetMission()
+        frame(playing: true)
+        check(roar.plays == beforeRestart + 1, "first warning after restart")
+
+        // A new strike can destroy the last building on the first non-playing frame.
+        audio.resetMission()
+        mission.warningPosition = nil
+        frame(playing: true)
+        let beforeStrike = roar.plays
+        mission.attackSerial += 1
+        mission.standingCount = 0
+        frame(playing: false)
+        let collapse = AVAudioPlayer.created.first { $0.data.count == 41938 }
+        check(roar.plays == beforeStrike + 1 && collapse?.plays == 1, "lost final strike or collapse")
+    }
     static func profile() {
         session.reset()
         let audio = GameAudio()
@@ -220,6 +256,7 @@ import Foundation
         gameplayReturn()
         playerRecovery()
         effectRecovery()
+        missionEnd()
         profile()
         print("GameAudio Swift doubles: \(failures) failure(s)")
         if failures != 0 { exit(1) }
