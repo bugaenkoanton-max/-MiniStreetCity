@@ -1,22 +1,27 @@
 import Foundation
 
 /// Scene callback timing, not GPU or display presentation timing.
-/// Bounded 5 ms histogram; samples above 500 ms share the last bucket.
+/// 0.1 ms buckets through 50 ms, then 5 ms buckets through 500 ms.
+/// Keep precise refresh-rate budgets without expanding the long-stall tail.
 public struct FrameTiming: Sendable {
-    private var histogram = Array(repeating: 0, count: 101)
+    private static let preciseBins = 500
+    private static let overflowBin = 591
+    private var histogram = Array(repeating: 0, count: overflowBin + 1)
     public private(set) var count = 0
     public private(set) var seconds: Double = 0
     private var roundingError: Double = 0
     public private(set) var maximumMilliseconds: Double = 0
     public var averageFPS: Double { seconds > 0 ? Double(count) / seconds : 0 }
-    public var p95UpperMilliseconds: Int {
+    public var p95UpperMilliseconds: Double {
         guard count > 0 else { return 0 }
         let target = Int(ceil(Double(count) * 0.95))
         var sum = 0
         for (index, value) in histogram.enumerated() {
             sum += value
             if sum >= target {
-                return index == 100 ? Int(ceil(maximumMilliseconds)) : (index + 1) * 5
+                if index <= Self.preciseBins { return Double(index) / 10 }
+                if index == Self.overflowBin { return ceil(maximumMilliseconds * 10) / 10 }
+                return 50 + Double(index - Self.preciseBins) * 5
             }
         }
         return 0
@@ -32,7 +37,11 @@ public struct FrameTiming: Sendable {
         roundingError = (sum - seconds) - adjusted
         seconds = sum
         maximumMilliseconds = max(maximumMilliseconds, ms)
-        histogram[min(100,Int(ms / 5))] += 1
+        let bucket: Int
+        if ms <= 50 { bucket = Int(ceil(ms * 10)) }
+        else if ms <= 500 { bucket = Self.preciseBins + Int(ceil((ms - 50) / 5)) }
+        else { bucket = Self.overflowBin }
+        histogram[bucket] += 1
     }
 }
 

@@ -11,7 +11,7 @@ final class FrameTimingTests: XCTestCase {
         for _ in 0..<60 { timing.record(seconds: 1.0/60) }
         XCTAssertEqual(timing.count, 60)
         XCTAssertEqual(timing.averageFPS, 60, accuracy: 0.001)
-        XCTAssertEqual(timing.p95UpperMilliseconds, 20)
+        XCTAssertEqual(timing.p95UpperMilliseconds, 16.7)
     }
 
     func testSessionSeparatesStartupWithoutHidingLaterStalls() {
@@ -51,10 +51,24 @@ final class FrameTimingTests: XCTestCase {
         var timing = FrameTiming()
         for _ in 0..<94 { timing.record(seconds: 0.016) }
         for _ in 0..<6 { timing.record(seconds: 0.060) }
-        XCTAssertEqual(timing.p95UpperMilliseconds, 65)
+        XCTAssertEqual(timing.p95UpperMilliseconds, 60)
         XCTAssertLessThan(timing.averageFPS, 60)
         timing = FrameTiming()
         timing.record(seconds: 0.73)
         XCTAssertEqual(timing.p95UpperMilliseconds,730)
+    }
+}
+
+extension FrameTimingTests {
+    func testTailSeparatesAStableSixtyHertzFrameFromAMissedBudget() {
+        var smooth = FrameTiming()
+        var delayed = FrameTiming()
+        for _ in 0..<120 {
+            smooth.record(seconds: 1.0 / 60)
+            delayed.record(seconds: 0.019)
+        }
+        XCTAssertEqual(smooth.p95UpperMilliseconds, 16.7)
+        XCTAssertEqual(delayed.p95UpperMilliseconds, 19)
+        XCTAssertGreaterThan(delayed.p95UpperMilliseconds, smooth.p95UpperMilliseconds)
     }
 }

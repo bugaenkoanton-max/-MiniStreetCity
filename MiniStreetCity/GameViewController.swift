@@ -439,7 +439,7 @@ final class GameViewController: UIViewController {
             try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
             let receipt = documents.appendingPathComponent("ministreet-capture-ready.txt")
             let total=frameTiming.total, startup=frameTiming.startup, steady=frameTiming.steady
-            let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%d maxFrameMs=%.1f startupSamples=%d startupMaxMs=%.1f steadySamples=%d steadyFPS=%.1f steadyP95msUpper=%d steadyMaxMs=%.1f",
+            let timing = String(format:" callbackSamples=%d callbackFPS=%.1f p95msUpper=%.1f maxFrameMs=%.1f startupSamples=%d startupMaxMs=%.1f steadySamples=%d steadyFPS=%.1f steadyP95msUpper=%.1f steadyMaxMs=%.1f",
                 total.count,total.averageFPS,total.p95UpperMilliseconds,total.maximumMilliseconds,
                 startup.count,startup.maximumMilliseconds,steady.count,steady.averageFPS,steady.p95UpperMilliseconds,steady.maximumMilliseconds)
             let setup = " sceneSetupMs=\(sceneSetupMilliseconds) initPhases=\(city.startupProfile)"
