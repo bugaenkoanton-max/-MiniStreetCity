@@ -44,7 +44,7 @@ final class GameAudio {
         attemptedPreparation = false
     }
 
-    func update(vehicle: VehicleID?, speed: Float, altitude: Float, playing: Bool) {
+    func update(vehicle: VehicleID?, speed: Float, altitude: Float, playing: Bool, delta: Float) {
         // Walking also stops the engine loop, but does not start a new gameplay interval.
         if playing && !wasPlaying { allowRetry() }
         wasPlaying = playing
@@ -64,10 +64,12 @@ final class GameAudio {
         let motion = min(1, abs(speed) / 20)
         let flight = min(1, max(0, altitude) / 12)
         let targetRate: Float = voice == .rotor ? 0.86 + 0.14 * flight : 0.80 + 0.55 * motion
+        // Preserve the 60 Hz fade while keeping it consistent across frame rates.
+        let blend: Float = delta == 1 / 60 ? 0.12 : 1 - pow(0.88, delta * 60)
         if let player = players[voice] {
-            player.rate += (targetRate - player.rate) * 0.12
+            player.rate += (targetRate - player.rate) * blend
             let targetVolume: Float = voice == .rotor ? 0.20 + 0.08 * flight : 0.13 + 0.12 * motion
-            player.volume += (targetVolume - player.volume) * 0.12
+            player.volume += (targetVolume - player.volume) * blend
         }
     }
 

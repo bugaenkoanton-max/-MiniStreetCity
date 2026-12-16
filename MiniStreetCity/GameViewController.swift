@@ -318,7 +318,7 @@ final class GameViewController: UIViewController {
         city.show(events)
         gameAudio.update(vehicle: game.drivenVehicle, speed: game.activeCar?.speed ?? 0,
                          altitude: game.activeCar?.altitude ?? 0,
-                         playing: !game.isGameOver && !game.isVictory)
+                         playing: !game.isGameOver && !game.isVictory, delta: delta)
         gameAudio.play(events, vehicle: game.drivenVehicle)
         gameAudio.updateBoss(game.bossMission,listener:game.player.position,delta:delta)
         frameTiming.record(seconds: frameDuration)
