@@ -33,7 +33,7 @@ enum HelicopterFlight {
         let floor = minimumAltitude(at: state.position, layout: layout)
         // Never snap upward into flight because of a nearby obstacle. Only prevent descent
         // through a roof when already above it. A blocked landing retains a low hover.
-        let landingFloor = !landingClear && !moving ? max(floor, min(original.altitude, 3)) : floor
+        let landingFloor = !landingClear ? max(floor, min(original.altitude, 3)) : floor
         var nextAltitude = max(0, min(ceiling, original.altitude + state.verticalSpeed * dt))
         if nextAltitude < original.altitude {
             nextAltitude = max(nextAltitude, min(original.altitude, landingFloor))

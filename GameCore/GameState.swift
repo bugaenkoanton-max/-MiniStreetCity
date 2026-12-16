@@ -437,11 +437,11 @@ public struct GameState: Sendable {
     private mutating func drive(_ id: VehicleID, input: SIMD2<Float>, deltaTime: Float) {
         var current = vehicle(id)
         if id == .helicopter {
-            let landingClear = layout.isClear(at: current.position, radius: HelicopterFlight.clearanceRadius) &&
-                isClearOfCars(at: current.position, radius: HelicopterFlight.clearanceRadius, except: id) &&
-                !crowd.members.contains { length($0.position - current.position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius }
-            current = HelicopterFlight.advance(current, input: input, delta: deltaTime,
-                                               layout: layout, landingClear: landingClear)
+            current = Self.advanceHelicopter(current, input: input, delta: deltaTime, layout: layout) { position in
+                layout.isClear(at: position, radius: HelicopterFlight.clearanceRadius) &&
+                    isClearOfCars(at: position, radius: HelicopterFlight.clearanceRadius, except: id) &&
+                    !crowd.members.contains { length($0.position - position) < HelicopterFlight.clearanceRadius + PedestrianCrowd.radius }
+            }
             // Near ground level retain the existing vehicle collision constraint.
             if current.altitude < 3 && (!isClearOfCars(at: current.position, radius: Self.carRadius, except: id) ||
                 crowd.obstructs(current.position, yaw: current.yaw, primary: false)) {
@@ -519,6 +519,20 @@ public struct GameState: Sendable {
         updateVehicle(id, to: current)
         player.position = current.position
         player.yaw = current.yaw
+    }
+
+    static func advanceHelicopter(_ original: CarState, input: SIMD2<Float>, delta: Float,
+                                  layout: CityLayout, landingClear: (SIMD2<Float>) -> Bool) -> CarState {
+        let startIsClear = landingClear(original.position)
+        let proposed = HelicopterFlight.advance(original, input: input, delta: delta,
+                                                layout: layout, landingClear: startIsClear)
+        // The pad can become obstructed during the last step of inertial drift.
+        // Re-evaluate the descent using the landing envelope at the destination.
+        guard startIsClear, proposed.altitude < 3, proposed.altitude < original.altitude,
+              proposed.position != original.position,
+              !landingClear(proposed.position) else { return proposed }
+        return HelicopterFlight.advance(original, input: input, delta: delta,
+                                        layout: layout, landingClear: false)
     }
 
     private func canDrive(_ id: VehicleID, to position: SIMD2<Float>, yaw: Float) -> Bool {

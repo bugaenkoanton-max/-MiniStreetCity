@@ -16,6 +16,8 @@ Updated: 2026-12-16
 
 **Input and pedestrian rendering:** Codex integrated cancelling delayed touch actions across pause, shop and mission transitions; the source-backed component checks passed locally, not on a phone. Pedestrian rendering reuses one lookup per frame and skips unchanged visibility writes; dense, sparse, empty and repeat-pass comparisons preserved the prior render decisions. Total Linux gameplay suite: 138 Debug / 137 Release. No device FPS claim.
 
+**Helicopter landing:** During descent, actual touchdown is checked at the final spot, including when the aircraft drifts into an occupied pad. Both passive drift and active steering regressions pass, and a clear pad still permits a normal landing. Linux: 139 Debug and 138 Release. Real iOS validation remains pending.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |
