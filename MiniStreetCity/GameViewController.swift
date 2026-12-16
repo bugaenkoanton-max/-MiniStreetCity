@@ -125,7 +125,6 @@ final class GameViewController: UIViewController {
         active = false
         gameAudio.stop()
         hud.resetInput()
-        clearInput()
     }
 
     func resumeGame() {
@@ -133,15 +132,27 @@ final class GameViewController: UIViewController {
         active = true
     }
 
+    private var acceptsGameplayInput: Bool {
+        active && !blasterMenuOpen && !game.isGameOver && !game.isVictory
+    }
+
     private func connectHUD() {
-        hud.onMove = { [weak self] movement in self?.movement = movement }
-        hud.onFire = { [weak self] held in
-            self?.fireHeld = held
-            if held { self?.firePressed = true }
+        hud.onInputReset = { [weak self] in self?.clearInput() }
+        hud.onMove = { [weak self] movement in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.movement = movement
         }
-        hud.onInteract = { [weak self] in self?.interactPressed = true }
+        hud.onFire = { [weak self] held in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.fireHeld = held
+            if held { self.firePressed = true }
+        }
+        hud.onInteract = { [weak self] in
+            guard let self, self.acceptsGameplayInput else { return }
+            self.interactPressed = true
+        }
         hud.onBuyLipton = { [weak self] in
-            guard let self, self.active else { return }
+            guard let self, self.acceptsGameplayInput else { return }
             if self.game.isNearWeaponShop && self.game.bossMission != nil {
                 self.openBlasterShop()
                 return
@@ -156,14 +167,17 @@ final class GameViewController: UIViewController {
             self.cameraPitch = max(0.10, min(0.65, self.cameraPitch + delta.y * 0.004))
             self.lookDelay = 1.3
         }
-        hud.onRestart = { [weak self] in self?.restart() }
+        hud.onRestart = { [weak self] in
+            guard let self, self.active, !self.blasterMenuOpen,
+                  self.game.isGameOver || self.game.isVictory else { return }
+            self.restart()
+        }
     }
 
     private func openBlasterShop() {
         guard !blasterMenuOpen, presentedViewController == nil, game.isNearWeaponShop else { return }
         blasterMenuOpen = true
         hud.resetInput()
-        clearInput()
         gameAudio.stop()
         let alert = UIAlertController(title: "Бластеры", message: "Выберите экипировку против Годзиллы. Баланс: $\(game.money)", preferredStyle: .alert)
         for blaster in BossBlaster.allCases {
@@ -447,7 +461,6 @@ final class GameViewController: UIViewController {
     private func restart() {
         gameAudio.resetMission()
         hud.resetInput()
-        clearInput()
         game = GameState(bossMissionEnabled: true)
         cameraYaw = 0
         cameraPitch = 0.28

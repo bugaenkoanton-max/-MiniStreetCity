@@ -25,6 +25,7 @@ final class CityHUD: UIView {
     var onInteract: (() -> Void)?
     var onBuyLipton: (() -> Void)?
     var onRestart: (() -> Void)?
+    var onInputReset: (() -> Void)?
 
     private let joystick = JoystickView(frame: .zero)
     private let lookSurface = CameraSwipeView(frame: .zero)
@@ -176,6 +177,12 @@ final class CityHUD: UIView {
         joystick.releaseTouch()
         lookSurface.releaseTouch()
         endFire()
+        // Discard a pending touch-up before it can reach the next gameplay interval.
+        for button in [fireButton, carButton, shopButton, restartButton] where button.isTracking {
+            button.cancelTracking(with: nil)
+            button.isHighlighted = false
+        }
+        onInputReset?()
     }
 
     private func updateControls() {
