@@ -3,6 +3,10 @@ name: iOS tests and unsigned IPA
 on:
   workflow_dispatch:
     inputs:
+      intel_simulator_runner:
+        description: Use the standard Intel macOS runner when the Apple Silicon queue is unavailable
+        type: boolean
+        default: false
       character_preview:
         description: Build with provisional age-12 character assets
         type: boolean
@@ -265,7 +269,7 @@ jobs:
     if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0'
     permissions:
       contents: read
-    runs-on: macos-15
+    runs-on: ${{ inputs.intel_simulator_runner && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
