@@ -30,7 +30,7 @@ final class CityScene {
         let front: Bool
     }
     private var streetWheels: [VehicleID: [StreetWheel]] = [:]
-    private var streetWheelRoll: [VehicleID: Float] = [:]
+    private var streetWheelState: [VehicleID: (roll: Float, steering: Float)] = [:]
     private var streetPreviousPose: [VehicleID: CarState] = [:]
     private let streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76]
     private var companions: [CompanionID: Figure] = [:]
@@ -304,16 +304,15 @@ final class CityScene {
             updateVehicleDamage(id: id, vehicle: vehicle, entity: entity, focus: game.player.position, delta: delta)
             if let radius = streetWheelRadii[id], let wheels = streetWheels[id] {
                 let prior = streetPreviousPose[id]
+                let applied = streetWheelState[id]
                 let motion = VehicleVisualMotion.wheelMotion(previous: prior, current: vehicle,
-                    radius: radius, previousRoll: streetWheelRoll[id] ?? 0,
+                    radius: radius, previousRoll: applied?.roll ?? 0,
                     usesDriverSteering: game.drivenVehicle == id)
                 streetPreviousPose[id] = vehicle
-                streetWheelRoll[id] = motion.roll
-                // The driver's steering and wheel roll can remain unchanged for
-                // long periods while parked. Skip redundant component writes.
-                if prior == nil || prior?.position != vehicle.position ||
-                    prior?.yaw != vehicle.yaw || prior?.steeringAngle != vehicle.steeringAngle ||
-                    abs(vehicle.speed) > 0.001 || abs(prior?.speed ?? 0) > 0.001 {
+                // Compare the actual steering and roll that were rendered. Exiting a
+                // parked car changes steering ownership even when its pose is identical.
+                if applied?.roll != motion.roll || applied?.steering != motion.steering {
+                    streetWheelState[id] = motion
                     for wheel in wheels {
                         wheel.steering.orientation = orientation(wheel.front ? motion.steering : 0)
                         wheel.spin.orientation = simd_quatf(angle: motion.roll, axis: [1,0,0])
@@ -765,7 +764,7 @@ final class CityScene {
         lastCarSteering = nil
         wheelRoll = 0
         streetPreviousPose.removeAll()
-        streetWheelRoll.removeAll()
+        streetWheelState.removeAll()
         trackTravel = 0
         renderedTrackTravel = nil
         renderedRotorAngle = nil
