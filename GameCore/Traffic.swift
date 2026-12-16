@@ -89,7 +89,7 @@ struct Traffic: Sendable {
     }
 
     mutating func update(
-        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>, deltaTime: Float,
+        fleet: inout [VehicleID: CarState], layout: CityLayout, player: SIMD2<Float>?, deltaTime: Float,
         pedestrians: [SIMD2<Float>] = []
     ) {
         for id in VehicleID.allCases {
@@ -98,7 +98,7 @@ struct Traffic: Sendable {
             let offset = target - vehicle.position
             let distance = length(offset)
             let isPullingOver = route.pullOver != nil
-            let nearby = length(player - vehicle.position) < 6
+            let nearby = player.map { length($0 - vehicle.position) < 6 } ?? false
             let pedestrianAhead = pedestrians.contains { point in
                 let offset = point - vehicle.position
                 let ahead = dot(offset, forward(vehicle.yaw))
@@ -147,13 +147,13 @@ struct Traffic: Sendable {
 
     private func canOccupy(
         _ position: SIMD2<Float>, except id: VehicleID, fleet: [VehicleID: CarState],
-        layout: CityLayout, player: SIMD2<Float>
+        layout: CityLayout, player: SIMD2<Float>?
     ) -> Bool {
         let radius = GameState.carRadius
+        if let player, length(player - position) < radius + GameState.playerRadius { return false }
         return layout.isClear(at: position, radius: radius) &&
-            length(player - position) >= radius + GameState.playerRadius &&
             fleet.allSatisfy { otherID, vehicle in
-                guard otherID != id else { return true }
+                guard otherID != id, vehicle.altitude < 3 else { return true }
                 if otherID == .cityCar {
                     return !CityCarFootprint(center: vehicle.position, yaw: vehicle.yaw)
                         .overlaps(circleAt: position, radius: radius)

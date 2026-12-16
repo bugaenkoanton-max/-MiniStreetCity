@@ -3,6 +3,42 @@ import XCTest
 
 final class HelicopterFlightTests: XCTestCase {
     private let layout = CityLayout.downtown
+    func testOverflightDoesNotBrakeStreetTraffic() {
+        var game = GameState(bossMissionEnabled: true)
+        game.player.position = [-2.5, -84]
+        game.ferrari.position = [-2.65, -104]
+        var reference = game
+        game.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0, interact: true)
+        XCTAssertEqual(game.drivenVehicle, .helicopter)
+        reference.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+        var crossed = false
+        for _ in 0..<120 {
+            game.update(deltaTime: 1.0 / 60, movement: [0, 1], cameraYaw: 0)
+            reference.update(deltaTime: 1.0 / 60, movement: .zero, cameraYaw: 0)
+            let helicopter = game.vehicle(.helicopter)
+            if length(helicopter.position - reference.ferrari.position) < 3 {
+                XCTAssertGreaterThan(helicopter.altitude, 3)
+                crossed = true
+            }
+        }
+        XCTAssertTrue(crossed)
+        XCTAssertGreaterThan(reference.ferrari.speed, 5)
+        XCTAssertEqual(game.ferrari.position, reference.ferrari.position)
+        XCTAssertEqual(game.ferrari.speed, reference.ferrari.speed)
+    }
+
+    func testLowHelicopterStillBlocksTraffic() throws {
+        for altitude: Float in [0, 2.99] {
+            var traffic = Traffic()
+            let car = try XCTUnwrap(Traffic.initialFleet[.ferrari])
+            let helicopter = CarState(position: car.position + [0, 3.71], altitude: altitude)
+            var fleet = [VehicleID.ferrari: car, .helicopter: helicopter]
+            traffic.update(fleet: &fleet, layout: layout, player: [90, 90], deltaTime: 1.0 / 60)
+            XCTAssertEqual(fleet[.ferrari]?.position, car.position)
+            XCTAssertEqual(fleet[.ferrari]?.speed, 0)
+        }
+    }
+
     func testTakeoffAndLandingAreGradual() {
         var state = CarState(position: SIMD2(0, -84))
         state = HelicopterFlight.advance(state, input: SIMD2(0, 1), delta: 0.1, layout: layout, landingClear: true)

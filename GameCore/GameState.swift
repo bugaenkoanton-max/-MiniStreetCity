@@ -287,7 +287,8 @@ public struct GameState: Sendable {
                 }
             }
 
-            traffic.update(fleet: &fleet, layout: layout, player: player.position, deltaTime: step,
+            let aboveTraffic = drivenVehicle == .helicopter && vehicle(.helicopter).altitude >= 3
+            traffic.update(fleet: &fleet, layout: layout, player: aboveTraffic ? nil : player.position, deltaTime: step,
                            pedestrians: crowd.members.map(\.position))
             if bossMission != nil {
                 advanceBossMission(step:step,events:&events)
