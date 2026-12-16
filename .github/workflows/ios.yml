@@ -353,7 +353,7 @@ jobs:
                   except subprocess.TimeoutExpired:
                       pass
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
-          checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate)$")
+          checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)$")
           app_checkpoint_labels = frozenset("view-loaded scene-started scene-lighting scene-city scene-bossArt scene-primaryCar scene-fleet scene-companions scene-pedestriansAndAttach initial-draw-finished first-active-frame".split())
           app_checkpoint = "none"
           checkpoint = "none"
@@ -387,6 +387,8 @@ jobs:
                       flags.add("app-exited")
                   if re.fullmatch(rf"Simulator launch rejected during the {last} capture \(simctl status [0-9]+\)", line):
                       flags.add("launch-rejected")
+                  if line == "Simulator scenario termination did not finish cleanly":
+                      flags.add("scenario-termination-failed")
                   if line == "Simulator launch command timed out":
                       flags.add("launch-timeout")
                   if "Connection to SimMetalHost" in line and "was lost" in line:

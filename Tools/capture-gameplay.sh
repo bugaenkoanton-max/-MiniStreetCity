@@ -269,7 +269,20 @@ except subprocess.TimeoutExpired:
     if ((height > width)); then
         sips --rotate 270 "$screenshot" >/dev/null
     fi
-    printf 'Simulator checkpoint: terminate\n'
-    xcrun simctl terminate "$device" "$bundle"
+    final_stage=${stages[${#stages[@]}-1]}
+    if [[ "$stage" != "$final_stage" || -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
+        printf 'Simulator checkpoint: terminate\n'
+        if ! python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(["xcrun", "simctl", "terminate", *sys.argv[1:]], timeout=12).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+' "$device" "$bundle"; then
+            printf 'Simulator scenario termination did not finish cleanly\n' >&2
+            exit 1
+        fi
+    fi
 done
+if ((failed == 0)); then printf 'Simulator checkpoint: capture-complete\n'; fi
 exit "$failed"
