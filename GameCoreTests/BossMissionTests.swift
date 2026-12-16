@@ -63,6 +63,27 @@ final class BossMissionTests: XCTestCase {
             }
         }
     }
+    func testBuildingStrikesLandOnTheirPhaseDeadlineAcrossRefreshRates() {
+        for damage in [0, 35, 70] {
+            for hz in [60, 120] {
+                var mission = BossMission(buildings: [.init(position: [0, -40])])
+                mission.damageBoss(damage)
+                let interval = mission.phase.buildingInterval
+                let frames = Int((interval * Float(hz)).rounded())
+                let step = 1 / Float(hz)
+                let context = "\(mission.phase), \(hz) Hz"
+                for _ in 1..<frames { _ = mission.advance(deltaTime: step) }
+                XCTAssertEqual(mission.attackSerial, 0, context)
+                XCTAssertEqual(mission.impendingAttack, .tail, context)
+                _ = mission.advance(deltaTime: step)
+                XCTAssertEqual(mission.attackSerial, 1, context)
+                for _ in 0..<(9 * frames) { _ = mission.advance(deltaTime: step) }
+                XCTAssertEqual(mission.attackSerial, 10, context)
+                XCTAssertEqual(mission.outcome, .lostCity, context)
+            }
+        }
+    }
+
     func testBossMovesAndCyclesAttacks() {
         var m = BossMission(buildings: [.init(position: .zero)], position: SIMD2(0,-25))
         let impacts = m.advance(deltaTime: 8)

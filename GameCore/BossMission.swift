@@ -81,7 +81,7 @@ public struct BossMission: Sendable {
     private var windupRemaining: Float = 0
     public let loseAtTimeout: Bool
     private var elapsed: Float = 0
-    private var attackClock: Float = 0
+    private var attackClock: Double = 0
     private var attackIndex = 0
     private var lastBuildingHit: (index: Int, time: Float)?
     private var lastCollapseIndex: Int?
@@ -110,7 +110,7 @@ public struct BossMission: Sendable {
     /// Reads the existing attack clock. Health and damage advance only in the mission.
     public var buildingWindup: StrikeCue? {
         guard outcome == .playing, !isPursuing, !isMoving, let target = targetIndex else { return nil }
-        let remaining = phase.buildingInterval - attackClock
+        let remaining = Float(Double(phase.buildingInterval) - attackClock)
         guard remaining <= 0.48 else { return nil }
         return StrikeCue(target: target, attack: Attack.allCases[attackIndex % Attack.allCases.count],
                          progress: min(1, max(0, 1 - remaining / 0.48)))
@@ -196,10 +196,10 @@ public struct BossMission: Sendable {
                 _ = move(by: offset / distance * min(5 * step, distance - reach))
                 attackClock = 0
             } else {
-                attackClock += step
-                let interval = phase.buildingInterval
-                if attackClock >= interval {
-                    attackClock -= interval
+                attackClock += interval
+                let strikeInterval = Double(phase.buildingInterval)
+                if attackClock >= strikeInterval {
+                    attackClock -= strikeInterval
                     let attack = Attack.allCases[attackIndex % Attack.allCases.count]
                     attackIndex += 1
                     if let impact = damageBuilding(target, attack: attack) { impacts.append(impact) }
