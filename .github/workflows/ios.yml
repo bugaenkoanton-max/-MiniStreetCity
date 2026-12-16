@@ -325,11 +325,37 @@ jobs:
                   process.wait()
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
           last = None
+          receipt = "not-seen"
+          flags = set()
           with open(log_path, encoding="utf-8", errors="replace") as log:
-              for line in log:
-                  if match := allowed.fullmatch(line.rstrip("\n")):
+              for raw in log:
+                  line = raw.rstrip("\n")
+                  if match := allowed.fullmatch(line):
                       last = match.group(1)
+                      receipt = "not-seen"
+                      flags.clear()
+                      continue
+                  if last is None:
+                      continue
+                  if line == f"ready {last}" or line.startswith(f"ready {last} "):
+                      receipt = "ready"
+                  elif line == f"failed {last}: no gameplay receipt":
+                      receipt = "missing"
+                  elif line.startswith(f"failed {last} "):
+                      receipt = "rejected"
+                  if re.fullmatch(rf"Simulator app exited during the {last} capture \(simctl status [0-9]+\)", line):
+                      flags.add("app-exited")
+                  if "Connection to SimMetalHost" in line and "was lost" in line:
+                      flags.add("metal-disconnected")
+                  if line.startswith("Saved screenshot to:"):
+                      flags.add("screenshot-saved")
+                  if line.startswith("RealityKit did not load all primary assets for the "):
+                      flags.add("primary-assets-check-failed")
+                  if line.startswith("An error was encountered processing the command"):
+                      flags.add("simctl-command-failed")
           print("Simulator last started fixture:", last or "none (setup)", flush=True)
+          print("Simulator receipt:", receipt, flush=True)
+          print("Simulator status flags:", ",".join(sorted(flags)) or "none", flush=True)
           if result == 124:
               print("Simulator scenario check exceeded 900 seconds.", flush=True)
           sys.exit(0 if result == 0 else 1)
