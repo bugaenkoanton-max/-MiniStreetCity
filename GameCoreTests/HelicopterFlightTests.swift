@@ -43,4 +43,28 @@ final class HelicopterFlightTests: XCTestCase {
         XCTAssertEqual(next.position, state.position)
         XCTAssertEqual(next.speed, 0)
     }
+    func testLowFlightCannotClipRoundedRoofCornerBetweenClearEndpoints() {
+        let lot = BuildingLot(position: [0, 0], size: [12, 12], height: 8, style: 0)
+        let isolated = CityLayout(halfExtent: 50, roadCenters: [0], roadWidth: 10, buildings: [lot])
+        let corner = lot.position + lot.size / 2
+        let bisector = SIMD2<Float>(repeating: 1 / sqrt(2))
+        let midpoint = corner + bisector * (HelicopterFlight.clearanceRadius - 0.003)
+        let start = midpoint - forward(.pi / 4) * 0.2
+        let end = midpoint + forward(.pi / 4) * 0.2
+        XCTAssertEqual(HelicopterFlight.minimumAltitude(at: start, layout: isolated), 0)
+        XCTAssertEqual(HelicopterFlight.minimumAltitude(at: end, layout: isolated), 0)
+        let roof = HelicopterFlight.minimumAltitude(at: midpoint, layout: isolated)
+        XCTAssertGreaterThan(roof, lot.height)
+
+        let low = CarState(position: start, yaw: .pi / 4, speed: 24, altitude: 4)
+        let high = CarState(position: start, yaw: .pi / 4, speed: 24, altitude: roof + 1)
+        let dt: Float = 1 / 60
+        let lowNext = HelicopterFlight.advance(low, input: [0, 1], delta: dt, layout: isolated, landingClear: false)
+        let highNext = HelicopterFlight.advance(high, input: [0, 1], delta: dt, layout: isolated, landingClear: false)
+        XCTAssertEqual(lowNext.position, start)
+        XCTAssertEqual(lowNext.speed, 0)
+        XCTAssertEqual(highNext.position.x, end.x, accuracy: 0.0001)
+        XCTAssertEqual(highNext.position.y, end.y, accuracy: 0.0001)
+    }
+
 }

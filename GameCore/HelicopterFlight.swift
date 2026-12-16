@@ -19,6 +19,19 @@ enum HelicopterFlight {
         return floor
     }
 
+    private static func minimumAltitude(from start: SIMD2<Float>, to end: SIMD2<Float>,
+                                        layout: CityLayout) -> Float {
+        var floor: Float = 0
+        for lot in layout.buildings {
+            let half = lot.size / 2
+            if sweptDiskBlocks(from: start, to: end, lower: lot.position - half, upper: lot.position + half,
+                               radius: clearanceRadius) {
+                floor = max(floor, lot.height + 2.5)
+            }
+        }
+        return floor
+    }
+
     static func advance(_ original: CarState, input: SIMD2<Float>, delta: Float,
                         layout: CityLayout, landingClear: Bool) -> CarState {
         guard delta.isFinite, delta > 0, input.x.isFinite, input.y.isFinite else { return original }
@@ -44,7 +57,9 @@ enum HelicopterFlight {
         let target = state.position + forward(state.yaw) * state.speed * dt
         let inside = abs(target.x) <= layout.halfExtent - clearanceRadius &&
             abs(target.y) <= layout.halfExtent - clearanceRadius
-        if inside && state.altitude >= minimumAltitude(at: target, layout: layout) {
+        if inside && state.altitude >= (state.altitude < floor
+            ? minimumAltitude(at: target, layout: layout) // Allow an already intruding craft to leave.
+            : minimumAltitude(from: state.position, to: target, layout: layout)) {
             state.position = target
         } else {
             state.speed = 0
@@ -55,4 +70,32 @@ enum HelicopterFlight {
     private static func toward(_ value: Float, _ target: Float, by step: Float) -> Float {
         value + max(-step, min(step, target - value))
     }
+}
+
+private func sweptDiskBlocks(from start: SIMD2<Float>, to end: SIMD2<Float>,
+                     lower: SIMD2<Float>, upper: SIMD2<Float>, radius r: Float) -> Bool {
+    func closest(to point: SIMD2<Float>) -> SIMD2<Float> {
+        [min(upper.x, max(lower.x, point.x)), min(upper.y, max(lower.y, point.y))]
+    }
+    if max(start.x, end.x) <= lower.x - r || min(start.x, end.x) >= upper.x + r ||
+        max(start.y, end.y) <= lower.y - r || min(start.y, end.y) >= upper.y + r { return false }
+    let delta = end - start
+    let squaredTravel = dot(delta, delta)
+    let startGap = start - closest(to: start)
+    let endGap = end - closest(to: end)
+    if min(dot(startGap, startGap), dot(endGap, endGap)) < r * r { return true }
+    guard squaredTravel > 0 else { return false }
+    // If the centreline crosses the rectangle it also crosses the expanded obstacle.
+    let travel = sqrt(squaredTravel)
+    if rayBoxDistance(origin: start, direction: delta / travel, lower: lower,
+                      upper: upper, maximum: travel) != nil { return true }
+    for x in [lower.x, upper.x] {
+        for z in [lower.y, upper.y] {
+            let relative = SIMD2(x, z) - start
+            let t = min(1, max(0, dot(relative, delta) / squaredTravel))
+            let gap = relative - t * delta
+            if dot(gap, gap) < r * r { return true }
+        }
+    }
+    return false
 }
