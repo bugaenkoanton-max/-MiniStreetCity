@@ -702,12 +702,14 @@ final class CityScene {
     private func updateBuildingDetail(focus: SIMD2<Float>, altitude: Float) {
         let viewpoint = SIMD3<Float>(focus.x, max(0, altitude), focus.y)
         guard CityVisualPolicy.shouldRefresh(previous: lastDetailFocus, current: viewpoint) else { return }
+        // On restart, use the same initially-near state as a freshly built city.
+        let firstDetailUpdate = lastDetailFocus == nil
         lastDetailFocus = viewpoint
         vegetation.update(viewpoint: viewpoint)
         destructionArt.updateDetail(viewpoint: viewpoint)
         for building in buildingDetails {
             let detailed = CityVisualPolicy.useNearDetail(for: building.lot, viewpoint: viewpoint,
-                                                          wasNear: building.near.isEnabled, coastalModel: building.coastalModel)
+                                                          wasNear: firstDetailUpdate || building.near.isEnabled, coastalModel: building.coastalModel)
             if building.near.isEnabled != detailed { building.near.isEnabled = detailed }
             if building.far.isEnabled == detailed { building.far.isEnabled = !detailed }
         }
