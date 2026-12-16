@@ -90,6 +90,7 @@ public enum BossBlaster: String, CaseIterable, Hashable, Sendable {
 public struct GameState: Sendable {
     static let playerRadius: Float = 0.42
     static let carRadius: Float = 1.85
+    private static let brakingRate: Float = 16
     private static let enemyRadius: Float = 0.54
     private static let shotRange: Float = 28
     public static let liptonShopPosition = SIMD2<Float>(10.8, 17)
@@ -452,12 +453,30 @@ public struct GameState: Sendable {
             updateVehicle(id, to: current); player.position = current.position; player.yaw = current.yaw
             return
         }
+        // If a reversal crosses zero within this step, brake to rest first.
+        // Only the remaining time can accelerate the car under its own power.
+        var remaining = deltaTime
+        if current.speed * input.y < 0 {
+            let stopTime = abs(current.speed) / Self.brakingRate
+            if stopTime < deltaTime {
+                driveOnGround(id, car: &current, input: [input.x, 0], deltaTime: stopTime)
+                remaining -= stopTime
+            }
+        }
+        driveOnGround(id, car: &current, input: input, deltaTime: remaining)
+        updateVehicle(id, to: current)
+        player.position = current.position
+        player.yaw = current.yaw
+    }
+
+    private mutating func driveOnGround(_ id: VehicleID, car current: inout CarState,
+                                        input: SIMD2<Float>, deltaTime: Float) {
         let previousSpeed = current.speed
         let reverseSpeed: Float = id == .ferrari ? 7 : 6
         let power = bossMission != nil ? VehicleDamage.powerFactor(condition: current.condition) : 1
         let targetSpeed = (input.y >= 0 ? input.y * id.maximumSpeed : input.y * reverseSpeed) * power
         let slowing = abs(targetSpeed) < abs(current.speed) || current.speed * targetSpeed < 0
-        let acceleration: Float = slowing ? 16 : (id == .ferrari ? 15 : 11) * power
+        let acceleration: Float = slowing ? Self.brakingRate : (id == .ferrari ? 15 : 11) * power
         current.speed = approach(current.speed, target: targetSpeed, step: acceleration * deltaTime)
 
         let yawChange: Float
@@ -518,9 +537,6 @@ public struct GameState: Sendable {
             // joystick against a wall cannot repeatedly apply a full-speed impact.
             current.speed = 0
         }
-        updateVehicle(id, to: current)
-        player.position = current.position
-        player.yaw = current.yaw
     }
 
     static func advanceHelicopter(_ original: CarState, input: SIMD2<Float>, delta: Float,

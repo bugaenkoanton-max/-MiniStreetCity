@@ -123,6 +123,30 @@ final class GameStateTests: XCTestCase {
         })
     }
 
+    func testReversingThroughRestUsesDrivePowerAfterBraking() {
+        let frame: Float = 1.0 / 60
+        let stopTime: Float = 0.125 / 16
+        for condition in [100, 0] {
+            for sign: Float in [-1, 1] {
+                var game = GameState(bossMissionEnabled: true)
+                game.drivenVehicle = .cityCar
+                game.car = CarState(position: .zero, speed: sign * 0.125, condition: condition)
+                game.player.position = game.car.position
+                let input = SIMD2<Float>(0, -sign)
+                var split = game
+                split.update(deltaTime: stopTime, movement: input, cameraYaw: 0)
+                XCTAssertEqual(split.car.speed, 0, accuracy: 0.000001)
+                split.update(deltaTime: frame - stopTime, movement: input, cameraYaw: 0)
+
+                game.update(deltaTime: frame, movement: input, cameraYaw: 0)
+
+                XCTAssertLessThan(game.car.speed * sign, 0)
+                XCTAssertEqual(game.car.speed, split.car.speed, accuracy: 0.000001)
+                XCTAssertEqual(game.car.position.y, split.car.position.y, accuracy: 0.000001)
+            }
+        }
+    }
+
     func testSteeringBuildsGraduallyAndTurnsOppositeWaysInForwardAndReverse() {
         var forwardDrive = GameState()
         forwardDrive.player.position = forwardDrive.car.position
