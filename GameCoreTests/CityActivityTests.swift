@@ -62,6 +62,27 @@ final class CityActivityTests: XCTestCase {
         XCTAssertGreaterThan(length(state.player.position - state.ferrari.position), 2)
     }
 
+    func testCompanionsAndPedestriansKeepClearWhileWalkingAndAfterStopping() {
+        for (steer, walkingFrames): (Float, Int) in [(0.17, 480), (0.18, 360)] {
+            var game = GameState(bossMissionEnabled: true)
+            var closest = Float.infinity
+            for frame in 0..<480 {
+                let movement: SIMD2<Float> = frame < walkingFrames ? [steer, 1] : .zero
+                game.update(deltaTime: 1.0 / 60, movement: movement, cameraYaw: 0)
+                for friend in game.companions {
+                    for walker in game.pedestrians {
+                        closest = min(closest, length(friend.position - walker.position))
+                    }
+                }
+            }
+            XCTAssertGreaterThanOrEqual(closest, CompanionRoute.radius + PedestrianCrowd.radius,
+                                        "Walking for \(walkingFrames) frames")
+            for friend in game.companions {
+                XCTAssertLessThan(length(friend.position - game.player.position), 5)
+            }
+        }
+    }
+
     func testCompanionsTurnWithSlowWalkingAtDifferentFrameRates() {
         for hz in [60, 120] {
             var state = GameState(bossMissionEnabled: true)

@@ -58,9 +58,10 @@ struct PedestrianCrowd: Sendable {
     }
 
     private func clear(_ point: SIMD2<Float>, ignoring id: Int?, layout: CityLayout,
-                       fleet: [VehicleID: CarState], player: SIMD2<Float>?) -> Bool {
+                       fleet: [VehicleID: CarState], player: SIMD2<Float>?, companions: [CompanionState] = []) -> Bool {
         guard layout.isClear(at: point, radius: Self.radius) else { return false }
         if let player, length(player - point) < Self.radius + GameState.playerRadius { return false }
+        guard companions.allSatisfy({ length($0.position - point) >= Self.radius + CompanionRoute.radius }) else { return false }
         guard members.allSatisfy({ $0.id == id || length($0.position - point) >= 2 * Self.radius }) else { return false }
         return fleet.allSatisfy { key, car in
             guard car.altitude < 3 else { return true }
@@ -123,7 +124,7 @@ struct PedestrianCrowd: Sendable {
     }
 
     mutating func update(delta: Float, layout: CityLayout, fleet: [VehicleID: CarState],
-                         player: SIMD2<Float>?, boss: SIMD2<Float>?,
+                         player: SIMD2<Float>?, companions: [CompanionState] = [], boss: SIMD2<Float>?,
                          danger: BossBuildingFootprint? = nil, collapse: BossBuildingFootprint? = nil) {
         guard !members.isEmpty, delta.isFinite, delta > 0 else { return }
         accumulated += min(Double(delta), 0.1)
@@ -218,7 +219,8 @@ struct PedestrianCrowd: Sendable {
                     if choice == 1 && travel == desired { continue }
                     if let outward, dot(direction, outward) < -0.0001 { continue }
                     let next = person.position + direction * (speed * step)
-                    if clear(next, ignoring: person.id, layout: layout, fleet: fleet, player: player) {
+                    if clear(next, ignoring: person.id, layout: layout, fleet: fleet,
+                             player: player, companions: companions) {
                         person.position = next; person.yaw = heading(direction)
                         if choice == 0 { person.avoidanceSide = 0 }
                         else if choice >= 2 { person.avoidanceSide = choice.isMultiple(of: 2) ? preference : -preference }

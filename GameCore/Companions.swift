@@ -83,7 +83,7 @@ struct CompanionGroup: Sendable {
             let teammate = members[1 - index].position
             let speed = min(12, 4.8 + length(target - position) * 2.4)
             let next = step(from: position, toward: waypoint, budget: speed * deltaTime,
-                            blockedBy: cars, people: enemies + [leader, teammate])
+                            blockedBy: cars, people: enemies + [leader, teammate], pedestrians: pedestrians)
             let movement = next - position
             let distance = length(movement)
             members[index].position = next
@@ -174,7 +174,7 @@ struct CompanionGroup: Sendable {
 
     private func step(
         from position: SIMD2<Float>, toward waypoint: SIMD2<Float>, budget: Float,
-        blockedBy cars: [SIMD2<Float>], people: [SIMD2<Float>]
+        blockedBy cars: [SIMD2<Float>], people: [SIMD2<Float>], pedestrians: [PedestrianState]
     ) -> SIMD2<Float> {
         let offset = waypoint - position
         let distance = length(offset)
@@ -198,6 +198,10 @@ struct CompanionGroup: Sendable {
         for direction in directions {
             let next = position + direction * stride
             guard CompanionRoute.downtown.canTravel(from: position, to: next, blockedBy: cars),
+                  pedestrians.allSatisfy({ walker in
+                      let gap = length(walker.position - next)
+                      return gap >= CompanionRoute.radius + PedestrianCrowd.radius || gap > length(walker.position - position)
+                  }),
                   people.allSatisfy({ person in
                       let gap = length(person - next)
                       return gap >= 1 || gap > length(person - position)
