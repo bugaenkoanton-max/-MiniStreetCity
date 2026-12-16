@@ -21,6 +21,7 @@ final class CityScene {
     private var wheelRadius: Float = 0.331
     private var wheelRoll: Float = 0
     private var lastCarPosition: SIMD2<Float>?
+    private var lastCarSteering: Float?
     private let patrol: PolicePatrol
     private var vehicles: [VehicleID: Entity] = [:]
     private struct StreetWheel {
@@ -753,6 +754,7 @@ final class CityScene {
         vehicleDamageArt.values.forEach { $0.apply(condition: 100) }
         lastPlayerPosition = nil
         lastCarPosition = nil
+        lastCarSteering = nil
         wheelRoll = 0
         streetPreviousPose.removeAll()
         streetWheelRoll.removeAll()
@@ -985,7 +987,9 @@ final class CityScene {
     }
 
     private func updateCarWheels(_ state: CarState) {
-        if let lastCarPosition {
+        guard lastCarPosition != state.position || lastCarSteering != state.steeringAngle else { return }
+        lastCarSteering = state.steeringAngle
+        if let lastCarPosition, lastCarPosition != state.position {
             let facing = SIMD2<Float>(sin(state.yaw), -cos(state.yaw))
             let distance = simd_dot(state.position - lastCarPosition, facing)
             wheelRoll = (wheelRoll - distance / wheelRadius).remainder(dividingBy: 2 * .pi)
