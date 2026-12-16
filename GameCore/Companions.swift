@@ -72,7 +72,8 @@ struct CompanionGroup: Sendable {
         }
         let leaderTravel = leader - previous
         let leaderDistance = length(leaderTravel)
-        if leaderDistance > 0.003 { headingToFollow = leaderTravel / leaderDistance }
+        // Keep the 60 Hz jitter threshold (0.003 m per tick) at any update rate.
+        if leaderDistance > 0.18 * deltaTime { headingToFollow = leaderTravel / leaderDistance }
 
         for index in members.indices {
             let position = members[index].position

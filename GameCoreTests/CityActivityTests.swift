@@ -62,6 +62,19 @@ final class CityActivityTests: XCTestCase {
         XCTAssertGreaterThan(length(state.player.position - state.ferrari.position), 2)
     }
 
+    func testCompanionsTurnWithSlowWalkingAtDifferentFrameRates() {
+        for hz in [60, 120] {
+            var state = GameState(bossMissionEnabled: true)
+            for _ in 0..<(3 * hz) {
+                state.update(deltaTime: 1 / Float(hz), movement: [0.05, 0], cameraYaw: 0)
+            }
+            XCTAssertGreaterThan(state.player.position.x, 0.7)
+            for friend in state.companions {
+                XCTAssertLessThan(friend.position.x, state.player.position.x, "\(friend.id), \(hz) Hz")
+            }
+        }
+    }
+
     func testNamedCompanionsFollowOnFootAndKeepAssignedSeatsWhileDriving() {
         var state = GameState()
         let startingFriends = state.companions
