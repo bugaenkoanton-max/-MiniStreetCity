@@ -9,7 +9,7 @@ mkdir -p "$output"
 scratch=$(mktemp -d)
 device=""
 cleanup() {
-    if [[ -n "$device" ]]; then
+    if [[ -n "$device" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
         xcrun simctl shutdown "$device" || true
         xcrun simctl delete "$device" || true
     fi
@@ -53,6 +53,10 @@ read -r device_type runtime <<< "$selection"
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
 printf 'Simulator checkpoint: create\n'
 device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+# In CI the wrapper owns a bounded teardown after publishing the result.
+if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
+    printf '%s\n' "$device" > "$MSC_SIM_DEVICE_STATE"
+fi
 printf 'Simulator checkpoint: boot\n'
 xcrun simctl boot "$device"
 printf 'Simulator checkpoint: boot-status\n'
