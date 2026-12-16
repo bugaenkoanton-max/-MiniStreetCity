@@ -7,37 +7,59 @@ import GameCore
 final class GameAudio {
     private enum Voice: CaseIterable { case road, heavy, rotor, pulse, impact, roar, collapse }
     private var players: [Voice: AVAudioPlayer] = [:]
-    private var prepared = false
+    private var sessionConfigured = false
+    private var attemptedPreparation = false
+    private var wasPlaying = true
     private var current: Voice?
     private var bossSerial=0
     private var playerStrikeSerial=0
     private var standingCount:Int?
     private var roarCooldown:Float=0
 
-    private func prepare() {
-        guard !prepared else { return }
-        prepared = true
-        // Ambient audio respects the silent switch and other applications' playback.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
-        for voice in Voice.allCases {
+    private func prepare() -> Bool {
+        // One lazy attempt per gameplay interval, shared by loops and effects.
+        guard !attemptedPreparation else { return sessionConfigured }
+        attemptedPreparation = true
+        if !sessionConfigured {
+            do {
+                // Respect the silent switch and other applications' playback.
+                try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+                sessionConfigured = true
+            } catch {
+                return false
+            }
+        }
+        for voice in Voice.allCases where players[voice] == nil {
             guard let player = try? AVAudioPlayer(data: Self.wave(voice)) else { continue }
             player.numberOfLoops = voice == .road || voice == .heavy || voice == .rotor ? -1 : 0
             player.enableRate = true
             player.volume = 0
-            player.prepareToPlay()
+            guard player.prepareToPlay() else { continue }
             players[voice] = player
         }
+        return true
+    }
+
+    private func allowRetry() {
+        attemptedPreparation = false
     }
 
     func update(vehicle: VehicleID?, speed: Float, altitude: Float, playing: Bool) {
+        // Walking also stops the engine loop, but does not start a new gameplay interval.
+        if playing && !wasPlaying { allowRetry() }
+        wasPlaying = playing
         guard playing, let vehicle else { stopLoop(); return }
-        prepare()
+        guard prepare() else { return }
         let voice: Voice = vehicle == .helicopter ? .rotor : (vehicle == .tank ? .heavy : .road)
         if current != voice || players[voice]?.isPlaying != true {
             stopLoop()
+            guard let player = players[voice] else { return }
+            player.volume = 0
+            guard player.play() else {
+                players[voice] = nil
+                return
+            }
             current = voice
-            players[voice]?.volume = 0
-            players[voice]?.play()
         }
         let motion = min(1, abs(speed) / 20)
         let flight = min(1, max(0, altitude) / 12)
@@ -49,20 +71,27 @@ final class GameAudio {
         }
     }
 
+    @discardableResult
+    private func playEffect(_ voice: Voice, rate: Float = 1, volume: Float) -> Bool {
+        guard prepare(), let player = players[voice] else { return false }
+        player.stop()
+        player.currentTime = 0
+        player.rate = rate
+        player.volume = volume
+        guard player.play() else {
+            players[voice] = nil
+            return false
+        }
+        return true
+    }
+
     func play(_ events: [GameEvent], vehicle: VehicleID?) {
         guard !events.isEmpty else { return }
         for event in events {
             guard case let .shot(_, _, hit) = event else { continue }
-            prepare()
-            if let shot = players[.pulse] {
-                shot.stop(); shot.currentTime = 0
-                shot.rate = vehicle == .tank || vehicle == .helicopter ? 0.85 : 1.25
-                shot.volume = 0.26
-                shot.play()
-            }
-            if hit, let impact = players[.impact] {
-                impact.stop(); impact.currentTime = 0; impact.volume = 0.17; impact.play()
-            }
+            let rate: Float = vehicle == .tank || vehicle == .helicopter ? 0.85 : 1.25
+            playEffect(.pulse, rate: rate, volume: 0.26)
+            if hit { playEffect(.impact, volume: 0.17) }
         }
     }
 
@@ -76,14 +105,10 @@ final class GameAudio {
         let distance=sqrt(offset.x*offset.x+offset.y*offset.y)
         let attenuation=max(0,1-distance/95)
         guard attenuation>0.02 else { return }
-        if destroyed {
-            prepare()
-            if let p=players[.collapse] { p.stop();p.currentTime=0;p.rate=1;p.volume=0.28*attenuation;p.play() }
-        }
-        if (attack || mission.warningPosition != nil),roarCooldown<=0 {
+        if destroyed { playEffect(.collapse, volume: 0.28 * attenuation) }
+        if (attack || mission.warningPosition != nil), roarCooldown <= 0,
+           playEffect(.roar, rate: 0.95, volume: 0.35 * attenuation) {
             roarCooldown=3.2
-            prepare()
-            if let p=players[.roar] { p.stop();p.currentTime=0;p.rate=0.95;p.volume=0.35*attenuation;p.play() }
         }
     }
 
@@ -98,6 +123,7 @@ final class GameAudio {
     }
 
     func stop() {
+        allowRetry()
         stopLoop()
         for player in players.values { player.stop(); player.currentTime = 0 }
     }
