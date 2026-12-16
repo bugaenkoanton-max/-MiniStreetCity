@@ -47,7 +47,7 @@ struct CompanionGroup: Sendable {
 
     mutating func update(
         leaderFrom previous: SIMD2<Float>, to leader: SIMD2<Float>, ride: (VehicleID, CarState)?,
-        cars: [SIMD2<Float>], enemies: [SIMD2<Float>], deltaTime: Float
+        cars: [SIMD2<Float>], enemies: [SIMD2<Float>], pedestrians: [PedestrianState], deltaTime: Float
     ) {
         if let (id, car) = ride {
             for index in members.indices {
@@ -67,7 +67,7 @@ struct CompanionGroup: Sendable {
         }
         if let ride = previousRide {
             previousRide = nil
-            disembark(from: ride, cars: cars, people: enemies + [leader])
+            disembark(from: ride, cars: cars, people: enemies + [leader], pedestrians: pedestrians)
             return
         }
         let leaderTravel = leader - previous
@@ -97,7 +97,8 @@ struct CompanionGroup: Sendable {
     }
 
     private mutating func disembark(
-        from ride: (id: VehicleID, car: CarState), cars: [SIMD2<Float>], people: [SIMD2<Float>]
+        from ride: (id: VehicleID, car: CarState), cars: [SIMD2<Float>], people: [SIMD2<Float>],
+        pedestrians: [PedestrianState]
     ) {
         let car = ride.car
         let footprint = ride.id == .cityCar ? CityCarFootprint(center: car.position, yaw: car.yaw) : nil
@@ -119,6 +120,11 @@ struct CompanionGroup: Sendable {
                     ) >= radius - 0.001,
                     CompanionRoute.downtown.canTravel(from: candidate, to: candidate, blockedBy: cars),
                     footprint?.overlaps(circleAt: candidate, radius: CompanionRoute.radius) != true,
+                    pedestrians.allSatisfy({ walker in
+                        let offset = walker.position - car.position
+                        let along = max(0, min(radius, dot(offset, direction)))
+                        return length(offset - direction * along) >= CompanionRoute.radius + PedestrianCrowd.radius
+                    }),
                     occupied.allSatisfy({ length(candidate - $0) >= 1 }) else { continue }
                     exit = candidate
                     break

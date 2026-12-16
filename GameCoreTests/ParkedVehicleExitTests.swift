@@ -2,6 +2,37 @@ import XCTest
 @testable import GameCore
 
 final class ParkedVehicleExitTests: XCTestCase {
+    func testPassengerExitClearsPedestrianAtDoorAndLanding() throws {
+        for offset: Float in [1.5, 2.54, 3.5] {
+            var game = GameState(bossMissionEnabled: true)
+            let walker = try XCTUnwrap(game.pedestrians.first)
+            let center = walker.position - SIMD2<Float>(offset, 0)
+            game.car.position = center
+            game.car.yaw = 0
+            game.player.position = center - [2.5, 0]
+            let body = CityCarFootprint(center: center, yaw: 0)
+            XCTAssertTrue(body.isClear(in: game.layout))
+            XCTAssertFalse(body.overlaps(circleAt: walker.position, radius: PedestrianCrowd.radius))
+            game.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+            XCTAssertEqual(game.drivenVehicle, .cityCar)
+            game.update(deltaTime: 0.01, movement: .zero, cameraYaw: 0, interact: true)
+            XCTAssertFalse(game.isDriving)
+            for friend in game.companions {
+                XCTAssertNil(friend.seat)
+                XCTAssertFalse(body.overlaps(circleAt: friend.position, radius: CompanionRoute.radius))
+                let path = friend.position - center
+                if offset == 3.5 && friend.id == .tolik {
+                    XCTAssertEqual(path.x, 2.54, accuracy: 0.001)
+                    XCTAssertEqual(path.y, 0, accuracy: 0.001)
+                }
+                let t = max(0, min(1, dot(walker.position - center, path) / dot(path, path)))
+                let gap = length(walker.position - (center + path * t))
+                XCTAssertGreaterThanOrEqual(gap, CompanionRoute.radius + PedestrianCrowd.radius,
+                                            "\(friend.id), passenger-side offset \(offset)")
+            }
+        }
+    }
+
     private func state(ferrariX: Float, ferrariY: Float) -> GameState {
         var s = GameState()
         s.car.position = [0, 29]
