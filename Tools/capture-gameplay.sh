@@ -17,6 +17,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+printf 'Simulator checkpoint: inventory\n'
 xcrun simctl list --json > "$scratch/simulators.json"
 sdk_version=$(xcrun --sdk iphonesimulator --show-sdk-version)
 selection=$(python3 - "$scratch/simulators.json" "$sdk_version" <<'PY'
@@ -50,10 +51,15 @@ PY
 )
 read -r device_type runtime <<< "$selection"
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
+printf 'Simulator checkpoint: create\n'
 device=$(xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+printf 'Simulator checkpoint: boot\n'
 xcrun simctl boot "$device"
+printf 'Simulator checkpoint: boot-status\n'
 xcrun simctl bootstatus "$device" -b
+printf 'Simulator checkpoint: install\n'
 xcrun simctl install "$device" "$app"
+printf 'Simulator checkpoint: container\n'
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 failed=0
@@ -94,17 +100,28 @@ for stage in "${stages[@]}"; do
     printf 'Launching capture %s\n' "$stage"
     # The simctl console stream can end independently of the launched application.
     # Treat a successful launch command as setup only; the app must write a fresh receipt.
+    printf 'Simulator checkpoint: app-launch\n'
     if SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
-        xcrun simctl launch "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1; then
+        python3 -c '
+import subprocess, sys
+try:
+    sys.exit(subprocess.run(["xcrun", "simctl", "launch", *sys.argv[1:]], timeout=60).returncode)
+except subprocess.TimeoutExpired:
+    sys.exit(124)
+' "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1; then
         :
     else
         launch_exit=$?
+        if [[ "$launch_exit" == 124 ]]; then
+            printf 'Simulator launch command timed out\n' >&2
+        fi
         printf 'Simulator launch rejected during the %s capture (simctl status %s)\n' "$stage" "$launch_exit" | \
             tee "$output/$stage.txt" >&2
         capture_diagnostics "$stage"
         exit 1
     fi
 
+    printf 'Simulator checkpoint: await-receipt\n'
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
@@ -117,6 +134,7 @@ for stage in "${stages[@]}"; do
         capture_diagnostics "$stage"
         exit 1
     fi
+    printf 'Simulator checkpoint: receipt-seen\n'
     receipt_text=$(cat "$receipt")
     printf '%s\n' "$receipt_text" | tee "$output/$stage.txt"
     # Retain screenshots and receipts even when a pose or resource check fails.
@@ -225,6 +243,7 @@ for stage in "${stages[@]}"; do
         failed=1
     fi
     sleep 1
+    printf 'Simulator checkpoint: screenshot\n'
     xcrun simctl io "$device" screenshot "$output/$stage.png"
     screenshot="$output/$stage.png"
     test -s "$screenshot"
@@ -233,6 +252,7 @@ for stage in "${stages[@]}"; do
     if ((height > width)); then
         sips --rotate 270 "$screenshot" >/dev/null
     fi
+    printf 'Simulator checkpoint: terminate\n'
     xcrun simctl terminate "$device" "$bundle"
 done
 exit "$failed"

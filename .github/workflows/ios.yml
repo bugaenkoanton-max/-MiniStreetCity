@@ -347,12 +347,16 @@ jobs:
                       pass
                   process.wait()
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
+          checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate)$")
+          checkpoint = "none"
           last = None
           receipt = "not-seen"
           flags = set()
           with open(log_path, encoding="utf-8", errors="replace") as log:
               for raw in log:
                   line = raw.rstrip("\n")
+                  if stage_match := checkpoint_pattern.fullmatch(line):
+                      checkpoint = stage_match.group(1)
                   if match := allowed.fullmatch(line):
                       last = match.group(1)
                       receipt = "not-seen"
@@ -370,6 +374,8 @@ jobs:
                       flags.add("app-exited")
                   if re.fullmatch(rf"Simulator launch rejected during the {last} capture \(simctl status [0-9]+\)", line):
                       flags.add("launch-rejected")
+                  if line == "Simulator launch command timed out":
+                      flags.add("launch-timeout")
                   if "Connection to SimMetalHost" in line and "was lost" in line:
                       flags.add("metal-disconnected")
                   if line.startswith("Saved screenshot to:"):
@@ -456,6 +462,7 @@ jobs:
           print("Simulator exit categories:", ",".join(sorted(crash)) or "none", flush=True)
           print("Simulator faulting stack categories:", ",".join(sorted(crash_frames)) or "none", flush=True)
           print("Simulator last started fixture:", last or "none (setup)", flush=True)
+          print("Simulator checkpoint:", checkpoint, flush=True)
           print("Simulator receipt:", receipt, flush=True)
           print("Simulator status flags:", ",".join(sorted(flags)) or "none", flush=True)
           if result == 124:
