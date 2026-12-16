@@ -17,18 +17,33 @@ public enum CameraClearance {
                 allowed = min(allowed, max(0,(boundary-start[axis])/delta[axis]))
             }
         }
+        // Skip distant buildings before the three-axis slab intersection.
+        // Keep overlaps at the boundary so touching and corner handling are unchanged.
+        let minX = min(start.x, end.x), maxX = max(start.x, end.x)
+        let minZ = min(start.z, end.z), maxZ = max(start.z, end.z)
+        let minY = min(start.y, end.y), maxY = max(start.y, end.y)
         for lot in layout.buildings {
-            let lower = SIMD3<Float>(lot.position.x-lot.size.x/2-margin,-margin,
-                                     lot.position.y-lot.size.y/2-margin)
+            let left = lot.position.x-lot.size.x/2-margin
+            let right = lot.position.x+lot.size.x/2+margin
+            guard left <= maxX, right >= minX else { continue }
+            let back = lot.position.y-lot.size.y/2-margin
+            let front = lot.position.y+lot.size.y/2+margin
+            guard back <= maxZ, front >= minZ else { continue }
             // Conservative allowance for roof trim and rooftop utility structures.
-            let upper = SIMD3<Float>(lot.position.x+lot.size.x/2+margin,lot.height+1.1+margin,
-                                     lot.position.y+lot.size.y/2+margin)
+            let roof = lot.height+1.1+margin
+            guard -margin <= maxY, roof >= minY else { continue }
+            let lower = SIMD3<Float>(left,-margin,back)
+            let upper = SIMD3<Float>(right,roof,front)
             var near: Float = 0
             var far = allowed
             var intersects = true
             for axis in 0..<3 {
                 if abs(delta[axis]) < 0.00001 {
-                    if start[axis] < lower[axis] || start[axis] > upper[axis] {
+                    // The swept segment may slide along the exterior of a padded face.
+                    // Require exact tangency, so a tiny inward move still retracts.
+                    let tangent = delta[axis] == 0 &&
+                        (start[axis] == lower[axis] || start[axis] == upper[axis])
+                    if tangent || start[axis] < lower[axis] || start[axis] > upper[axis] {
                         intersects = false; break
                     }
                 } else {
@@ -38,9 +53,16 @@ public enum CameraClearance {
                     if near > far { intersects = false; break }
                 }
             }
-            if intersects { allowed = min(allowed,max(0,near-0.015)) }
+            // Merely touching at the origin must not trap the camera when the ray is leaving.
+            if intersects && far > 0 { allowed = min(allowed,max(0,near-0.015)) }
         }
         return max(0,min(1,allowed))
+    }
+
+    /// Avoid moving the smoothed camera anchor through a corner.
+    public static func resolvedFocus(actual: SIMD3<Float>, proposed: SIMD3<Float>,
+                                     layout: CityLayout) -> SIMD3<Float> {
+        fraction(from: actual, to: proposed, layout: layout) < 1 ? actual : proposed
     }
 
     /// Retract immediately to avoid clipping; ease outward only when clear.

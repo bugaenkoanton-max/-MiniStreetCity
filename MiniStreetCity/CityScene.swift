@@ -862,13 +862,13 @@ final class CityScene {
         }
         if let previous = cameraLastAltitude, abs(previous-altitude)>5 { cameraClearFraction=nil }
         cameraLastAltitude=altitude
-        // Do not let interpolated focus cut through building corners.
-        if CameraClearance.fraction(from:actual,to:world(smoothed,y:altitude+height),
-                                    layout:layout,padding:0.10)<0.999 { smoothed=focus }
+        // The anchor and the camera arm must use the same corner clearance.
+        let anchor = CameraClearance.resolvedFocus(actual: actual,
+            proposed: world(smoothed, y: altitude + height), layout: layout)
+        smoothed = SIMD2(anchor.x, anchor.z)
         cameraFocus = smoothed
         let back = SIMD2<Float>(-sin(yaw), cos(yaw))
         let distance: Float = driving ? 8.1 : 6.4
-        let anchor = world(smoothed,y:altitude+height)
         let desired = anchor + world(back * (distance*cos(pitch)), y:distance*sin(pitch))
         let allowed = CameraClearance.fraction(from:anchor,to:desired,layout:layout)
         let fraction = CameraClearance.smoothedFraction(previous:cameraClearFraction,allowed:allowed,delta:delta)

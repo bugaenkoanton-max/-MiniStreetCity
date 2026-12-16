@@ -10,6 +10,8 @@ Updated: 2026-12-16
 
 **Parking maneuvers:** Boarding and dismount now check the actual path for nearby obstacles, with safe compact side exits in narrow gaps. Eight focused checks and all 128 Linux Debug tests passed. Not yet verified in the simulator build.
 
+**Camera and audio:** Tangential walls/roofs no longer peg the camera sweep. Total Linux checks: 134 Debug and 133 Release (including a 9,000-sweep reference comparison). The Codex audio patch caps retries after a transient failure and resumes them after a playback/lifecycle transition; its Swift test uses doubles, not real iPhone output. First standard Mac run for code e75e0b8 reached Xcode after passing the core tests but did not compile the simulator app. The next run prints bounded redacted build diagnostics; raw logs, screenshots and IPA files are not uploaded.
+
 | Stage | Local estimate | Remaining work |
 |---|---:|---|
 | 1. Mission | 95% | Human playtest and difficulty on target iPhone |

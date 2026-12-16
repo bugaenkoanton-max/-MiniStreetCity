@@ -286,10 +286,15 @@ jobs:
             fi
           }
           check xcodebuild -version
+          grep -E '^(Xcode [0-9]{1,2}(\.[0-9]{1,2}){1,2}|Build version [0-9]{1,3}[A-Za-z][0-9]{1,8}[A-Za-z]?)$' "$root/diagnostics.log" | head -n 2 || true
           stage=core-tests
           check swift test --scratch-path "$root/core"
           stage=xcode-simulator-build
-          check xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/simulator" CODE_SIGNING_ALLOWED=NO build
+          if ! check xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/simulator" CODE_SIGNING_ALLOWED=NO build; then
+            python3 Tools/CI/summarize-xcode-errors.py "$root/diagnostics.log" "$GITHUB_WORKSPACE"
+            exit 1
+          fi
+          printf 'Xcode simulator build passed.\n'
           stage=scenario-capture
           app="$root/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
           check bash Tools/capture-gameplay.sh "$app" "$root/gameplay" all
