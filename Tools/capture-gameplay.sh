@@ -99,6 +99,7 @@ case "${3:-}" in
     walking|gclass|lada|zhiguli|monster-jeep) stages=("$3") ;;
     *) echo "Unknown gameplay capture: $3" >&2; exit 2 ;;
 esac
+previous_pid=""
 for stage in "${stages[@]}"; do
     rm -f "$receipt" "$progress"
     last_app_checkpoint=
@@ -109,17 +110,39 @@ for stage in "${stages[@]}"; do
     printf 'Simulator checkpoint: app-launch\n'
     if SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
         python3 -c '
-import subprocess, sys
+import pathlib, re, subprocess, sys
+device, bundle, previous, pid_file = sys.argv[1:]
+flags = []
 try:
-    sys.exit(subprocess.run(["xcrun", "simctl", "launch", *sys.argv[1:]], timeout=60).returncode)
+    if previous:
+        help_result = subprocess.run(["xcrun", "simctl", "help", "launch"],
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     text=True, errors="replace", timeout=5)
+        if help_result.returncode or not re.search(r"(?<![\w-])--terminate-running-process(?![\w-])", help_result.stdout):
+            sys.exit(3)
+        flags.append("--terminate-running-process")
+    result = subprocess.run(["xcrun", "simctl", "launch", *flags, device, bundle],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, errors="replace", timeout=60)
+    sys.stdout.write(result.stdout)
+    if result.returncode:
+        sys.exit(result.returncode)
+    pids = re.findall(r"^" + re.escape(bundle) + r": ([1-9][0-9]{0,9})$", result.stdout, re.M)
+    if len(pids) != 1 or pids[0] == previous:
+        sys.exit(4)
+    pathlib.Path(pid_file).write_text(pids[0], encoding="ascii")
 except subprocess.TimeoutExpired:
     sys.exit(124)
-' "$device" "$bundle" > "$output/$stage-launch.txt" 2>&1; then
-        :
+' "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$output/$stage-launch.txt" 2>&1; then
+        previous_pid=$(<"$scratch/launched.pid")
     else
         launch_exit=$?
         if [[ "$launch_exit" == 124 ]]; then
             printf 'Simulator launch command timed out\n' >&2
+        elif [[ "$launch_exit" == 3 ]]; then
+            printf 'Simulator replacement launch option unavailable\n' >&2
+        elif [[ "$launch_exit" == 4 ]]; then
+            printf 'Simulator launch did not return a fresh process\n' >&2
         fi
         printf 'Simulator launch rejected during the %s capture (simctl status %s)\n' "$stage" "$launch_exit" | \
             tee "$output/$stage.txt" >&2
@@ -270,7 +293,7 @@ except subprocess.TimeoutExpired:
         sips --rotate 270 "$screenshot" >/dev/null
     fi
     final_stage=${stages[${#stages[@]}-1]}
-    if [[ "$stage" != "$final_stage" || -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
+    if [[ "$stage" == "$final_stage" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
         printf 'Simulator checkpoint: terminate\n'
         if ! python3 -c '
 import subprocess, sys
