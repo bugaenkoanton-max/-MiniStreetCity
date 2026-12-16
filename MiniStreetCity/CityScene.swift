@@ -251,7 +251,11 @@ final class CityScene {
         time += delta
         recoil = max(0, recoil - delta * 8)
         layout = game.layout
-        updateBuildingDetail(focus: game.player.position, altitude: game.activeCar?.altitude ?? 0)
+        // Turning in place and clearing a wall can move the eye without moving the player.
+        moveCamera(focus: game.player.position,
+                   yaw: yaw, pitch: pitch, driving: game.isDriving, altitude: game.activeCar?.altitude ?? 0, delta: delta)
+        let viewpoint = camera.position(relativeTo: root)
+        updateBuildingDetail(viewpoint: viewpoint)
         if let mission = game.bossMission {
             if legacyRexAttached { rex.isEnabled = false }
             drawBoss(mission, delta: delta)
@@ -414,7 +418,7 @@ final class CityScene {
             entity.orientation = orientation(time * 1.9 + Float(pickup.id))
         }
 
-        destructionArt.step(delta: delta, camera: camera.position(relativeTo: root), root: root)
+        destructionArt.step(delta: delta, camera: viewpoint, root: root)
         for index in damageSmoke.indices {
             damageSmoke[index].age += delta
             let age = damageSmoke[index].age
@@ -434,9 +438,6 @@ final class CityScene {
             effect.entity.removeFromParent()
             return true
         }
-
-        moveCamera(focus: game.player.position,
-                   yaw: yaw, pitch: pitch, driving: game.isDriving, altitude: game.activeCar?.altitude ?? 0, delta: delta)
     }
 
     func marker(for id: CompanionID, in view: ARView) -> CGPoint? {
@@ -708,8 +709,7 @@ final class CityScene {
 
     // Update only after moving several metres; hysteresis avoids visible
     // oscillation near the threshold. Parent destruction state controls both LODs.
-    private func updateBuildingDetail(focus: SIMD2<Float>, altitude: Float) {
-        let viewpoint = SIMD3<Float>(focus.x, max(0, altitude), focus.y)
+    private func updateBuildingDetail(viewpoint: SIMD3<Float>) {
         guard CityVisualPolicy.shouldRefresh(previous: lastDetailFocus, current: viewpoint) else { return }
         // On restart, use the same initially-near state as a freshly built city.
         let firstDetailUpdate = lastDetailFocus == nil
