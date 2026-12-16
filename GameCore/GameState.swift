@@ -760,7 +760,10 @@ public struct GameState: Sendable {
         let position = player.position
         var collected = 0
         pickups.removeAll { pickup in
-            guard length(pickup.position - position) <= radius else { return false }
+            let offset = pickup.position - position
+            let distance = length(offset)
+            guard distance <= radius,
+                  layout.clearDistance(from: position, direction: offset, maximum: distance) >= distance else { return false }
             collected += pickup.amount
             return true
         }
