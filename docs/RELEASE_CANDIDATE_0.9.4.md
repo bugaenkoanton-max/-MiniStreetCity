@@ -1,6 +1,6 @@
 # MiniStreetCity 0.9.4 (89): release acceptance
 
-Runtime candidate: `6773cb5d0b85bea6d37a2f7148868634fe8c95ed`. This document changes no runtime files. The latest verified Linux run for this SHA passed **180 Debug and 179 Release** tests. The last verified simulator build is **0.8.16 (77)**, not this candidate. Do not mark this candidate release-ready from Linux results or earlier simulator evidence.
+Runtime candidate: `aca651d1e3f8706074e94f3efa403c47f68caa3e`. This document changes no runtime files. The latest verified Linux run for this SHA passed **182 Debug and 181 Release** tests. The last verified simulator build is **0.8.16 (77)**, not this candidate. Do not mark this candidate release-ready from Linux results or earlier simulator evidence.
 
 ## One batch on a Mac with Xcode
 
@@ -19,7 +19,7 @@ bash Tools/capture-gameplay.sh \
   "$BUILD_ROOT/gameplay" all
 ```
 
-Keep the build log and the 12 scenario receipts and screenshots from that run. Inspect assets, camera, HUD, input and landscape layout. In the same session verify pause/resume and restart, and spot-check the cumulative fixes: camera beside walls and roofs, entering and leaving near adjacent vehicles, traffic yielding and then pulling over, and visual wheel/rotor motion. Record pass or fail per check. A missing receipt or failed runtime import is not a pass. Do not repeat a successful run against unchanged source.
+Keep the build log and the 12 scenario receipts and screenshots from that run. Inspect assets, camera, HUD, input and landscape layout. In the same session verify pause/resume and restart, and spot-check the cumulative fixes: camera beside walls and roofs, entering and leaving near adjacent vehicles, traffic yielding and then pulling over, compact side exit when the usual positions are blocked, and visual wheel/rotor motion. Record pass or fail per check. A missing receipt or failed runtime import is not a pass. The capture workflow must reject an unexpected bundle version or build before it writes a receipt. A startup-only receipt with no steady samples is not evidence of sustained FPS. Do not repeat a successful run against unchanged source.
 
 ## Device gate
 
@@ -33,7 +33,7 @@ Status is based on evidence, not a percent estimate. Recheck only gates that a l
 
 | Gate | Pass evidence | Current |
 |---|---|---|
-| Core behavior | Linux Debug and Release regression suites for the exact runtime source | Passed on Linux: 180 / 179 |
+| Core behavior | Linux Debug and Release regression suites for the exact runtime source | Passed on Linux: 182 / 181 |
 | Startup and render | Clean Xcode build, app boot, 12 simulator captures for the exact revision, no unexpected exits | Unverified |
 | Art and animation | Inspect expected city materials, landmarks, vehicles, existing occupants, skies and movement in those captures and the device pass | Three vehicle archives passed local checks; iOS appearance unverified |
 | Input, physics and audio | Walk, drive, board and exit, turn, pause/resume/restart, verify sound continuity and responsiveness | Core tests passed; simulator and device unverified |
@@ -46,4 +46,4 @@ Status is based on evidence, not a percent estimate. Recheck only gates that a l
 
 Keep the original private until all fetched refs and historical objects, archived reference material, old Actions logs/artifacts and Releases are checked, third-party permissions are confirmed, and branch protections are verified. A search index, a snapshot of one branch or a scanner with unresolved findings does not clear publication. Branch names, logs, artifacts and old commits can become visible. No raw player/character reference may be published. If a complete mirror cannot be obtained, report the blocker; do not change visibility.
 
-Only after approval conditions pass, manually dispatch the exact reviewed candidate, standard `macos-15`, no preview assets and no IPA. The candidate workflow does not upload raw simulator logs, screenshots, character-preview assets or IPA on public runs; use a private reviewed route for detailed evidence and final installation. Do not dispatch the obsolete default-branch workflow. Public traffic monitoring begins only after verified publication.
+Only after approval conditions pass, manually dispatch the exact reviewed candidate, standard `macos-15`, no preview assets and no IPA. The candidate workflow does not upload raw simulator logs, screenshots, character-preview assets or IPA on public runs; use a private reviewed route for detailed evidence and final installation. Do not dispatch the obsolete default-branch workflows. Before changing visibility, review branch-specific release automation: the legacy Unity pipeline on `main` can publish an unsigned IPA as a prerelease if manually dispatched. Disable or guard obsolete publication paths before opening, and do not treat the checks on this candidate branch as protection for other branches. Public traffic monitoring begins only after verified publication.
