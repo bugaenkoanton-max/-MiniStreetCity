@@ -29,6 +29,40 @@ final class BossMissionTests: XCTestCase {
         _ = untimed.advance(deltaTime: 2)
         XCTAssertEqual(untimed.outcome, .playing)
     }
+    func testTenMinuteDeadlineAtDifferentFrameRates() {
+        for hz in [60, 120] {
+            // Keep the city alive so only the countdown can end the mission.
+            var mission = BossMission(buildings: [.init(position: [0, -40], health: 10_000)])
+            let step = 1 / Float(hz)
+            for _ in 1..<(600 * hz) { _ = mission.advance(deltaTime: step) }
+            XCTAssertEqual(mission.outcome, .playing, "\(hz) Hz, one frame left")
+            XCTAssertEqual(mission.remainingTime, step, accuracy: 0.0001, "\(hz) Hz")
+            _ = mission.advance(deltaTime: step)
+            XCTAssertEqual(mission.outcome, .lostTime, "\(hz) Hz, deadline")
+            XCTAssertEqual(mission.remainingTime, 0, "\(hz) Hz")
+        }
+    }
+    func testCountdownConsumesFullIntervalAcrossSubsteps() {
+        var mission = BossMission(buildings: [.init(position: [0, -40])], duration: 1)
+        _ = mission.advance(deltaTime: 1)
+        XCTAssertEqual(mission.remainingTime, 0)
+        XCTAssertEqual(mission.outcome, .lostTime)
+    }
+    func testTimeoutPrecedesFinalBuildingStrikeOnTie() {
+        let strike = BossMission.Phase.initial.buildingInterval
+        for delta in [strike, 2 * strike, 600] {
+            for deadline in [strike.nextDown, strike, strike.nextUp] {
+                var mission = BossMission(buildings: [.init(position: [0, -40], health: 10)],
+                                          duration: deadline)
+                let hits = mission.advance(deltaTime: delta)
+                let timedOut = deadline <= strike
+                let context = "deadline=\(deadline), delta=\(delta)"
+                XCTAssertEqual(mission.outcome, timedOut ? .lostTime : .lostCity, context)
+                XCTAssertEqual(hits.count, timedOut ? 0 : 1, context)
+                XCTAssertEqual(mission.standingCount, timedOut ? 1 : 0, context)
+            }
+        }
+    }
     func testBossMovesAndCyclesAttacks() {
         var m = BossMission(buildings: [.init(position: .zero)], position: SIMD2(0,-25))
         let impacts = m.advance(deltaTime: 8)

@@ -60,7 +60,8 @@ public struct BossMission: Sendable {
     }
     public let maximumHealth: Int
     public private(set) var health: Int
-    public private(set) var remainingTime: Float
+    private var remainingSeconds: Double
+    public var remainingTime: Float { Float(remainingSeconds) }
     public private(set) var buildings: [Building]
     public private(set) var position: SIMD2<Float>
     public private(set) var yaw: Float = 0
@@ -130,7 +131,7 @@ public struct BossMission: Sendable {
     public init(buildings: [Building], position: SIMD2<Float> = SIMD2(0, -42), duration: Float = 600, health: Int = 100, loseAtTimeout: Bool = true) {
         self.buildings = buildings
         self.position = BossBuildingFootprint.clearSpawn(position, among: buildings.compactMap(\.footprint))
-        self.remainingTime = duration.isFinite ? max(0, duration) : 600
+        self.remainingSeconds = duration.isFinite ? Double(max(0, duration)) : 600
         self.maximumHealth = max(1, health)
         self.health = max(1, health)
         self.loseAtTimeout = loseAtTimeout
@@ -166,13 +167,16 @@ public struct BossMission: Sendable {
                                  playerVisible: Bool = true) -> [Impact] {
         guard outcome == .playing, deltaTime.isFinite, deltaTime > 0 else { return [] }
         // Fixed bounded substeps make target and attack order stable across frame rates.
-        var time = min(deltaTime, 600)
+        // Count down both intervals in Double so rounding cannot move a strike past a timeout.
+        var time = Double(min(deltaTime, 600))
+        let maximumStep: Float = 0.1
         var impacts: [Impact] = []
         while time > 0, outcome == .playing {
-            let step = min(time, 0.1)
-            time -= step
+            let interval = min(time, Double(maximumStep))
+            time -= interval
+            let step = Float(interval)
             elapsed += step
-            remainingTime = max(0, remainingTime - step)
+            remainingSeconds = max(0, remainingSeconds - interval)
             evaluate()
             guard outcome == .playing else { break }
             isMoving = false
@@ -271,7 +275,7 @@ public struct BossMission: Sendable {
     private mutating func evaluate() {
         if standingCount == 0 { outcome = .lostCity }
         else if health == 0 { outcome = .won }
-        else if loseAtTimeout && remainingTime <= 0 { outcome = .lostTime }
+        else if loseAtTimeout && remainingSeconds <= 0 { outcome = .lostTime }
     }
     private func squared(_ value: SIMD2<Float>) -> Float { value.x * value.x + value.y * value.y }
 }
