@@ -358,9 +358,16 @@ final class CityScene {
         let canAnimateDoors = leftDoor != nil && rightDoor != nil && abs(primaryCar.speed) < 1.6
         let vehicleFacing = car.orientation(relativeTo: root)
 
-        let traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
-        lastPlayerPosition = game.player.position
-        let playerSpeed = !game.isDriving && delta > 0 ? traveled / delta : 0
+        // Only consecutive on-foot positions measure a stride. Exiting places the player at the door.
+        let traveled: Float
+        if game.isDriving {
+            lastPlayerPosition = nil
+            traveled = 0
+        } else {
+            traveled = lastPlayerPosition.map { simd_length(game.player.position - $0) } ?? 0
+            lastPlayerPosition = game.player.position
+        }
+        let playerSpeed = delta > 0 ? traveled / delta : 0
         walkPhase += min(traveled, delta * 5.3) * 8
         let occupiedSeats = game.occupiedSeats
         actor.updateHuman(
