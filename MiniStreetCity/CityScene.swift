@@ -49,7 +49,7 @@ final class CityScene {
     private var buildingDetails: [BuildingDetail] = []
     private var lastDetailFocus: SIMD3<Float>?
     private var previousBuildingHealth: [Int] = []
-    private var pedestrianRenderYaw: [Int:Float] = [:]
+    private var pedestrianRenderPose: [Int: (yaw: Float, phase: Float)] = [:]
     private lazy var vegetation = CityVegetation()
     private let destructionArt = BuildingDestructionArt()
     private let bossBreath = BossBreathArt()
@@ -272,13 +272,17 @@ final class CityScene {
             guard visible else { continue }
             figure.root.position = world(person.position)
             let lean: Float = person.activity == .fleeing ? 0.14 : 0
-            let oldYaw = pedestrianRenderYaw[i] ?? person.yaw
+            let previous = pedestrianRenderPose[i]
+            let oldYaw = previous?.yaw ?? person.yaw
             let turn = (person.yaw-oldYaw).remainder(dividingBy:2 * .pi)
             let visualYaw = oldYaw + turn * min(1,delta*12)
-            pedestrianRenderYaw[i] = visualYaw
+            // Keep each walker's phase continuous when the escape alarm changes cadence.
+            let cadence: Float = person.speed == 0 ? 0 : (person.activity == .fleeing ? 10 : 5)
+            let phase = ((previous?.phase ?? Float(i)) + delta * cadence).truncatingRemainder(dividingBy: 2 * .pi)
+            pedestrianRenderPose[i] = (visualYaw, phase)
             figure.root.orientation = orientation(visualYaw) * simd_quatf(angle:lean,axis:[1,0,0])
             let stride = min(0.64,person.speed*0.20)
-            figure.posePedestrian(phase: time * (person.activity == .fleeing ? 10 : 5) + Float(i),
+            figure.posePedestrian(phase: phase,
                                   stride: stride, shielding: person.shielding,
                                   contact: person.contactPose(fraction: game.pedestrianTickFraction),
                                   rightKneeDown: i.isMultiple(of: 2))
@@ -718,7 +722,7 @@ final class CityScene {
     func reset() {
         lastDetailFocus = nil
         previousBuildingHealth.removeAll()
-        pedestrianRenderYaw.removeAll()
+        pedestrianRenderPose.removeAll()
         destructionArt.reset()
         bossBreath.reset()
         threatenedFacade?.isEnabled = false
