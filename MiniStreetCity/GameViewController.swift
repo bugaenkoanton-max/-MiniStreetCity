@@ -1,7 +1,21 @@
+import Foundation
 import Combine
 import GameCore
 import RealityKit
 import UIKit
+
+
+#if DEBUG && targetEnvironment(simulator)
+// One fixed label only, written atomically so the runner can sample a stalled app.
+nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
+    guard ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"] != nil,
+          let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+    try? label.write(
+        to: documents.appendingPathComponent("ministreet-capture-progress.txt"),
+        atomically: true, encoding: .utf8
+    )
+}
+#endif
 
 final class GameViewController: UIViewController {
     private let arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
@@ -53,6 +67,7 @@ final class GameViewController: UIViewController {
     private var captureElapsed: Float = 0
     private var captureDrivingElapsed: Float = 0
     private var captureFinished = false
+    private var captureReportedFrame = false
     private var captureEntered = false
     private var captureExited = false
     private var captureDamageReady = false
@@ -66,6 +81,9 @@ final class GameViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+#if DEBUG && targetEnvironment(simulator)
+        recordSimulatorCaptureCheckpoint("view-loaded")
+#endif
         view.backgroundColor = CityArt.color(0xA1DAF8)
         for layer in [arView as UIView, companionMarkers, hud] {
             layer.translatesAutoresizingMaskIntoConstraints = false
@@ -86,12 +104,18 @@ final class GameViewController: UIViewController {
         }
 #endif
         let setupStart = ProcessInfo.processInfo.systemUptime
+#if DEBUG && targetEnvironment(simulator)
+        recordSimulatorCaptureCheckpoint("scene-started")
+#endif
         city = CityScene(view: arView, layout: game.layout)
         sceneSetupMilliseconds = Int((ProcessInfo.processInfo.systemUptime-setupStart)*1000)
         NSLog("MiniStreetCity scene setup: %d ms; %@",sceneSetupMilliseconds,city.startupProfile)
         connectHUD()
         refreshHUD()
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
+#if DEBUG && targetEnvironment(simulator)
+        recordSimulatorCaptureCheckpoint("initial-draw-finished")
+#endif
         refreshCompanionMarkers()
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
             self?.tick(frameDuration: event.deltaTime)
@@ -205,6 +229,10 @@ final class GameViewController: UIViewController {
         guard active, !blasterMenuOpen, frameDuration.isFinite, frameDuration > 0 else { return }
 #if DEBUG && targetEnvironment(simulator)
         guard !captureFinished else { return }
+        if captureStage != nil && !captureReportedFrame {
+            captureReportedFrame = true
+            recordSimulatorCaptureCheckpoint("first-active-frame")
+        }
 #endif
         if resetClock {
             resetClock = false

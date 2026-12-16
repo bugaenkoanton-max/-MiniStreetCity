@@ -62,6 +62,7 @@ xcrun simctl install "$device" "$app"
 printf 'Simulator checkpoint: container\n'
 container=$(xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
+progress="$container/Documents/ministreet-capture-progress.txt"
 failed=0
 
 capture_diagnostics() {
@@ -95,7 +96,8 @@ case "${3:-}" in
     *) echo "Unknown gameplay capture: $3" >&2; exit 2 ;;
 esac
 for stage in "${stages[@]}"; do
-    rm -f "$receipt"
+    rm -f "$receipt" "$progress"
+    last_app_checkpoint=
     touch "$scratch/$stage.started"
     printf 'Launching capture %s\n' "$stage"
     # The simctl console stream can end independently of the launched application.
@@ -125,6 +127,17 @@ except subprocess.TimeoutExpired:
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
+        if [[ -s "$progress" ]]; then
+            app_checkpoint=$(<"$progress")
+            case "$app_checkpoint" in
+                view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)
+                    if [[ "$app_checkpoint" != "$last_app_checkpoint" ]]; then
+                        printf 'Simulator app checkpoint: %s\n' "$app_checkpoint"
+                        last_app_checkpoint=$app_checkpoint
+                    fi
+                    ;;
+            esac
+        fi
         if [[ -s "$receipt" ]]; then break; fi
         sleep 1
     done

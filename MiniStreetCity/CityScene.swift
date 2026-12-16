@@ -132,7 +132,10 @@ final class CityScene {
             let timing = "\(name)=\(Int((now-checkpoint)*1000))ms"
             timings.append(timing)
 #if DEBUG && targetEnvironment(simulator)
-            if logsCaptureStartup { NSLog("MiniStreetCity capture setup: %@", timing) }
+            if logsCaptureStartup {
+                recordSimulatorCaptureCheckpoint("scene-" + name)
+                NSLog("MiniStreetCity capture setup: %@", timing)
+            }
 #endif
             checkpoint = now
         }

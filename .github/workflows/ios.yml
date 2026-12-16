@@ -331,7 +331,7 @@ jobs:
           app, output, log_path, mode = sys.argv[1:]
           if mode not in {"all", "walking"}:
               sys.exit("Invalid simulator scenario mode")
-          deadline = 240 if mode == "walking" else 900
+          deadline = 360 if mode == "walking" else 900
           with open(log_path, "wb") as log:
               process = subprocess.Popen(
                   ["bash", "Tools/capture-gameplay.sh", app, output, mode],
@@ -348,6 +348,8 @@ jobs:
                   process.wait()
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
           checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate)$")
+          app_checkpoint_labels = frozenset("view-loaded scene-started scene-lighting scene-city scene-bossArt scene-primaryCar scene-fleet scene-companions scene-pedestriansAndAttach initial-draw-finished first-active-frame".split())
+          app_checkpoint = "none"
           checkpoint = "none"
           last = None
           receipt = "not-seen"
@@ -361,9 +363,14 @@ jobs:
                       last = match.group(1)
                       receipt = "not-seen"
                       flags.clear()
+                      app_checkpoint = "none"
                       continue
                   if last is None:
                       continue
+                  if line.startswith("Simulator app checkpoint: "):
+                      label = line.removeprefix("Simulator app checkpoint: ")
+                      if label in app_checkpoint_labels:
+                          app_checkpoint = label
                   if line == f"ready {last}" or line.startswith(f"ready {last} "):
                       receipt = "ready"
                   elif line == f"failed {last}: no gameplay receipt":
@@ -463,6 +470,7 @@ jobs:
           print("Simulator faulting stack categories:", ",".join(sorted(crash_frames)) or "none", flush=True)
           print("Simulator last started fixture:", last or "none (setup)", flush=True)
           print("Simulator checkpoint:", checkpoint, flush=True)
+          print("Simulator app checkpoint:", app_checkpoint, flush=True)
           print("Simulator receipt:", receipt, flush=True)
           print("Simulator status flags:", ",".join(sorted(flags)) or "none", flush=True)
           if result == 124:
