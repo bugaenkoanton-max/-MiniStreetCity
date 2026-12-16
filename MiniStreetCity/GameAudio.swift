@@ -5,12 +5,13 @@ import GameCore
 /// Small original, synthesized offline effects. No recordings, network, or third-party audio.
 @MainActor
 final class GameAudio {
-    private enum Voice: CaseIterable { case road, heavy, rotor, pulse, impact, roar, collapse }
+    private enum Voice: Hashable { case road, heavy, rotor, pulse, impact, roar, collapse }
     private var players: [Voice: AVAudioPlayer] = [:]
     private var sessionConfigured = false
-    private static let retryInterval: Float = 2
-    private var attemptedPreparation = false
-    private var preparationRetryDelay: Float = 0
+    private static let retryInterval: Double = 2
+    private var elapsedPlaying: Double = 0
+    private var sessionRetryAt: Double = 0
+    private var voiceRetryAt: [Voice: Double] = [:]
     private var wasPlaying = true
     private var current: Voice?
     private var bossSerial=0
@@ -18,58 +19,57 @@ final class GameAudio {
     private var standingCount:Int?
     private var roarCooldown:Float=0
 
-    private func prepare() -> Bool {
-        // Retry interrupted preparation during play without rebuilding healthy players
-        // or hitting AVFoundation on every frame.
-        let missingPlayers = players.count < Voice.allCases.count
-        guard !attemptedPreparation || (missingPlayers && preparationRetryDelay == 0) else {
-            return sessionConfigured
-        }
-        attemptedPreparation = true
-        preparationRetryDelay = Self.retryInterval
+    private func prepare(_ voice: Voice) -> AVAudioPlayer? {
+        if let cached = players[voice] { return cached }
+        guard elapsedPlaying >= voiceRetryAt[voice, default: 0] else { return nil }
         if !sessionConfigured {
+            guard elapsedPlaying >= sessionRetryAt else { return nil }
             do {
                 // Respect the silent switch and other applications' playback.
                 try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
                 sessionConfigured = true
             } catch {
-                return false
+                sessionRetryAt = elapsedPlaying + Self.retryInterval
+                return nil
             }
         }
-        for voice in Voice.allCases where players[voice] == nil {
-            guard let player = try? AVAudioPlayer(data: Self.wave(voice)) else { continue }
-            player.numberOfLoops = voice == .road || voice == .heavy || voice == .rotor ? -1 : 0
-            player.enableRate = true
-            player.volume = 0
-            guard player.prepareToPlay() else { continue }
-            players[voice] = player
+        // Do not synthesize unrelated sounds on the first driving/effect frame.
+        guard let player = try? AVAudioPlayer(data: Self.wave(voice)) else {
+            invalidate(voice)
+            return nil
         }
-        return true
+        player.numberOfLoops = voice == .road || voice == .heavy || voice == .rotor ? -1 : 0
+        player.enableRate = true
+        player.volume = 0
+        guard player.prepareToPlay() else {
+            invalidate(voice)
+            return nil
+        }
+        voiceRetryAt[voice] = nil
+        players[voice] = player
+        return player
     }
 
     private func allowRetry() {
-        attemptedPreparation = false
-        preparationRetryDelay = 0
+        sessionRetryAt = 0
+        voiceRetryAt.removeAll(keepingCapacity: true)
     }
 
     private func invalidate(_ voice: Voice) {
         players[voice] = nil
-        preparationRetryDelay = Self.retryInterval
+        voiceRetryAt[voice] = elapsedPlaying + Self.retryInterval
     }
 
     func update(vehicle: VehicleID?, speed: Float, altitude: Float, playing: Bool, delta: Float) {
         // Walking also stops the engine loop, but does not start a new gameplay interval.
         if playing && !wasPlaying { allowRetry() }
-        if playing && delta.isFinite && delta > 0 && preparationRetryDelay > 0 {
-            preparationRetryDelay = max(0, preparationRetryDelay - delta)
-        }
+        if playing && delta.isFinite && delta > 0 { elapsedPlaying += Double(delta) }
         wasPlaying = playing
         guard playing, let vehicle else { stopLoop(); return }
-        guard prepare() else { return }
         let voice: Voice = vehicle == .helicopter ? .rotor : (vehicle == .tank ? .heavy : .road)
         if current != voice || players[voice]?.isPlaying != true {
             stopLoop()
-            guard let player = players[voice] else { return }
+            guard let player = prepare(voice) else { return }
             player.volume = 0
             guard player.play() else {
                 invalidate(voice)
@@ -91,7 +91,7 @@ final class GameAudio {
 
     @discardableResult
     private func playEffect(_ voice: Voice, rate: Float = 1, volume: Float) -> Bool {
-        guard prepare(), let player = players[voice] else { return false }
+        guard let player = prepare(voice) else { return false }
         player.stop()
         player.currentTime = 0
         player.rate = rate

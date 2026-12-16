@@ -93,28 +93,20 @@ import Foundation
         if !ok { failures += 1; print("FAIL: " + message) }
     }
     static func drive(_ audio: GameAudio, playing: Bool = true) {
-        audio.update(vehicle: .cityCar, speed: 10, altitude: 0, playing: playing)
+        audio.update(vehicle: .cityCar, speed: 10, altitude: 0, playing: playing, delta: 1 / 60)
     }
     static func sessionRecovery() {
         session.reset()
         let audio = GameAudio()
         session.failures = 1
-        for _ in 0..<300 { drive(audio) }
-        for _ in 0..<60 {
-            audio.update(vehicle: nil, speed: 0, altitude: 0, playing: true)
-            audio.play([.shot(0, 0, true)], vehicle: nil)
-        }
-        audio.updateBoss(BossMission(), listener: .zero, delta: 0.05)
-        print("session blocked: attempts=\(session.attempts), player inits=\(AVAudioPlayer.initializations)")
-        check(session.attempts == 1, "retried during gameplay")
+        for _ in 0..<90 { drive(audio) }
+        check(session.attempts == 1, "retried before cooldown")
         check(AVAudioPlayer.initializations == 0, "built players after category failed")
-        audio.stop()
-        check(session.attempts == 1, "stop itself should be silent")
-        for _ in 0..<300 { drive(audio) }
+        for _ in 0..<60 { drive(audio) }
         let players = AVAudioPlayer.created
         let running = players.filter { $0.isPlaying && $0.numberOfLoops == -1 }
         print("after stop: attempts=\(session.attempts), players=\(players.count), loops=\(running.count)")
-        check(session.attempts == 2 && players.count == 7, "session did not recover once")
+        check(session.attempts == 2 && players.count == 1, "session did not recover with only the requested voice")
         check(running.count == 1 && running.first?.plays == 1, "loop did not resume exactly once")
         let attempts = session.attempts, initializations = AVAudioPlayer.initializations
         audio.stop()
@@ -128,10 +120,10 @@ import Foundation
         audio.play([.shot(0, 0, false)], vehicle: nil)
         for _ in 0..<60 { drive(audio, playing: false) }
         check(session.attempts == 1, "retry while inactive")
-        for _ in 0..<120 { drive(audio) }
+        for _ in 0..<90 { drive(audio) }
         check(session.attempts == 2, "one retry on false-to-true transition")
         audio.resetMission()
-        audio.update(vehicle: nil, speed: 0, altitude: 0, playing: true)
+        audio.update(vehicle: nil, speed: 0, altitude: 0, playing: true, delta: 1 / 60)
         audio.play([.shot(0, 0, true)], vehicle: nil)
         let effects = AVAudioPlayer.created.filter { $0.isPlaying && $0.numberOfLoops == 0 }
         print("return and reset: attempts=\(session.attempts), effects=\(effects.count)")
@@ -142,7 +134,7 @@ import Foundation
             session.reset()
             AVAudioPlayer.fault = fault
             let audio = GameAudio()
-            for _ in 0..<120 { drive(audio) }
+            for _ in 0..<90 { drive(audio) }
             let starts = AVAudioPlayer.created.reduce(0) { $0 + $1.plays }
             check(starts == (fault == .start ? 1 : 0), "unexpected playback attempts for \(fault)")
             audio.play([.shot(0, 0, true)], vehicle: nil)
@@ -150,11 +142,11 @@ import Foundation
             check(effects.count == 2, "failed road voice silenced healthy effects")
             AVAudioPlayer.fault = nil
             audio.stop()
-            for _ in 0..<120 { drive(audio) }
+            for _ in 0..<90 { drive(audio) }
             let loops = AVAudioPlayer.created.filter { $0.isPlaying && $0.numberOfLoops == -1 }
             print("player \(fault): starts before stop=\(starts), total inits=\(AVAudioPlayer.initializations), resumed loops=\(loops.count)")
             check(loops.count == 1 && loops.first?.plays == 1, "expected one clean loop start after \(fault)")
-            check(session.attempts == 1 && AVAudioPlayer.initializations == 8, "only replace failed voice")
+            check(session.attempts == 1 && AVAudioPlayer.initializations == 4, "only replace failed voice")
             audio.play([.shot(0, 0, true)], vehicle: nil)
             check(effects.allSatisfy { $0.plays == 2 }, "recreated healthy effects")
         }
@@ -163,6 +155,7 @@ import Foundation
         session.reset()
         let audio = GameAudio()
         drive(audio)
+        audio.play([.shot(0, 0, false)], vehicle: nil)
         // The short pulse has its own sample length. Fail this effect in isolation.
         guard let pulse = AVAudioPlayer.created.first(where: { $0.data.count == 9746 }) else {
             check(false, "missing pulse")
@@ -170,11 +163,11 @@ import Foundation
         }
         AVAudioPlayer.blockedEffect = pulse
         for _ in 0..<30 { audio.play([.shot(0, 0, true)], vehicle: nil) }
-        check(pulse.plays == 1, "failed effect retried for every event")
+        check(pulse.plays == 2, "failed effect retried for every event")
         check(AVAudioPlayer.created.contains { $0.plays == 30 && $0.isPlaying }, "lost healthy impact")
         AVAudioPlayer.blockedEffect = nil
         drive(audio, playing: false)
-        audio.update(vehicle: nil, speed: 0, altitude: 0, playing: true)
+        audio.update(vehicle: nil, speed: 0, altitude: 0, playing: true, delta: 1 / 60)
         audio.play([.shot(0, 0, false)], vehicle: nil)
         let recovered = AVAudioPlayer.created.filter { $0 !== pulse && $0.data.count == 9746 && $0.isPlaying }
         check(recovered.count == 1, "effect did not recover on foot")
@@ -187,7 +180,7 @@ import Foundation
         mission.attackSerial = 0
         mission.warningPosition = .zero
         func frame(playing: Bool) {
-            audio.update(vehicle: nil, speed: 0, altitude: 0, playing: playing)
+            audio.update(vehicle: nil, speed: 0, altitude: 0, playing: playing, delta: 1 / 60)
             audio.updateBoss(mission, listener: .zero, delta: 0.05)
         }
         frame(playing: true)
@@ -220,21 +213,23 @@ import Foundation
         session.reset()
         let audio = GameAudio()
         drive(audio)
-        let players = AVAudioPlayer.created
-        check(players.count == 7 && players.allSatisfy { $0.enableRate }, "voice inventory")
-        check(players.filter { $0.numberOfLoops == -1 }.count == 3, "loop count")
-        let road = players.first { $0.isPlaying }
+        check(AVAudioPlayer.created.count == 1, "first drive initialized unrelated voices")
+        let road = AVAudioPlayer.created.first { $0.isPlaying }
         check(abs((road?.rate ?? 0) - 1.009) < 0.0001, "road rate")
         check(abs((road?.volume ?? 0) - 0.0228) < 0.0001, "road volume")
-        audio.update(vehicle: .helicopter, speed: 0, altitude: 12, playing: true)
-        check(road?.isPlaying == false && players.filter { $0.isPlaying }.count == 1, "loop switch")
-        let rotor = players.first { $0.isPlaying }
+        audio.update(vehicle: .helicopter, speed: 0, altitude: 12, playing: true, delta: 1 / 60)
+        check(road?.isPlaying == false && AVAudioPlayer.created.filter { $0.isPlaying }.count == 1, "loop switch")
+        let rotor = AVAudioPlayer.created.first { $0.isPlaying }
         check(rotor?.rate == 1 && abs((rotor?.volume ?? 0) - 0.0336) < 0.0001, "rotor profile")
+        audio.update(vehicle: .tank, speed: 0, altitude: 0, playing: true, delta: 1 / 60)
         var mission = BossMission()
         audio.updateBoss(mission, listener: .zero, delta: 0.1)
         mission.standingCount -= 1
         audio.updateBoss(mission, listener: .zero, delta: 0.1)
         audio.play([.shot(0, 0, true)], vehicle: nil)
+        let players = AVAudioPlayer.created
+        check(players.count == 7 && players.allSatisfy { $0.enableRate }, "voice inventory")
+        check(players.filter { $0.numberOfLoops == -1 }.count == 3, "loop count")
         check(players.filter { $0.numberOfLoops == 0 && $0.plays == 1 }.count == 4, "one-shot voices")
         for (rate, volume): (Float, Float) in [(1.25, 0.26), (1, 0.17), (0.95, 0.35), (1, 0.28)] {
             check(players.contains { $0.isPlaying && $0.rate == rate && $0.volume == volume },
