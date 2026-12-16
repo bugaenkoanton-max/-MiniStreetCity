@@ -121,7 +121,7 @@ struct Traffic: Sendable {
                 heldForPedestrian = openToVehicles && (pedestrianAhead || pedestrianOverlap)
                 if openToVehicles && !pedestrianOverlap {
                     vehicle.position = next
-                    if !isPullingOver {
+                    if !isPullingOver && step > 0 {
                         let turn = (heading(direction) - vehicle.yaw).remainder(dividingBy: 2 * .pi)
                         vehicle.yaw = (vehicle.yaw + max(-deltaTime * 5, min(deltaTime * 5, turn)))
                             .remainder(dividingBy: 2 * .pi)
