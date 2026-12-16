@@ -6,14 +6,9 @@ Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite
 
 Current source is 0.9.4 (89), based on `e2f78d2`. Pedestrians flinch or drop to one knee according to vehicle contact speed and recover under held input. The prior building evacuation stays active. Linux GameCore passed 108 Debug tests and 107 Release tests. The owner deferred IPA packaging. Continue with localized vehicle damage. Later on iOS, check pedestrian contact and shielding, downtown buildings, landscape detail and the boss encounter through collapse and restart. Build 77 remains the simulator baseline. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
-## When to transfer
+## Owner authorization — 2026-12-16
 
-Continue inexpensive ordinary ChatGPT work on repository code, targeted tests and CI diagnostics while it produces concrete verified improvements. Do not transfer simply because an approximate stage percentage is high. Transfer when:
-- Cumulative core tests and mandatory simulator scenarios pass, including vehicle damage, destruction, seating and restart-related regressions; or a named binary/RealityKit tooling blocker remains after two focused attempts.
-- A verified unsigned IPA is available; actual iPhone testing/signing must be done on the user's device.
-- The remaining work primarily needs local 3D inspection/editing, rigging, visual iterations or device profiling rather than text-only code changes.
-
-This is a handoff gate. Release acceptance still requires the checks in CODEX_ACCEPTANCE.md.
+Start Codex implementation now, without waiting for an intermediate IPA or an additional readiness gate. Use included allowance productively for prioritized remaining implementation, targeted tests, asset/integration fixes and measured optimization. Preserve prior accepted features and current scope. Review existing branch checkpoints and unfinished work before modifying code. Continue task by task without unnecessary reporting pauses; avoid redundant runs and move past repeated blockers to independent work. Do not purchase extra credits or change the engine or repository. Actual completion still requires evidence under CODEX_ACCEPTANCE.md, including device-dependent checks where available. If Codex cannot be started from the current environment, report that specific limitation rather than claiming it is running. The owner authorization in AGENTS.md supersedes older handoff restrictions below.
 
 ## Prioritized Codex task packets (one task per session)
 
