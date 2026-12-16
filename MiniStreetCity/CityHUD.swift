@@ -764,8 +764,13 @@ private final class CameraSwipeView: UIView {
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let activeTouch, touches.contains(activeTouch), let previousPoint else { return }
-        let point = activeTouch.location(in: self)
+        guard let activeTouch, touches.contains(activeTouch) else { return }
+        update(with: activeTouch)
+    }
+
+    private func update(with touch: UITouch) {
+        guard let previousPoint else { return }
+        let point = touch.location(in: self)
         self.previousPoint = point
         if point != previousPoint {
             onDelta?(SIMD2(Float(point.x - previousPoint.x), Float(point.y - previousPoint.y)))
@@ -774,11 +779,14 @@ private final class CameraSwipeView: UIView {
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let activeTouch, touches.contains(activeTouch) else { return }
+        // A quick swipe can deliver its last displacement only at lift-off.
+        update(with: activeTouch)
         releaseTouch()
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        touchesEnded(touches, with: event)
+        guard let activeTouch, touches.contains(activeTouch) else { return }
+        releaseTouch()
     }
 
     func releaseTouch() {
