@@ -495,13 +495,14 @@ public struct GameState: Sendable {
                 var contact: SIMD2<Float>?
                 if id == .cityCar {
                     let body = CityCarFootprint(center: nextPosition, yaw: nextYaw)
-                    if let building = body.buildingImpact(in: layout) {
-                        contact = building
-                    } else if body.isClear(in: layout), let obstacle = primaryCarOverlappingVehicle(body) {
+                    contact = body.buildingImpact(in: layout)
+                        ?? layout.boundaryImpact(at: nextPosition, bounds: body.bounds)
+                    if contact == nil, let obstacle = primaryCarOverlappingVehicle(body) {
                         contact = body.contactNormal(at: obstacle)
                     }
                 } else if id != .tank {
                     contact = layout.circularBuildingImpact(at: nextPosition, radius: Self.carRadius)
+                        ?? layout.boundaryImpact(at: nextPosition, bounds: SIMD2(repeating: Self.carRadius))
                         ?? circularCarImpact(at: nextPosition, except: id)
                 }
                 let direction = forward(course) * (travelSpeed < 0 ? -1 : 1)

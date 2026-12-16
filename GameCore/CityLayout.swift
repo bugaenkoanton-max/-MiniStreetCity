@@ -81,6 +81,14 @@ public struct CityLayout: Sendable {
         return distance
     }
 
+    /// Match the driving bounds. At a corner use the more deeply crossed edge.
+    func boundaryImpact(at position: SIMD2<Float>, bounds: SIMD2<Float>) -> SIMD2<Float>? {
+        let dx = abs(position.x) + bounds.x - halfExtent
+        let dz = abs(position.y) + bounds.y - halfExtent
+        guard dx > 0 || dz > 0 else { return nil }
+        return dx >= dz ? [position.x < 0 ? -1 : 1, 0] : [0, position.y < 0 ? -1 : 1]
+    }
+
     /// Damage-only contact normal for street cars with the circular footprint.
     /// Use the nearest point of the same building rectangle checked by isClear.
     func circularBuildingImpact(at position: SIMD2<Float>, radius: Float) -> SIMD2<Float>? {
@@ -136,7 +144,7 @@ struct CityCarFootprint {
     let center: SIMD2<Float>
     private let front: SIMD2<Float>
     private let right: SIMD2<Float>
-    private let bounds: SIMD2<Float>
+    let bounds: SIMD2<Float>
 
     init(center: SIMD2<Float>, yaw: Float) {
         self.center = center

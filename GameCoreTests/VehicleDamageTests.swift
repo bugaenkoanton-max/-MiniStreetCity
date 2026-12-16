@@ -163,6 +163,37 @@ final class VehicleDamageTests: XCTestCase {
         }
     }
 
+    func testGlancingCityBoundaryStopsAndDamagesOnlyTheContactSide() {
+        let ferrari = readyToDriveFerrari()
+        for (id, axis, yaw): (VehicleID, Int, Float) in [
+            (.cityCar, 0, 0.35), (.ferrari, 1, .pi / 2 + 0.35)
+        ] {
+            for (sign, panel): (Float, VehicleDamage.Panel) in [(1, .right), (-1, .left)] {
+                var game = id == .cityCar ? GameState(bossMissionEnabled: true) : ferrari
+                let extent = id == .cityCar
+                    ? CityCarFootprint.halfLength * sin(0.35) + CityCarFootprint.halfWidth * cos(0.35)
+                    : GameState.carRadius
+                var start = SIMD2<Float>.zero
+                start[axis] = sign * (game.layout.halfExtent - extent - 0.01)
+                let car = CarState(position: start, yaw: yaw, speed: sign * 6)
+                if id == .cityCar { game.car = car } else { game.ferrari = car }
+                game.drivenVehicle = id
+                game.player.position = start
+
+                game.update(deltaTime: 1.0 / 60, movement: [0, sign], cameraYaw: yaw)
+
+                let stopped = game.vehicle(id)
+                XCTAssertEqual(stopped.position, start)
+                XCTAssertEqual(stopped.speed, 0)
+                XCTAssertLessThan(stopped.condition, 100)
+                XCTAssertGreaterThan(stopped.condition, 100 - VehicleDamage.collisionDamage(speed: 6))
+                XCTAssertEqual(stopped.damagePanels.condition(for: panel), stopped.condition)
+                XCTAssertEqual(stopped.damagePanels.condition(for: .front), 100)
+                XCTAssertEqual(stopped.damagePanels.condition(for: .rear), 100)
+            }
+        }
+    }
+
     func testGlancingBuildingContactDoesNotDentTheFrontBumper() {
         for (faceSign, struck): (Float, VehicleDamage.Panel) in [(1, .left), (-1, .right)] {
             var game = GameState(bossMissionEnabled: true)
