@@ -388,6 +388,33 @@ final class BossMissionIntegrationTests: XCTestCase {
         }
     }
 
+    func testMissionEndCancelsPursuitAndPendingWarning() throws {
+        let frame: Float = 1.0 / 60
+        for distance: Float in [5.5, 10] {
+            for finalHit in [true, false] {
+                var game = GameState(bossMissionEnabled: true, bossHealth: 1, bossDuration: 0.02)
+                game.pickups = []
+                game.player.position = try XCTUnwrap(game.bossMission).position + [0, distance]
+                game.update(deltaTime: frame, movement: .zero, cameraYaw: 0)
+                let active = try XCTUnwrap(game.bossMission)
+                XCTAssertTrue(active.isPursuing)
+                XCTAssertEqual(active.isMoving, distance == 10)
+                XCTAssertEqual(active.warningPosition != nil, distance == 5.5)
+
+                game.update(deltaTime: frame, movement: .zero, cameraYaw: 0, fire: finalHit)
+                let ended = try XCTUnwrap(game.bossMission)
+                XCTAssertEqual(ended.outcome, finalHit ? .won : .lostTime)
+                XCTAssertFalse(ended.isPursuing)
+                XCTAssertFalse(ended.isMoving)
+                XCTAssertNil(ended.warningPosition)
+                XCTAssertEqual(ended.playerAttackSerial, 0)
+                XCTAssertEqual(game.money, finalHit ? 500 + 25 * ended.standingCount : 0)
+                XCTAssertTrue(game.update(deltaTime: 0.1, movement: .zero, cameraYaw: 0, fire: true).isEmpty)
+                XCTAssertEqual(game.money, ended.reward)
+            }
+        }
+    }
+
     func testConfigurableTimeoutAndNewGameRestoreDefaults() {
         var game = GameState(bossMissionEnabled:true,bossHealth:250,bossDuration:0.2)
         for _ in 0..<5 { _ = game.update(deltaTime:0.1,movement:.zero,cameraYaw:0) }

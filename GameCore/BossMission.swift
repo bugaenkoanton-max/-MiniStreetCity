@@ -223,7 +223,7 @@ public struct BossMission: Sendable {
         warningPosition = nil
         pursuitRemaining = 0
         windupRemaining = 0
-        pursuitCooldown = phase.pursuitCooldown
+        pursuitCooldown = outcome == .playing ? phase.pursuitCooldown : 0
         targetIndex = nil
         attackClock = 0
     }
@@ -276,6 +276,10 @@ public struct BossMission: Sendable {
         if standingCount == 0 { outcome = .lostCity }
         else if health == 0 { outcome = .won }
         else if loseAtTimeout && remainingSeconds <= 0 { outcome = .lostTime }
+        if outcome != .playing {
+            isMoving = false
+            finishPursuit()
+        }
     }
     private func squared(_ value: SIMD2<Float>) -> Float { value.x * value.x + value.y * value.y }
 }
