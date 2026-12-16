@@ -186,7 +186,8 @@ final class GameViewController: UIViewController {
             self.refreshHUD()
         }
         hud.onLook = { [weak self] delta in
-            guard let self else { return }
+            guard let self, self.active, !self.blasterMenuOpen,
+                  delta.x.isFinite, delta.y.isFinite else { return }
             self.cameraYaw = (self.cameraYaw + delta.x * 0.008).remainder(dividingBy: 2 * .pi)
             self.cameraPitch = max(0.10, min(0.65, self.cameraPitch + delta.y * 0.004))
             self.lookDelay = 1.3
@@ -458,8 +459,11 @@ final class GameViewController: UIViewController {
         // Use one result for both the action button and its caption on this frame.
         let nearby = game.nearbyVehicle
         let canStop = nearby.map(game.isVehicleCruising) ?? false
+        let flyingVehicle = game.drivenVehicle == .helicopter
         hud.setDriving(game.isDriving, canEnter: nearby != nil && !canStop,
-                       canExit: game.canExitCar, canStop: canStop, tank: game.drivenVehicle == .tank || game.drivenVehicle == .helicopter)
+                       canExit: game.canExitCar, canStop: canStop,
+                       tank: game.drivenVehicle == .tank || flyingVehicle, helicopter: flyingVehicle,
+                       needsLanding: flyingVehicle && (game.activeCar?.altitude ?? 0) > 0)
         let selectedVehicle = game.drivenVehicle ?? nearby
         hud.setVehicleName(selectedVehicle.map { id in
             let name = id == .cityCar ? city.primaryVehicleName : id.displayName
