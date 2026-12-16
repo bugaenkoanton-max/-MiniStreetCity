@@ -468,6 +468,7 @@ final class GameViewController: UIViewController {
         cameraPitch = 0.28
         lookDelay = 0
         purchaseMessageTime = 0
+        fps = 0
         city.reset()
         city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
         refreshCompanionMarkers()
