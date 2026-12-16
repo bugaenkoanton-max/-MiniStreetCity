@@ -43,6 +43,10 @@ Red four-door sedan by Innerscene (CC0 1.0 Universal)
 https://www.innerscene.com/tools/library/3d-parts/red-four-door-sedan-1d32e180
 Parts of the interior were adapted for the Mustang.
 
+Red four-door sedan (USDZ) by Innerscene (CC0 1.0 Universal)
+https://www.innerscene.com/tools/library/3d-parts/red-four-door-sedan-usdz-76decb20
+Body and interior geometry adapted for street-sedan.usdz.
+
 Ferrari 458 by vicent091036
 https://sketchfab.com/3d-models/ferrari-458-57bf6cc56931426e87494f554df1dab6
 Source mirror: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/ferrari.glb
@@ -92,5 +96,10 @@ https://www.innerscene.com/tools/library/3d-parts/palm-light-20c2a70c
 Coastal market, hotel and workshop geometry — original MiniStreetCity designs, CC0 1.0.
 Clay Roof Tiles — Amal Kumar / Poly Haven, CC0 1.0. Adapted colour, normal and roughness maps.
 https://polyhaven.com/a/clay_roof_tiles
-Existing Brick Wall 001 (Dimitrios Savva and Rob Tuytel) and Concrete Wall 008 (Charlotte Baglioni and Dario Barresi) maps are reused under Poly Haven CC0.
+Poly Haven street surfaces and sky, CC0 1.0 Universal:
+Asphalt 02 — Rob Tuytel. https://polyhaven.com/a/asphalt_02
+Concrete Wall 008 — Charlotte Baglioni and Dario Barresi. https://polyhaven.com/a/concrete_wall_008
+Brick Wall 001 — Dimitrios Savva and Rob Tuytel. https://polyhaven.com/a/brick_wall_001
+Kloofendal 38d Partly Cloudy (Pure Sky) — Greg Zaal and Jarod Guest.
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
 https://polyhaven.com/license
