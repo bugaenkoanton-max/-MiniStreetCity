@@ -53,6 +53,7 @@ final class CityHUD: UIView {
     private let restartButton = UIButton(type: .system)
 
     private var isDriving = false
+    private var nearbyVehicle: VehicleID?
     private var isTank = false
     private var isHelicopter = false
     private var needsLanding = false
@@ -114,16 +115,17 @@ final class CityHUD: UIView {
                                        cityPercent: cityPercent, seconds: seconds, bossPhase: bossPhase)
     }
 
-    func setDriving(_ driving: Bool, canEnter: Bool, canExit: Bool, canStop: Bool,
+    func setDriving(_ driving: Bool, nearby: VehicleID?, canEnter: Bool, canExit: Bool, canStop: Bool,
                     tank: Bool = false, helicopter: Bool = false, needsLanding: Bool = false) {
-        guard isTank != tank || isDriving != driving || isHelicopter != helicopter ||
+        guard nearbyVehicle != nearby || isTank != tank || isDriving != driving || isHelicopter != helicopter ||
               self.needsLanding != needsLanding || canEnterCar != canEnter ||
               canExitCar != canExit || canStopCar != canStop else { return }
-        // A car can finish pulling over while Stop is held. Require a fresh tap to enter.
-        if carButton.isTracking, canStopCar != canStop || isDriving != driving {
+        // A held press belongs to the original vehicle and action.
+        if carButton.isTracking, nearbyVehicle != nearby || canStopCar != canStop || isDriving != driving {
             carButton.cancelTracking(with: nil)
             carButton.isHighlighted = false
         }
+        nearbyVehicle = nearby
         isDriving = driving
         isTank = tank
         isHelicopter = helicopter

@@ -464,7 +464,7 @@ final class GameViewController: UIViewController {
         let nearby = game.nearbyVehicle
         let canStop = nearby.map(game.isVehicleCruising) ?? false
         let flyingVehicle = game.drivenVehicle == .helicopter
-        hud.setDriving(game.isDriving, canEnter: nearby != nil && !canStop,
+        hud.setDriving(game.isDriving, nearby: nearby, canEnter: nearby != nil && !canStop,
                        canExit: game.canExitCar, canStop: canStop,
                        tank: game.drivenVehicle == .tank || flyingVehicle, helicopter: flyingVehicle,
                        needsLanding: flyingVehicle && (game.activeCar?.altitude ?? 0) > 0)
