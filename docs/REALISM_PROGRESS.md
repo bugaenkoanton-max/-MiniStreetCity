@@ -1,5 +1,13 @@
 # Mini Street City — checkpoint
-Updated: 2026-12-16
+Updated: 2026-12-17
+
+## Current verified checkpoint · 17 Dec 2026
+
+Gameplay source **0.9.4 (89)** at [8abd15d](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/8abd15d86b3f9d5d4e5b4c359049cbf91b2c8e35). The city and audio startup changes preserve placement, fallback behavior and the seven generated sounds. Modern and Art Deco facade windows now retain different divider styles. Procedural roofs use the same silhouette across near and far meshes without adding material batches. End-specific lighting damage preserves the opposite lights on Lada, G-Class and Zhiguli and restores them after repair. Local verification: 40 divider geometry cases, 45 roof geometry cases, 25 lighting assertions, and Swift parsing; no RealityKit rendering or hardware timing inferred from these checks.
+
+GameCore remains unchanged since the measured 173 Debug / 172 Release baseline, including the separate 81-case delayed-frame, pause and mission timing exercise. [Run 97](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/50016934682) successfully compiled an **older** unsigned generic iPhone Release revision. [Run 99](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/50026912119) failed at simulator startup before the Settings control; it neither built nor installed the game. Do not rerun equivalent hosted simulator probes or infer an app freeze from them.
+
+Next meaningful platform gate: performance and actual launch/gameplay on a working current Xcode host and target iPhone. Verify cold launch, resume and restart, transport/model imports and visible damage, city LOD and mission/audio. No new simulator, device, IPA or signing acceptance. Earlier estimates and checkpoints below are historical, not current acceptance evidence.
 
 **Verified simulator baseline** 0.8.16 (77), revision `2e1fdd4`. [Build 77 CI](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/47120780627) passed 81 Swift tests, both iOS builds, unsigned IPA validation and all 12 scenarios on iOS 18.5 with the new silhouettes and bucket hats. Build 77 is the last baseline tested in the iOS simulator. Signed installation and hardware testing remain open.
 
