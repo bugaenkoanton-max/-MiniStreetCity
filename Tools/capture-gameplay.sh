@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-app=${1:?Pass the Debug iOS Simulator .app path}
+control_only=${MSC_SIM_CONTROL_ONLY:-0}
+app=${1:-}
+[[ "$control_only" == 1 || -n "$app" ]] || exit 2
 output=${2:?Pass the screenshot output directory}
-bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 mkdir -p "$output"
 
 scratch=$(mktemp -d)
@@ -76,7 +77,7 @@ printf 'Simulator checkpoint: boot\n'
 run_bounded 45 xcrun simctl boot "$device"
 printf 'Simulator checkpoint: boot-status\n'
 run_bounded 180 xcrun simctl bootstatus "$device" -b
-if [[ "${MSC_SIM_CONTROL:-0}" == 1 ]]; then
+if [[ "${MSC_SIM_CONTROL:-0}" == 1 || "$control_only" == 1 ]]; then
     printf 'Simulator checkpoint: control\n'
     control_bundle=com.apple.Preferences
     control_status=0
@@ -109,6 +110,8 @@ if [[ "${MSC_SIM_CONTROL:-0}" == 1 ]]; then
     fi
     printf 'Simulator control: passed\n'
 fi
+[[ "$control_only" != 1 ]] || exit 0
+bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 printf 'Simulator checkpoint: install\n'
 run_bounded 90 xcrun simctl install "$device" "$app"
 printf 'Simulator checkpoint: container\n'

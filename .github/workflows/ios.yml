@@ -11,6 +11,10 @@ on:
         description: Use standard macOS 26 Intel for control and walking-only diagnostics
         type: boolean
         default: false
+      intel_control_only:
+        description: Check Apple Settings on standard Intel without compiling or installing the game
+        type: boolean
+        default: false
       simulator_walking_only:
         description: Verify walking only without running full simulator acceptance
         type: boolean
@@ -42,7 +46,7 @@ concurrency:
 
 jobs:
   prepare-characters:
-    if: github.event.repository.private == true && github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
+    if: github.event.repository.private == true && !inputs.intel_control_only && github.ref_name == 'realitykit-realism-0.6.0' && github.event_name == 'workflow_dispatch' && inputs.character_preview
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -70,7 +74,7 @@ jobs:
   ios:
     name: Test and package for iPhone
     needs: prepare-characters
-    if: "!cancelled() && github.event.repository.private == true && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
+    if: "!cancelled() && github.event.repository.private == true && !inputs.intel_control_only && (needs.prepare-characters.result == 'success' || needs.prepare-characters.result == 'skipped')"
     runs-on: macos-15
     timeout-minutes: 30
     env:
@@ -243,7 +247,7 @@ jobs:
 
   release:
     name: Publish standalone IPA
-    if: github.event.repository.private == true && startsWith(github.ref, 'refs/tags/v')
+    if: github.event.repository.private == true && !inputs.intel_control_only && startsWith(github.ref, 'refs/tags/v')
     needs: ios
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -274,10 +278,10 @@ jobs:
             --notes "Неподписанный IPA для установки через AltStore Classic или AltServer."
 
   simulator:
-    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && !inputs.device_compile_only && github.ref == 'refs/heads/realitykit-realism-0.6.0'
+    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && (!inputs.device_compile_only || inputs.intel_control_only) && github.ref == 'refs/heads/realitykit-realism-0.6.0'
     permissions:
       contents: read
-    runs-on: ${{ inputs.intel_simulator_runner && 'macos-26-intel' || 'macos-26' }}
+    runs-on: ${{ (inputs.intel_simulator_runner || inputs.intel_control_only) && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -285,6 +289,7 @@ jobs:
           persist-credentials: false
       - name: Build simulator candidate
         env:
+          CONTROL_ONLY: ${{ inputs.intel_control_only }}
           FOCUSED_WALKING: ${{ inputs.simulator_walking_only || inputs.intel_simulator_runner }}
         shell: bash
         run: |
@@ -305,6 +310,7 @@ jobs:
           printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
           check xcodebuild -version
           grep -E '^(Xcode [0-9]{1,2}(\.[0-9]{1,2}){1,2}|Build version [0-9]{1,3}[A-Za-z][0-9]{1,8}[A-Za-z]?)$' "$root/diagnostics.log" | head -n 2 || true
+          if [[ "${CONTROL_ONLY:-false}" == true ]]; then exit 0; fi
           if [[ "${FOCUSED_WALKING:-false}" != true ]]; then
             stage=core-tests
             check swift test --scratch-path "$root/core"
@@ -317,6 +323,7 @@ jobs:
           printf 'Xcode simulator build passed.\n'
       - name: Verify gameplay in simulator
         env:
+          CONTROL_ONLY: ${{ inputs.intel_control_only }}
           FOCUSED_WALKING: ${{ inputs.simulator_walking_only || inputs.intel_simulator_runner }}
         shell: bash
         run: |
@@ -326,7 +333,8 @@ jobs:
           stage=scenario-capture
           app="$root/simulator/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
           mode=all
-          if [[ "${FOCUSED_WALKING:-false}" == true ]]; then mode=walking; fi
+          if [[ "${CONTROL_ONLY:-false}" == true ]]; then mode=control; app="";
+          elif [[ "${FOCUSED_WALKING:-false}" == true ]]; then mode=walking; fi
           if ! python3 - "$app" "$root/gameplay" "$root/diagnostics.log" "$mode" <<'PY_CAPTURE'
           import json
           import os
@@ -337,12 +345,13 @@ jobs:
           import sys
 
           app, output, log_path, mode = sys.argv[1:]
-          if mode not in {"all", "walking"}:
+          if mode not in {"all", "walking", "control"}:
               sys.exit("Invalid simulator scenario mode")
-          deadline = 360 if mode == "walking" else 900
+          deadline = 360 if mode in {"walking", "control"} else 900
           device_state = Path(log_path).with_name("capture-device")
           device_state.unlink(missing_ok=True)
-          env = dict(os.environ, MSC_SIM_DEVICE_STATE=str(device_state), MSC_SIM_CONTROL="1")
+          env = dict(os.environ, MSC_SIM_DEVICE_STATE=str(device_state), MSC_SIM_CONTROL="1",
+                     MSC_SIM_CONTROL_ONLY="1" if mode == "control" else "0")
           with open(log_path, "wb") as log:
               process = subprocess.Popen(
                   ["bash", "Tools/capture-gameplay.sh", app, output, mode],
@@ -525,14 +534,16 @@ jobs:
             printf 'Simulator acceptance failed: %s\n' "$stage" >&2
             exit 1
           fi
-          if [[ "$mode" == walking ]]; then
+          if [[ "$mode" == control ]]; then
+            printf 'Intel Settings control passed; app not built or installed.\n'
+          elif [[ "$mode" == walking ]]; then
             printf 'Simulator walking-only check passed; full acceptance not run.\n'
           else
             printf 'Core tests, simulator build and simulator capture scenarios passed.\n'
           fi
 
   device-compile:
-    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0' && inputs.device_compile_only
+    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0' && inputs.device_compile_only && !inputs.intel_control_only
     permissions:
       contents: read
     runs-on: macos-26
