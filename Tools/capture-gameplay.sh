@@ -76,6 +76,39 @@ printf 'Simulator checkpoint: boot\n'
 run_bounded 45 xcrun simctl boot "$device"
 printf 'Simulator checkpoint: boot-status\n'
 run_bounded 180 xcrun simctl bootstatus "$device" -b
+if [[ "${MSC_SIM_CONTROL:-0}" == 1 ]]; then
+    printf 'Simulator checkpoint: control\n'
+    control_bundle=com.apple.Preferences
+    control_status=0
+    run_bounded 15 xcrun simctl get_app_container "$device" "$control_bundle" app > "$scratch/control-container.log" 2>&1 || control_status=$?
+    if [[ "$control_status" == 124 ]]; then
+        printf 'Simulator control: inventory-timeout\n'
+        exit 1
+    elif [[ "$control_status" != 0 ]]; then
+        printf 'Simulator control: unavailable\n'
+        exit 1
+    fi
+    run_bounded 20 xcrun simctl launch "$device" "$control_bundle" > "$scratch/control-launch.log" 2>&1 || control_status=$?
+    if [[ "$control_status" == 124 ]]; then
+        printf 'Simulator control: launch-timeout\n'
+        exit 1
+    elif [[ "$control_status" != 0 ]]; then
+        printf 'Simulator control: launch-rejected\n'
+        exit 1
+    elif ! grep -Eq '^com[.]apple[.]Preferences: [1-9][0-9]{0,9}$' "$scratch/control-launch.log"; then
+        printf 'Simulator control: pid-unconfirmed\n'
+        exit 1
+    fi
+    run_bounded 12 xcrun simctl terminate "$device" "$control_bundle" > "$scratch/control-terminate.log" 2>&1 || control_status=$?
+    if [[ "$control_status" == 124 ]]; then
+        printf 'Simulator control: termination-timeout\n'
+        exit 1
+    elif [[ "$control_status" != 0 ]]; then
+        printf 'Simulator control: termination-rejected\n'
+        exit 1
+    fi
+    printf 'Simulator control: passed\n'
+fi
 printf 'Simulator checkpoint: install\n'
 run_bounded 90 xcrun simctl install "$device" "$app"
 printf 'Simulator checkpoint: container\n'
@@ -146,7 +179,10 @@ try:
     if len(pids) != 1 or pids[0] == previous:
         sys.exit(4)
     pathlib.Path(pid_file).write_text(pids[0], encoding="ascii")
-except subprocess.TimeoutExpired:
+except subprocess.TimeoutExpired as error:
+    # Keep partial output in runner-local diagnostics for fixed-label classification.
+    if error.output:
+        sys.stdout.write(error.output.decode("utf-8", errors="replace"))
     sys.exit(124)
 ' "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$output/$stage-launch.txt" 2>&1; then
         previous_pid=$(<"$scratch/launched.pid")

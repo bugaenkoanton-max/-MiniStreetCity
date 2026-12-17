@@ -334,7 +334,7 @@ jobs:
           deadline = 360 if mode == "walking" else 900
           device_state = Path(log_path).with_name("capture-device")
           device_state.unlink(missing_ok=True)
-          env = dict(os.environ, MSC_SIM_DEVICE_STATE=str(device_state))
+          env = dict(os.environ, MSC_SIM_DEVICE_STATE=str(device_state), MSC_SIM_CONTROL="1")
           with open(log_path, "wb") as log:
               process = subprocess.Popen(
                   ["bash", "Tools/capture-gameplay.sh", app, output, mode],
@@ -353,8 +353,10 @@ jobs:
                   except subprocess.TimeoutExpired:
                       pass
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
-          checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)$")
+          checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)$")
           app_checkpoint_labels = frozenset("view-loaded scene-started scene-lighting scene-city scene-bossArt scene-primaryCar scene-fleet scene-companions scene-pedestriansAndAttach initial-draw-finished first-active-frame".split())
+          control_pattern = re.compile(r"^Simulator control: (inventory-timeout|unavailable|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)$")
+          control = "not-run"
           app_checkpoint = "none"
           checkpoint = "none"
           last = None
@@ -363,6 +365,8 @@ jobs:
           with open(log_path, encoding="utf-8", errors="replace") as log:
               for raw in log:
                   line = raw.rstrip("\n")
+                  if control_match := control_pattern.fullmatch(line):
+                      control = control_match.group(1)
                   if stage_match := checkpoint_pattern.fullmatch(line):
                       checkpoint = stage_match.group(1)
                   if match := allowed.fullmatch(line):
@@ -479,6 +483,7 @@ jobs:
               "Simulator faulting stack categories: " + (",".join(sorted(crash_frames)) or "none"),
               "Simulator last started fixture: " + (last or "none (setup)"),
               "Simulator checkpoint: " + checkpoint,
+              "Simulator control app: " + control,
               "Simulator app checkpoint: " + app_checkpoint,
               "Simulator receipt: " + receipt,
               "Simulator status flags: " + (",".join(sorted(flags)) or "none"),
