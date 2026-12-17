@@ -179,3 +179,14 @@ To rebuild, place the Poly Haven 1k JPEGs for Diffuse, nor_gl and Rough in a dir
 ### Ferrari — локальная артикуляция колёс (17 декабря 2026)
 
 Исходный оптимизированный USDZ: blob `90d7ae839fb3aef4996c96fab2d97c917e80c3bb` (SHA-256 `c9e35eacf779ae3f4a15f243f69966d41cdd651f944d6556928dcd17c400de9a`). Верифицирован исходный GLB по закреплённому SHA-256 и четыре исходных колёсных узла. Сопоставлены 17 987 граней с однозначной принадлежностью: 14 611 вращаются, 3 376 входят в тормозные группы. Остальные грани сохранены. OpenUSD: **85 613 → 85 613** треугольников, нулевое расхождение по мультимножеству мировых координат, нормалей, UV, обхода и материала в нейтральной позе (точность 10⁻⁶ м / 10⁻⁷). Проверены четыре оси вращения, изоляция тормозов при вращении и восстановление позы. CRC и выравнивание USDZ проверены. Размер 6 846 113 → 6 511 000 байт; материалов 17, групп мешей 37. RealityKit/iPhone ещё не проверены; не считать локальную проверку результатом рендера.
+
+Воспроизведение отдельно от игры (официальный Blender 4.3.2, Python с NumPy и `usd-core==26.3`; используется исходный GLB по хешу выше):
+
+```sh
+git show ac349b3:MiniStreetCity/ferrari.usdz > /tmp/ferrari-static.usdz
+blender -b -t 2 --python Tools/Realism/export-ferrari-wheel-reference.py -- ferrari.glb /tmp/ferrari-wheel-reference.json
+python Tools/Realism/articulate-ferrari.py /tmp/ferrari-static.usdz /tmp/ferrari-wheel-reference.json /tmp/ferrari-candidate.usdz
+python Tools/Realism/verify-ferrari-articulation.py /tmp/ferrari-static.usdz /tmp/ferrari-candidate.usdz
+```
+
+Кандидат от 17 декабря воспроизводится побайтно, SHA-256 `10060d0240ac8ce90d9492615792790f8f8e7ce933232fc6f755e4f714b41156`. Не заменять ресурс очередным экспортом статической модели без этих проверок.
