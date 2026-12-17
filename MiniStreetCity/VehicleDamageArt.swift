@@ -20,7 +20,7 @@ final class VehicleDamageArt {
     private var parts: [Part] = []
     private var modelPaths: [String] = []
     private let paintOverride: UIColor?
-    private let localizeLadaLamps: Bool
+    private let localizeImportedLampEnds: Bool
     private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
     private struct SplitScuffs {
@@ -38,9 +38,9 @@ final class VehicleDamageArt {
     var hasGlass: Bool { parts.contains { $0.kind == .glass } }
     var hasLight: Bool { parts.contains { $0.kind == .light } }
 
-    init(root: Entity, paintOverride: UIColor? = nil, localizeLadaLamps: Bool = false) {
+    init(root: Entity, paintOverride: UIColor? = nil, localizeImportedLampEnds: Bool = false) {
         self.paintOverride = paintOverride
-        self.localizeLadaLamps = localizeLadaLamps
+        self.localizeImportedLampEnds = localizeImportedLampEnds
         collect(root, inherited: nil, path: "", inheritedLampPanel: nil)
     }
 
@@ -81,8 +81,8 @@ final class VehicleDamageArt {
         }
         let resolved = declared ?? inherited
         let lampPanel: VehicleDamage.Panel?
-        if localizeLadaLamps && resolved == .light {
-            // Lada's bundled USD separates these ends, not individual corners.
+        if localizeImportedLampEnds && resolved == .light {
+            // Whitelisted USD assets separate these ends, not individual corners.
             switch name {
             case "white_light": lampPanel = .front
             case "red_light": lampPanel = .rear
