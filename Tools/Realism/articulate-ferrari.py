@@ -59,6 +59,26 @@ for p in src.Traverse():
   cabin=np.flatnonzero(z.max(axis=1)<0).tolist()
   assert len(rear)==5955 and len(cabin)==572 and len(rear)+len(cabin)==len(ids)
   groups={(None,None):cabin,(None,'rear_lamp'):rear}
+ if mat=='Glass_Gray':
+  # The approved material contains cover glass at both ends, the
+  # windshield/rear window, and two isolated small instrument covers.
+  connected=[]
+  for i,face in enumerate(ids):
+   vertices={tuple(pts[k]) for k in face}; faces=[i]
+   for j in range(len(connected)-1,-1,-1):
+    g,f=connected[j]
+    if g&vertices: vertices|=g;faces+=f;connected.pop(j)
+   connected.append((vertices,faces))
+  front=[];rear=[];interior=[]
+  for vertices,faces in connected:
+   a=np.array(list(vertices));lo=a.min(axis=0);hi=a.max(axis=0)
+   if lo[2]>.5: rear+=faces
+   elif hi[2]<-1.4 or (lo[0]<0<hi[0] and lo[1]>.84 and hi[2]<-.28): front+=faces
+   else:
+    assert len(faces)==4 and -.68<lo[2]<hi[2]<-.65 and .75<lo[1]<hi[1]<.85 and hi[0]<0
+    interior+=faces
+  assert (len(front),len(rear),len(interior))==(676,1374,8)
+  groups={(None,None):sorted(interior),(None,'glass_front'):sorted(front),(None,'glass_rear'):sorted(rear)}
  if len(groups)>1:
   print(mat, {str(k):len(v) for k,v in groups.items()})
   infos.append((str(p.GetPath()),mat,tf,groups))
@@ -100,16 +120,17 @@ for path,mat,tf,groups in infos:
  for (w,kind),faces in groups.items():
   if w is None and kind is None:
    set_subset(UsdGeom.Mesh(s.GetPrimAtPath(path)),faces);continue
-  if kind=='rear_lamp':
+  if kind in ('rear_lamp','glass_front','glass_rear'):
    # Source mesh has the same neutral world transform as the stage root.
    assert tf==root_world
-   dest=UsdGeom.Xform.Define(s,root_path.AppendChild('Ferrari_Rear_Lamp')).GetPath().AppendChild('rear_lamp_mesh')
+   group_name={'rear_lamp':'Ferrari_Rear_Lamp','glass_front':'Ferrari_Glass_Front','glass_rear':'Ferrari_Glass_Rear'}[kind]
+   dest=UsdGeom.Xform.Define(s,root_path.AppendChild(group_name)).GetPath().AppendChild(kind+'_mesh')
   else:
    steer,spin,pivot=wheel_paths[w]
    dest=(spin if kind=='rolling' else steer).AppendChild(mat+'_'+kind)
   assert Sdf.CopySpec(src.GetRootLayer(),Sdf.Path(path),L,dest)
   mesh=UsdGeom.Mesh(s.GetPrimAtPath(dest));set_subset(mesh,faces)
-  if kind!='rear_lamp':
+  if kind not in ('rear_lamp','glass_front','glass_rear'):
    x=UsdGeom.Xformable(mesh);x.ClearXformOpOrder();x.AddTransformOp().Set(tf*T(tuple(-v for v in pivot)))
   assert str(UsdShade.MaterialBindingAPI(mesh.GetPrim()).ComputeBoundMaterial()[0].GetPath())==str(UsdShade.MaterialBindingAPI(p).ComputeBoundMaterial()[0].GetPath())
 L.Save()

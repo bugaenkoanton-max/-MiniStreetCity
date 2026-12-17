@@ -57,6 +57,9 @@ assert sum(signature(b,rolling).values())==14611
 assert sum(signature(b,brake).values())==3376
 assert sum(signature(b,lambda p:'Ferrari_Rear_Lamp/' in str(p.GetPath())).values())==5955
 assert sum(signature(b,lambda p:'/Taillight_Glass/' in str(p.GetPath())).values())==572
+assert sum(signature(b,lambda p:'Ferrari_Glass_Front/' in str(p.GetPath())).values())==676
+assert sum(signature(b,lambda p:'Ferrari_Glass_Rear/' in str(p.GetPath())).values())==1374
+assert sum(signature(b,lambda p:'/Glass_Gray/' in str(p.GetPath())).values())==8
 fixed=signature(b,lambda p:not rolling(p));rotated=signature(b,rolling)
 b.SetEditTarget(b.GetSessionLayer())
 for p in sp:UsdGeom.Xformable(p).AddRotateXOp().Set(60)

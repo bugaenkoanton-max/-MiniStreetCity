@@ -14,12 +14,19 @@ enum FerrariArt {
             ("Turn_Signal_LED", "damage-lamp-front"),
             ("Ferrari_Rear_Lamp", "damage-lamp-rear"),
             ("Taillight_Glass", "Ferrari_Dashboard"),
+            ("Ferrari_Glass_Front", "damage-glass-front"),
+            ("Ferrari_Glass_Rear", "damage-glass-rear"),
+            ("Glass_Gray", "Ferrari_Instrument_Covers"),
         ]
         // The verified child names (body_001, lights_001, leds_001,
         // rear_lamp_mesh, lights_red_001) have no conflicting damage tags.
         for (source, tag) in bindings {
             car.findEntity(named: source)?.name = tag
         }
+        // The old combined glass mesh now contains only instrument covers.
+        // Avoid inheriting the generic glass classification on the dashboard.
+        car.findEntity(named: "Ferrari_Instrument_Covers")?
+            .findEntity(named: "glass_001")?.name = "Ferrari_Instrument_Cover_Mesh"
         return car
     }
 
