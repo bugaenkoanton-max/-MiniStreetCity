@@ -83,6 +83,9 @@ def inspect(path):
         name = part.split('"', 1)[0]
         header, *meshes = part.split('def Mesh "')
         center = value(header, 'double3 xformOp:translate') if 'xformOp:translate' in header else (0,0,0)
+        if name == 'glass' and not meshes:
+            # The articulated glass parent contains four named child Xforms.
+            continue
         assert name not in parts and meshes
         parts[name] = set()
         local = []
@@ -120,6 +123,16 @@ def inspect(path):
             assert center[2] < -1.5 if name.endswith('front') else center[2] > 1.5
     expected_wheels = {f'wheel_{s}_{a}' for s,a in itertools.product(range(2), repeat=2)}
     assert set(lengths) == expected_wheels and len(set(lengths.values())) == 1
+    panels = {'glass_front', 'glass_rear', 'glass_left', 'glass_right'}
+    if panels & parts.keys():
+        assert panels <= parts.keys() and 'glass' not in parts
+        assert all(parts[name] == {'glazing'} for name in panels)
+        assert part_bounds['glass_front'][1][2] < 0
+        assert part_bounds['glass_rear'][0][2] > 0
+        assert part_bounds['glass_left'][1][0] < 0
+        assert part_bounds['glass_right'][0][0] > 0
+        parts['glass'] = {'glazing'}
+        part_bounds['glass'] = bounds([p for name in panels for p in part_bounds[name]])
     assert parts['carroserie'] == {'enamel'} and parts['glass'] == {'glazing'}
     assert {'daylight','reflector'} <= parts['white_light'] and 'ruby' in parts['red_light']
     assert 'plate' in parts['bumper_front']
