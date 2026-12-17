@@ -57,7 +57,9 @@ enum TemporaryFailure: Error { case unavailable }
     public static var created: [AVAudioPlayer] = []
     public static var initializations = 0
     public let data: Data
-    public var volume: Float = 1, rate: Float = 1
+    public private(set) var gainWrites = 0, rateWrites = 0
+    public var volume: Float = 1 { didSet { gainWrites += 1 } }
+    public var rate: Float = 1 { didSet { rateWrites += 1 } }
     public var currentTime: Double = 0
     public var numberOfLoops = 0, plays = 0
     public var enableRate = false, isPlaying = false
@@ -246,7 +248,25 @@ import Foundation
         }
         print("profile: WAV bytes=\(sizes), FNV-1a=\(String(digest, radix: 16))")
     }
+    static func steadyEngineDoesNotRewriteUnchangedParameters() {
+        session.reset()
+        let audio = GameAudio()
+        for _ in 0..<240 { drive(audio) }
+        guard let road = AVAudioPlayer.created.first else {
+            check(false, "no road player")
+            return
+        }
+        let volume = road.volume, rate = road.rate
+        let gainWrites = road.gainWrites, rateWrites = road.rateWrites
+        for _ in 0..<600 { drive(audio) }
+        print("settled road frame writes: gain=\(road.gainWrites - gainWrites), rate=\(road.rateWrites - rateWrites)")
+        check(road.volume == volume && road.rate == rate, "settled playback profile changed")
+        check(road.gainWrites == gainWrites && road.rateWrites == rateWrites, "redundant engine writes")
+        audio.update(vehicle: .cityCar, speed: 0, altitude: 0, playing: true, delta: 1 / 60)
+        check(road.volume < volume && road.rate < rate, "speed change did not update the engine sound")
+    }
     static func main() {
+        steadyEngineDoesNotRewriteUnchangedParameters()
         sessionRecovery()
         gameplayReturn()
         playerRecovery()

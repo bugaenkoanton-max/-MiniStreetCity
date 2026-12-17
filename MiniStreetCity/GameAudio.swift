@@ -83,9 +83,13 @@ final class GameAudio {
         // Preserve the 60 Hz fade while keeping it consistent across frame rates.
         let blend: Float = delta == 1 / 60 ? 0.12 : 1 - pow(0.88, delta * 60)
         if let player = players[voice] {
-            player.rate += (targetRate - player.rate) * blend
+            let oldRate = player.rate
+            let nextRate = oldRate + (targetRate - oldRate) * blend
+            if nextRate != oldRate { player.rate = nextRate }
             let targetVolume: Float = voice == .rotor ? 0.20 + 0.08 * flight : 0.13 + 0.12 * motion
-            player.volume += (targetVolume - player.volume) * blend
+            let oldVolume = player.volume
+            let nextVolume = oldVolume + (targetVolume - oldVolume) * blend
+            if nextVolume != oldVolume { player.volume = nextVolume }
         }
     }
 
