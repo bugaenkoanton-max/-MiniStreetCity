@@ -88,9 +88,9 @@ enum StreetCarArt {
                     radius: 0.104, thickness: 0.023, at: [side * 0.61, 0.82, -1.713],
                     color: headlamp, orientation: lightOrientation, glow: true), "lamp-front"))
             car.addChild(
-                CityArt.box(
+                VehicleDamageArt.tag(CityArt.box(
                     [0.12, 0.085, 0.042], at: [side * 0.72, 0.64, 1.683],
-                    color: tailLamp, glow: true))
+                    color: tailLamp, glow: true), "lamp-rear"))
         }
 
         car.addChild(
@@ -168,9 +168,9 @@ enum StreetCarArt {
             grilleEdge.orientation = simd_quatf(angle: -side * 0.63, axis: [0, 0, 1])
             car.addChild(grilleEdge)
             car.addChild(
-                CityArt.box(
+                VehicleDamageArt.tag(CityArt.box(
                     [0.35, 0.115, 0.043], at: [side * 0.58, 0.68, 1.729],
-                    color: tailLamp, glow: true))
+                    color: tailLamp, glow: true), "lamp-rear"))
             car.addChild(CityArt.box([0.026, 0.052, 1.62], at: [side * 0.879, 0.54, 0.06], color: trim))
             car.addChild(CityArt.box([0.16, 0.08, 0.15], at: [side * 0.81, 0.99, -0.56], color: paint))
         }
@@ -220,8 +220,8 @@ enum StreetCarArt {
                 CityArt.box(
                     [0.12, 0.078, 0.032], at: [side * 0.735, 0.62, -1.706],
                     color: 0xF2A852, glow: true))
-            car.addChild(CityArt.box([0.18, 0.15, 0.042], at: [side * 0.64, 0.65, 1.708], color: tailLamp))
-            car.addChild(CityArt.box([0.18, 0.047, 0.042], at: [side * 0.64, 0.748, 1.708], color: 0xEDAC53))
+            car.addChild(VehicleDamageArt.tag(CityArt.box([0.18, 0.15, 0.042], at: [side * 0.64, 0.65, 1.708], color: tailLamp), "lamp-rear"))
+            car.addChild(VehicleDamageArt.tag(CityArt.box([0.18, 0.047, 0.042], at: [side * 0.64, 0.748, 1.708], color: 0xEDAC53), "lamp-rear"))
             car.addChild(CityArt.box([0.028, 0.037, 2.31], at: [side * 0.812, 0.70, 0], color: chrome))
         }
 
