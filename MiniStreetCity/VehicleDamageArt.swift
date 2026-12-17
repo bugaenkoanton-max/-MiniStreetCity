@@ -145,6 +145,9 @@ final class VehicleDamageArt {
                 let name = part.entity.name.lowercased()
                 let isFront = name.hasSuffix("-front") || (!name.hasSuffix("-rear") && sign < 0)
                 rank = (isFront ? front : rear).rawValue
+            } else if part.kind == .crack, let front {
+                // Crack overlays are authored on the front windshield.
+                rank = front.rawValue
             } else if let panel = part.lampPanel, let front, let rear {
                 rank = (panel == .front ? front : rear).rawValue
             } else {

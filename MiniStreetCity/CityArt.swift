@@ -381,11 +381,15 @@ enum CityArt {
     // Preserve the same footprint and roof silhouette in both levels of detail.
     // Distant buildings keep matching window openings as simple batched quads,
     // without separate frames, mullions or sill boxes.
+    // The north perimeter row faces the street, not the outer boundary.
+    private static func entranceSide(z: Float) -> Float { z <= -100 ? 1 : -1 }
+
     private static func addDistantBuilding(
         _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
         facade: UInt32, trim: UInt32, variant: Int
     ) {
         let x = position.x, z = position.y
+        let front = entranceSide(z: z)
         mesh.add([size.x, height, size.y], [x, height * 0.5, z], facade)
         mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
         addRoofSilhouette(mesh, position: position, size: size, height: height,
@@ -406,7 +410,7 @@ enum CityArt {
                     let storefront = level == 0 && (variant == 0 || variant == 2 || variant == 4)
                     let openingWidth = storefront ? windowWidth + 0.60 : windowWidth
                     let openingHeight = storefront ? windowHeight + 0.24 : windowHeight
-                    if level == 0 && side < 0 && abs(offset) < 0.9 + openingWidth / 2 { continue }
+                    if level == 0 && side == front && abs(offset) < 0.9 + openingWidth / 2 { continue }
                     mesh.addPanel([openingWidth + 0.08, openingHeight + 0.08],
                                   [x + offset, y, z + side * (size.y / 2 + 0.04)],
                                   facing: [0,0,side], color: 0x567D91)
@@ -421,8 +425,8 @@ enum CityArt {
                 }
             }
         }
-        mesh.addPanel([1.37, 2.14], [x, 1.21, z - size.y / 2 - 0.04],
-                      facing: [0,0,-1], color: 0x567D91)
+        mesh.addPanel([1.37, 2.14], [x, 1.21, z + front * (size.y / 2 + 0.04)],
+                      facing: [0,0,front], color: 0x567D91)
     }
 
     /// Rebuild one band from the intact recipe with its original world-space UVs.
@@ -482,11 +486,12 @@ enum CityArt {
                 }
             }
         }
-        let entrance = z - size.y / 2
-        mesh.add([1.72, 2.33, 0.075], [x, 1.26, entrance - 0.049], trim)
-        mesh.add([1.37, 2.14, 0.065], [x, 1.21, entrance - 0.07], 0x465C68)
-        mesh.add([0.055, 2.14, 0.04], [x, 1.21, entrance - 0.112], trim)
-        mesh.add([1.92, 0.13, 0.42], [x, 2.51, entrance - 0.14], trim)
+        let front = entranceSide(z: z)
+        let entrance = z + front * size.y / 2
+        mesh.add([1.72, 2.33, 0.075], [x, 1.26, entrance + front * 0.049], trim)
+        mesh.add([1.37, 2.14, 0.065], [x, 1.21, entrance + front * 0.07], 0x465C68)
+        mesh.add([0.055, 2.14, 0.04], [x, 1.21, entrance + front * 0.112], trim)
+        mesh.add([1.92, 0.13, 0.42], [x, 2.51, entrance + front * 0.14], trim)
 
         let modern = variant == 1 || variant == 3
         let floorHeight: Float = modern ? 3.05 : 2.75
@@ -508,7 +513,7 @@ enum CityArt {
                     let storefront = level == 0 && (variant == 0 || variant == 2 || variant == 4)
                     let openingWidth = storefront ? windowWidth + 0.60 : windowWidth
                     let openingHeight = storefront ? windowHeight + 0.24 : windowHeight
-                    if level == 0 && side < 0 && abs(offset) < 0.9 + openingWidth / 2 { continue }
+                    if level == 0 && side == front && abs(offset) < 0.9 + openingWidth / 2 { continue }
                     let lit = (level + column * 3 + variant + (side < 0 ? 2 : 0)) % 5
                     let glass: UInt32 = lit == 0 ? 0x8CB9CC : (lit == 1 ? 0x657D89 : 0x567D91)
                     let wall = SIMD3<Float>(x + offset, y, z + side * size.y / 2)
@@ -535,7 +540,7 @@ enum CityArt {
             }
         }
         if modern {
-            mesh.add([size.x * 0.88, 0.16, 0.19], [x, 2.91, entrance - 0.06], trim)
+            mesh.add([size.x * 0.88, 0.16, 0.19], [x, 2.91, entrance + front * 0.06], trim)
         }
     }
 

@@ -609,11 +609,11 @@ final class CityScene {
         var frontOnly = VehicleDamage.Panels()
         frontOnly.record(70, toward: [0,-1], yaw: 0)
         art.apply(condition: 20, panels: frontOnly)
-        guard front.position.z > frontRest.z, rear.position == rearRest else { return false }
+        guard cracks.isEnabled, front.position.z > frontRest.z, rear.position == rearRest else { return false }
         var rearOnly = VehicleDamage.Panels()
         rearOnly.record(70, toward: [0,1], yaw: 0)
         art.apply(condition: 20, panels: rearOnly)
-        guard front.position == frontRest, rear.position.z < rearRest.z else { return false }
+        guard !cracks.isEnabled, front.position == frontRest, rear.position.z < rearRest.z else { return false }
         art.apply(condition: 100)
         return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
             rear.position == rearRest && captureSplitScuffCycle()
