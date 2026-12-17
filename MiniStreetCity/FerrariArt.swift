@@ -4,6 +4,25 @@ import simd
 
 @MainActor
 enum FerrariArt {
+    static func importedDamageModel() -> Entity? {
+        guard let car = CityArt.imported("ferrari", height: 1.244, length: 4.54) else { return nil }
+        // These exact authored material batches were verified against the
+        // bundled USD. The dashboard is separate from rear exterior lamps.
+        let bindings = [
+            ("Body_Color", "damage-paint"),
+            ("Projector_Glass", "damage-lamp-front"),
+            ("Turn_Signal_LED", "damage-lamp-front"),
+            ("Ferrari_Rear_Lamp", "damage-lamp-rear"),
+            ("Taillight_Glass", "Ferrari_Dashboard"),
+        ]
+        // The verified child names (body_001, lights_001, leds_001,
+        // rear_lamp_mesh, lights_red_001) have no conflicting damage tags.
+        for (source, tag) in bindings {
+            car.findEntity(named: source)?.name = tag
+        }
+        return car
+    }
+
     static func makeCar() -> Entity {
         let car = Entity()
         let wheelCenters: [Float] = [-1.05, 1.06]

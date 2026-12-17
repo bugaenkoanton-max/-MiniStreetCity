@@ -51,6 +51,14 @@ for p in src.Traverse():
     groups[(label[0],'brake' if label[1].startswith('brake') else 'rolling')].append(i)
     continue
   groups[(None,None)].append(i)
+ if mat=='Taillight_Glass':
+  # The exact approved source has a 1.86 m gap between the dashboard
+  # red material and rear lights. No triangle crosses the partition.
+  z=pts[ids][:,:,2]
+  rear=np.flatnonzero(z.min(axis=1)>1.5).tolist()
+  cabin=np.flatnonzero(z.max(axis=1)<0).tolist()
+  assert len(rear)==5955 and len(cabin)==572 and len(rear)+len(cabin)==len(ids)
+  groups={(None,None):cabin,(None,'rear_lamp'):rear}
  if len(groups)>1:
   print(mat, {str(k):len(v) for k,v in groups.items()})
   infos.append((str(p.GetPath()),mat,tf,groups))
@@ -90,13 +98,19 @@ for path,mat,tf,groups in infos:
   mesh.GetNormalsAttr().Set(Vt.Vec3fArray(newnorm));UsdGeom.PrimvarsAPI(mesh.GetPrim()).GetPrimvar('st').Set(Vt.Vec2fArray(newuv))
   mesh.GetExtentAttr().Set(Vt.Vec3fArray([Gf.Vec3f(*(min(x[i] for x in newpts) for i in range(3))),Gf.Vec3f(*(max(x[i] for x in newpts) for i in range(3)))]))
  for (w,kind),faces in groups.items():
-  if w is None:
+  if w is None and kind is None:
    set_subset(UsdGeom.Mesh(s.GetPrimAtPath(path)),faces);continue
-  steer,spin,pivot=wheel_paths[w]
-  dest=(spin if kind=='rolling' else steer).AppendChild(mat+'_'+kind)
+  if kind=='rear_lamp':
+   # Source mesh has the same neutral world transform as the stage root.
+   assert tf==root_world
+   dest=UsdGeom.Xform.Define(s,root_path.AppendChild('Ferrari_Rear_Lamp')).GetPath().AppendChild('rear_lamp_mesh')
+  else:
+   steer,spin,pivot=wheel_paths[w]
+   dest=(spin if kind=='rolling' else steer).AppendChild(mat+'_'+kind)
   assert Sdf.CopySpec(src.GetRootLayer(),Sdf.Path(path),L,dest)
   mesh=UsdGeom.Mesh(s.GetPrimAtPath(dest));set_subset(mesh,faces)
-  x=UsdGeom.Xformable(mesh);x.ClearXformOpOrder();x.AddTransformOp().Set(tf*T(tuple(-v for v in pivot)))
+  if kind!='rear_lamp':
+   x=UsdGeom.Xformable(mesh);x.ClearXformOpOrder();x.AddTransformOp().Set(tf*T(tuple(-v for v in pivot)))
   assert str(UsdShade.MaterialBindingAPI(mesh.GetPrim()).ComputeBoundMaterial()[0].GetPath())==str(UsdShade.MaterialBindingAPI(p).ComputeBoundMaterial()[0].GetPath())
 L.Save()
 # No external texture files in original package; keep original root filename and stored 64-byte alignment.

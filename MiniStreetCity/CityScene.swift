@@ -193,7 +193,7 @@ final class CityScene {
         mark("primaryCar")
         let tankArt = CityExtras.tank()
         tankTrackPath = tankArt.trackPath
-        let importedFerrari = CityArt.imported("ferrari", height: 1.244, length: 4.54)
+        let importedFerrari = FerrariArt.importedDamageModel()
         vehicles = [
             .cityCar: car,
             .ferrari: importedFerrari ?? FerrariArt.makeCar(),

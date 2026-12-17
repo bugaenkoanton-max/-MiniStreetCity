@@ -55,6 +55,8 @@ def rolling(p):return 'ferrari_wheel_spin/' in str(p.GetPath())
 def brake(p):return p.GetName().endswith('_brake')
 assert sum(signature(b,rolling).values())==14611
 assert sum(signature(b,brake).values())==3376
+assert sum(signature(b,lambda p:'Ferrari_Rear_Lamp/' in str(p.GetPath())).values())==5955
+assert sum(signature(b,lambda p:'/Taillight_Glass/' in str(p.GetPath())).values())==572
 fixed=signature(b,lambda p:not rolling(p));rotated=signature(b,rolling)
 b.SetEditTarget(b.GetSessionLayer())
 for p in sp:UsdGeom.Xformable(p).AddRotateXOp().Set(60)
