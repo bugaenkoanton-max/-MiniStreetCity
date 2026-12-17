@@ -295,6 +295,12 @@ jobs:
               return 1
             fi
           }
+          if [[ "$(uname -m)" == arm64 ]]; then
+            export DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer
+            test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
+            [[ "$(xcrun --sdk iphonesimulator --show-sdk-version 2>/dev/null)" == 26.2 ]]
+            printf 'DEVELOPER_DIR=%s\n' "$DEVELOPER_DIR" >> "$GITHUB_ENV"
+          fi
           check xcodebuild -version
           grep -E '^(Xcode [0-9]{1,2}(\.[0-9]{1,2}){1,2}|Build version [0-9]{1,3}[A-Za-z][0-9]{1,8}[A-Za-z]?)$' "$root/diagnostics.log" | head -n 2 || true
           if [[ "${FOCUSED_WALKING:-false}" != true ]]; then
