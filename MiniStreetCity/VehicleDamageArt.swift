@@ -81,11 +81,13 @@ final class VehicleDamageArt {
         }
         let resolved = declared ?? inherited
         let lampPanel: VehicleDamage.Panel?
-        if localizeImportedLampEnds && resolved == .light {
+        if resolved == .light {
             // Whitelisted USD assets separate these ends, not individual corners.
             switch name {
-            case "white_light": lampPanel = .front
-            case "red_light": lampPanel = .rear
+            case "damage-lamp-front": lampPanel = .front
+            case "damage-lamp-rear": lampPanel = .rear
+            case "white_light" where localizeImportedLampEnds: lampPanel = .front
+            case "red_light" where localizeImportedLampEnds: lampPanel = .rear
             default: lampPanel = inheritedLampPanel
             }
         } else {

@@ -6,7 +6,7 @@ enum BentleyArt {
         let car = Entity()
         let wheelCenters: [Float] = [-1.055, 1.045]
         let body = VehicleMesh.body(stations, wheelCenters: wheelCenters, wheelRadius: 0.315)
-        car.addChild(body.model(color: 0x287F70, roughness: 0.29))
+        car.addChild(VehicleDamageArt.tag(body.model(color: 0x287F70, roughness: 0.29), "paint"))
 
         let cabin = VehicleMesh.cabin([
             .init(z: -0.56, width: 0.75, sill: 0.68, roofWidth: 0.70, roof: 0.801),
@@ -18,7 +18,7 @@ enum BentleyArt {
             .init(z: 1.09, width: 0.63, sill: 0.70, roofWidth: 0.55, roof: 0.89),
             .init(z: 1.26, width: 0.56, sill: 0.70, roofWidth: 0.54, roof: 0.786),
         ])
-        car.addChild(cabin.model(color: 0x243B47, roughness: 0.20))
+        car.addChild(VehicleDamageArt.tag(cabin.model(color: 0x243B47, roughness: 0.20), "glass"))
         let roof = VehicleMesh.cabin([
             .init(z: -0.15, width: 0.582, sill: 1.162, roofWidth: 0.55, roof: 1.199),
             .init(z: 0.01, width: 0.586, sill: 1.220, roofWidth: 0.54, roof: 1.254),
@@ -26,7 +26,7 @@ enum BentleyArt {
             .init(z: 0.53, width: 0.56, sill: 1.195, roofWidth: 0.52, roof: 1.233),
             .init(z: 0.76, width: 0.545, sill: 1.087, roofWidth: 0.51, roof: 1.126),
         ])
-        car.addChild(roof.model(color: 0x319182, roughness: 0.26))
+        car.addChild(VehicleDamageArt.tag(roof.model(color: 0x319182, roughness: 0.26), "paint"))
 
         addFront(to: car)
         addRear(to: car)
@@ -66,7 +66,7 @@ enum BentleyArt {
             lamps.disk(center: [side * 0.702, 0.584, -1.752], radiusX: 0.055, radiusY: 0.050, front: true)
         }
         car.addChild(housings.model(color: 0x879AA4, roughness: 0.28, metallic: true))
-        car.addChild(lamps.model(color: 0xF6F3E5, glow: true))
+        car.addChild(VehicleDamageArt.tag(lamps.model(color: 0xF6F3E5, glow: true), "lamp-front"))
         car.addChild(CityArt.box([1.37, 0.079, 0.065], at: [0, 0.357, -1.729], color: 0x1A262E))
         car.addChild(CityArt.box([0.20, 0.014, 0.09], at: [0, 0.776, -1.69], color: 0xDBD4C1))
     }
@@ -104,8 +104,8 @@ enum BentleyArt {
         }
         car.addChild(CityArt.box([1.41, 0.084, 0.070], at: [0, 0.348, 1.739], color: 0x18282B))
         car.addChild(housings.model(color: 0x9AA6A8, roughness: 0.28, metallic: true))
-        car.addChild(brakeLights.model(color: 0xD33949, glow: true))
-        car.addChild(amber.model(color: 0xFFE1BD, glow: true))
+        car.addChild(VehicleDamageArt.tag(brakeLights.model(color: 0xD33949, glow: true), "lamp-rear"))
+        car.addChild(VehicleDamageArt.tag(amber.model(color: 0xFFE1BD, glow: true), "lamp-rear"))
         car.addChild(CityArt.box([0.305, 0.096, 0.017], at: [0, 0.506, 1.745], color: 0xA3B2B1))
     }
 

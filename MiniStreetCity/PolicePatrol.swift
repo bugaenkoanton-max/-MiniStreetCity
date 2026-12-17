@@ -33,6 +33,9 @@ final class PolicePatrol {
     private var wait: Float = 1.8
     private var flashClock: Float = 0
     private var stalledFor: Float = 0
+    private static let wheelRadius: Float = 0.36
+    private var wheelRoll: Float = 0
+    private var wheelPivots: [Entity] = []
 
     init(layout: CityLayout = .downtown) {
         let extent = layout.halfExtent - 2.3
@@ -63,6 +66,7 @@ final class PolicePatrol {
         wait = 1.8
         flashClock = 0
         stalledFor = 0
+        resetWheels()
         root.isEnabled = false
     }
 
@@ -93,7 +97,9 @@ final class PolicePatrol {
         let targetSpeed = min(11.2, available * 2.8)
         let speedChange = max(-19 * step, min(targetSpeed - speed, 8 * step))
         speed += speedChange
+        let previousDistance = distance
         distance += min(available, speed * step)
+        rollWheels(by: distance - previousDistance)
         place(at: route.position(at: distance))
         stalledFor = available < 0.4 && speed < 0.9 ? stalledFor + step : 0
 
@@ -127,6 +133,7 @@ final class PolicePatrol {
             speed = 0
             flashClock = 0
             stalledFor = 0
+            resetWheels()
             blueLight.isEnabled = true
             redLight.isEnabled = false
             let yaw = atan2(candidate.direction.x, -candidate.direction.y)
@@ -140,6 +147,20 @@ final class PolicePatrol {
 
     private func place(at position: SIMD2<Float>) {
         root.position = [position.x, 0, position.y]
+    }
+
+    private func rollWheels(by travel: Float) {
+        guard travel != 0 else { return }
+        wheelRoll = (wheelRoll - travel / Self.wheelRadius).truncatingRemainder(dividingBy: 2 * .pi)
+        let rotation = simd_quatf(angle: wheelRoll, axis: [1, 0, 0])
+        for pivot in wheelPivots { pivot.orientation = rotation }
+    }
+
+    private func resetWheels() {
+        guard wheelRoll != 0 else { return }
+        wheelRoll = 0
+        let rotation = simd_quatf(angle: 0, axis: [1, 0, 0])
+        for pivot in wheelPivots { pivot.orientation = rotation }
     }
 
     private func makeCar() {
@@ -163,21 +184,21 @@ final class PolicePatrol {
         root.addChild(blueLight)
         root.addChild(redLight)
 
+        let wheelTemplate = VehicleMesh.wheel(radius: Self.wheelRadius, rimColor: 0x8FADC9, tireColor: dark)
         for side: Float in [-1, 1] {
             root.addChild(CityArt.box([0.034, 0.22, 2.35], at: [side * 0.928, 0.65, 0.12], color: blue))
             root.addChild(CityArt.box([0.039, 0.043, 1.64], at: [side * 0.938, 0.61, 0.12], color: white))
             root.addChild(CityArt.box([0.36, 0.14, 0.06], at: [side * 0.58, 0.65, -1.81], color: 0xEAF6FF, glow: true))
             root.addChild(CityArt.box([0.35, 0.14, 0.06], at: [side * 0.58, 0.62, 1.81], color: 0xED4157, glow: true))
             for axle: Float in [-1.11, 1.12] {
-                let tire = CityArt.sphere(radius: 0.36, color: dark)
-                tire.position = [side * 0.87, 0.34, axle]
-                tire.scale.x = 0.58
-                root.addChild(tire)
-
-                let hub = CityArt.sphere(radius: 0.17, color: 0x8FADC9)
-                hub.position = [side * 1.06, 0.34, axle]
-                hub.scale.x = 0.22
-                root.addChild(hub)
+                let pivot = Entity()
+                pivot.position = [side * 0.87, 0.34, axle]
+                let wheel = wheelTemplate.clone(recursive: true)
+                wheel.scale.x = 1.55
+                if side < 0 { wheel.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0]) }
+                pivot.addChild(wheel)
+                root.addChild(pivot)
+                wheelPivots.append(pivot)
             }
         }
     }

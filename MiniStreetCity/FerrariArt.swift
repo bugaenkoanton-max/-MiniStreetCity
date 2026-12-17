@@ -8,7 +8,7 @@ enum FerrariArt {
         let car = Entity()
         let wheelCenters: [Float] = [-1.05, 1.06]
         let body = VehicleMesh.body(stations, wheelCenters: wheelCenters, wheelRadius: 0.31)
-        car.addChild(body.model(color: 0xEA293B, roughness: 0.27))
+        car.addChild(VehicleDamageArt.tag(body.model(color: 0xEA293B, roughness: 0.27), "paint"))
 
         let cabin = VehicleMesh.cabin([
             .init(z: -0.59, width: 0.70, sill: 0.56, roofWidth: 0.64, roof: 0.68),
@@ -20,7 +20,7 @@ enum FerrariArt {
             .init(z: 0.99, width: 0.61, sill: 0.70, roofWidth: 0.52, roof: 0.82),
             .init(z: 1.15, width: 0.58, sill: 0.69, roofWidth: 0.56, roof: 0.76),
         ])
-        car.addChild(cabin.model(color: 0x294455, roughness: 0.19))
+        car.addChild(VehicleDamageArt.tag(cabin.model(color: 0x294455, roughness: 0.19), "glass"))
 
         let roof = VehicleMesh.cabin([
             .init(z: -0.17, width: 0.53, sill: 1.044, roofWidth: 0.49, roof: 1.077),
@@ -28,7 +28,7 @@ enum FerrariArt {
             .init(z: 0.24, width: 0.54, sill: 1.089, roofWidth: 0.49, roof: 1.129),
             .init(z: 0.48, width: 0.54, sill: 1.009, roofWidth: 0.49, roof: 1.051),
         ])
-        car.addChild(roof.model(color: 0xED3443, roughness: 0.24))
+        car.addChild(VehicleDamageArt.tag(roof.model(color: 0xED3443, roughness: 0.24), "paint"))
 
         var intakes = VehicleMesh()
         var lamps = VehicleMesh()
@@ -45,7 +45,7 @@ enum FerrariArt {
             )
         }
         car.addChild(intakes.model(color: 0x18242E, roughness: 0.42))
-        car.addChild(lamps.model(color: 0xECFBFF, glow: true))
+        car.addChild(VehicleDamageArt.tag(lamps.model(color: 0xECFBFF, glow: true), "lamp-front"))
 
         car.addChild(CityArt.box([1.20, 0.080, 0.076], at: [0, 0.337, -1.711], color: 0x202835))
         car.addChild(CityArt.box([1.46, 0.154, 0.058], at: [0, 0.574, 1.729], color: 0x262630))
@@ -60,8 +60,8 @@ enum FerrariArt {
             }
             exhausts.disk(center: [side * 0.51, 0.367, 1.773], radiusX: 0.054, radiusY: 0.037)
         }
-        car.addChild(taillights.model(color: 0x96212B, glow: true))
-        car.addChild(brakeCenters.model(color: 0xFF5760, glow: true))
+        car.addChild(VehicleDamageArt.tag(taillights.model(color: 0x96212B, glow: true), "lamp-rear"))
+        car.addChild(VehicleDamageArt.tag(brakeCenters.model(color: 0xFF5760, glow: true), "lamp-rear"))
         car.addChild(exhausts.model(color: 0xA0A1A9, metallic: true))
         car.addChild(CityArt.box([0.12, 0.016, 0.12], at: [0, 0.553, -1.57], color: 0xF0C15F))
 
@@ -275,7 +275,7 @@ struct VehicleMesh {
     }
 
     @MainActor
-    private static func wheel(radius: Float, rimColor: UInt32) -> Entity {
+    static func wheel(radius: Float, rimColor: UInt32, tireColor: UInt32 = 0x181D25) -> Entity {
         let template = Entity()
         let steps = 24
         let sidewalls: [(x: Float, r: Float)] = [
@@ -314,7 +314,7 @@ struct VehicleMesh {
             )
         }
 
-        template.addChild(tire.model(color: 0x181D25, roughness: 0.82))
+        template.addChild(tire.model(color: tireColor, roughness: 0.82))
         template.addChild(backing.model(color: 0x424B59, roughness: 0.46, metallic: true))
         template.addChild(rims.model(color: rimColor, roughness: 0.26, metallic: true))
         return template
