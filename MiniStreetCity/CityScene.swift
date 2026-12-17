@@ -235,7 +235,8 @@ final class CityScene {
             }
             let redMustang = id == .cityCar && primaryVehicleAsset == "mustang-gt-convertible"
             vehicleDamageArt[id] = VehicleDamageArt(root: entity,
-                paintOverride: redMustang ? CityArt.color(0xBC172B) : nil)
+                paintOverride: redMustang ? CityArt.color(0xBC172B) : nil,
+                localizeLadaLamps: id == .lada)
             root.addChild(entity)
         }
         mark("fleet")

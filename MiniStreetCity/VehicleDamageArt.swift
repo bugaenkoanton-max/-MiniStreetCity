@@ -15,10 +15,12 @@ final class VehicleDamageArt {
         let originalModel: ModelComponent?
         let originalTransform: Transform
         let originalEnabled: Bool
+        let lampPanel: VehicleDamage.Panel?
     }
     private var parts: [Part] = []
     private var modelPaths: [String] = []
     private let paintOverride: UIColor?
+    private let localizeLadaLamps: Bool
     private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
     private struct SplitScuffs {
@@ -36,12 +38,13 @@ final class VehicleDamageArt {
     var hasGlass: Bool { parts.contains { $0.kind == .glass } }
     var hasLight: Bool { parts.contains { $0.kind == .light } }
 
-    init(root: Entity, paintOverride: UIColor? = nil) {
+    init(root: Entity, paintOverride: UIColor? = nil, localizeLadaLamps: Bool = false) {
         self.paintOverride = paintOverride
-        collect(root, inherited: nil, path: "")
+        self.localizeLadaLamps = localizeLadaLamps
+        collect(root, inherited: nil, path: "", inheritedLampPanel: nil)
     }
 
-    private func collect(_ entity: Entity, inherited: Kind?, path: String) {
+    private func collect(_ entity: Entity, inherited: Kind?, path: String, inheritedLampPanel: VehicleDamage.Panel?) {
         let name = entity.name.lowercased()
         // Never assign imported damage to wheel assemblies or seat anchors.
         guard !name.hasPrefix("wheel_"), !name.hasPrefix("seat_") else { return }
@@ -73,10 +76,21 @@ final class VehicleDamageArt {
         // so its number plate, inserts and trim follow the same impact.
         if declared == .bumper {
             parts.append(Part(entity: entity, kind: .bumper, originalModel: model,
-                              originalTransform: entity.transform, originalEnabled: entity.isEnabled))
+                              originalTransform: entity.transform, originalEnabled: entity.isEnabled, lampPanel: nil))
             return
         }
         let resolved = declared ?? inherited
+        let lampPanel: VehicleDamage.Panel?
+        if localizeLadaLamps && resolved == .light {
+            // Lada's bundled USD separates these ends, not individual corners.
+            switch name {
+            case "white_light": lampPanel = .front
+            case "red_light": lampPanel = .rear
+            default: lampPanel = inheritedLampPanel
+            }
+        } else {
+            lampPanel = nil
+        }
         if let kind = resolved {
             let overlay = kind == .scuff || kind == .crack
             if kind == .paint, let paintOverride, var painted = model,
@@ -97,11 +111,11 @@ final class VehicleDamageArt {
             if (overlay && declared != nil) || (!overlay && model != nil) {
                 // Save the red paint as the pristine baseline for damage/restart.
                 parts.append(Part(entity:entity,kind:kind,originalModel:model,
-                                  originalTransform:entity.transform,originalEnabled:entity.isEnabled))
+                                  originalTransform:entity.transform,originalEnabled:entity.isEnabled,lampPanel:lampPanel))
             }
             if overlay { return }
         }
-        for child in entity.children { collect(child,inherited:resolved,path:currentPath) }
+        for child in entity.children { collect(child,inherited:resolved,path:currentPath,inheritedLampPanel:lampPanel) }
     }
 
     func apply(condition: Int, panels: VehicleDamage.Panels? = nil) {
@@ -131,6 +145,8 @@ final class VehicleDamageArt {
                 let name = part.entity.name.lowercased()
                 let isFront = name.hasSuffix("-front") || (!name.hasSuffix("-rear") && sign < 0)
                 rank = (isFront ? front : rear).rawValue
+            } else if let panel = part.lampPanel, let front, let rear {
+                rank = (panel == .front ? front : rear).rawValue
             } else {
                 rank = target.rawValue
             }
