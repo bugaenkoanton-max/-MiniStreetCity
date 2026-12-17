@@ -68,13 +68,16 @@ public struct CityLayout: Sendable {
 
         for building in buildings {
             let halfSize = building.size / 2 + SIMD2(repeating: margin)
-            if let hit = rayBoxDistance(
-                origin: origin,
-                direction: direction,
-                lower: building.position - halfSize,
-                upper: building.position + halfSize,
-                maximum: distance
-            ) {
+            let lower = building.position - halfSize
+            let upper = building.position + halfSize
+            // At an exact padding contact the path may leave or follow the
+            // wall, but any movement into it still tests the occupied volume.
+            if margin > 0 && (0..<2).contains(where: { axis in
+                (origin[axis] == upper[axis] && direction[axis] >= 0) ||
+                (origin[axis] == lower[axis] && direction[axis] <= 0)
+            }) { continue }
+            if let hit = rayBoxDistance(origin: origin, direction: direction, lower: lower,
+                                       upper: upper, maximum: distance) {
                 distance = hit
             }
         }
