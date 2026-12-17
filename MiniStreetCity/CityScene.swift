@@ -534,6 +534,11 @@ final class CityScene {
         let zhiguliReport = streetAssetReport(.zhiguli, label: "zhiguli")
         let jeepReport = streetAssetReport(.monsterJeep, label: "monsterJeep")
         let streetWheelOK = requiredStreetWheels.count == 4 && requiredStreetWheels.values.allSatisfy { $0.count == 4 }
+        let ferrariImported = vehicles[.ferrari]?.findEntity(named: "ferrari_steering_0_0") != nil
+        func hasCivilianMaterials(_ id: VehicleID) -> Bool {
+            guard let art = vehicleDamageArt[id] else { return false }
+            return art.hasPaint && art.hasGlass && art.hasLight
+        }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
         let tankAsset = tank?.name ?? "missing"
@@ -543,7 +548,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) bentleyWheelCount=\(streetWheels[.bentley]?.count ?? 0) ferrariWheelCount=\(streetWheels[.ferrari]?.count ?? 0) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) bentleyWheelCount=\(streetWheels[.bentley]?.count ?? 0) ferrariWheelCount=\(streetWheels[.ferrari]?.count ?? 0) ferrariImported=\(ferrariImported) ferrariMaterials=\(hasCivilianMaterials(.ferrari)) bentleyMaterials=\(hasCivilianMaterials(.bentley)) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.

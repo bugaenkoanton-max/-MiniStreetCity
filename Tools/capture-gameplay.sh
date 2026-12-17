@@ -303,6 +303,14 @@ except subprocess.TimeoutExpired as error:
         echo "Street vehicle wheel groups missing" >&2
         failed=1
     fi
+    if [[ " $receipt_text " != *" bentleyWheelCount=4 "* ||
+          " $receipt_text " != *" ferrariWheelCount=4 "* ||
+          " $receipt_text " != *" ferrariImported=true "* ||
+          " $receipt_text " != *" ferrariMaterials=true "* ||
+          " $receipt_text " != *" bentleyMaterials=true "* ]]; then
+        echo "Ferrari/Bentley original-model wheel or damage bindings missing" >&2
+        failed=1
+    fi
     if [[ ! "$receipt_text" =~ pedestrians=([0-9]+) ]] || (( BASH_REMATCH[1] < 12 )); then
         echo "Stateful pedestrian crowd missing" >&2
         failed=1
