@@ -3,6 +3,10 @@ name: iOS tests and unsigned IPA
 on:
   workflow_dispatch:
     inputs:
+      device_compile_only:
+        description: Compile the unsigned iPhone Release target without packaging or simulator
+        type: boolean
+        default: false
       intel_simulator_runner:
         description: Use the standard Intel macOS runner when the Apple Silicon queue is unavailable
         type: boolean
@@ -270,7 +274,7 @@ jobs:
             --notes "Неподписанный IPA для установки через AltStore Classic или AltServer."
 
   simulator:
-    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0'
+    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && !inputs.device_compile_only && github.ref == 'refs/heads/realitykit-realism-0.6.0'
     permissions:
       contents: read
     runs-on: ${{ inputs.intel_simulator_runner && 'macos-15-intel' || 'macos-26' }}
@@ -528,3 +532,31 @@ jobs:
           else
             printf 'Core tests, simulator build and simulator capture scenarios passed.\n'
           fi
+
+  device-compile:
+    if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0' && inputs.device_compile_only
+    permissions:
+      contents: read
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile unsigned iPhone Release target
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "${GITHUB_SHA:?}" ]]
+          test -x "$DEVELOPER_DIR/usr/bin/xcodebuild"
+          [[ "$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)" == 26.2 ]]
+          root="$(mktemp -d "${RUNNER_TEMP:?}/ministreetcity-device.XXXXXX")"
+          trap 'rm -rf "$root"' EXIT
+          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$root/device" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build > "$root/diagnostics.log" 2>&1; then
+            python3 Tools/CI/summarize-xcode-errors.py "$root/diagnostics.log" "$GITHUB_WORKSPACE"
+            exit 1
+          fi
+          test -x "$root/device/Build/Products/Release-iphoneos/MiniStreetCity.app/MiniStreetCity"
+          printf 'Unsigned iPhone Release compilation passed (Xcode 26.3 / iOS SDK 26.2); no packaging, install or gameplay check.\n'
