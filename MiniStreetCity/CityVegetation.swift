@@ -26,7 +26,13 @@ final class CityVegetation {
         for kind in CityPlanting.Tree.allCases {
             let group = library?.findEntity(named: kind.rawValue)
             let near = kind == .palm ? CityArt.imported("street-tree", height: 1) : group?.findEntity(named: kind.rawValue + "Near")
-            if let near { trees[kind] = TreeModel(near: near, far: group?.findEntity(named: kind.rawValue + "Far")) }
+            let far = group?.findEntity(named: kind.rawValue + "Far")
+            if let near {
+                trees[kind] = TreeModel(near: near, far: far)
+            } else if let far {
+                // Keep the correct species visible if only the low-detail mesh imports.
+                trees[kind] = TreeModel(near: far, far: nil)
+            }
         }
         shrubs = ["ShrubA", "ShrubB"].compactMap { library?.findEntity(named: $0) }
         importedAllPlants = trees.count == CityPlanting.Tree.allCases.count &&
