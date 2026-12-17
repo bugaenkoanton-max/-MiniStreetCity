@@ -520,7 +520,8 @@ enum CityArt {
                     let wall = SIMD3<Float>(x + offset, y, z + side * size.y / 2)
                     let normal = SIMD3<Float>(0, 0, side)
                     addWindow(mesh, at: wall, facing: normal,
-                              size: [openingWidth, openingHeight], trim: trim, glass: glass)
+                              size: [openingWidth, openingHeight], trim: trim, glass: glass,
+                              horizontalBar: modern)
                     if storefront {
                         mesh.addPanel([openingWidth + 0.18, 0.18],
                             wall + normal * 0.052 + [0, openingHeight / 2 + 0.24, 0],
@@ -534,7 +535,8 @@ enum CityArt {
                     let lit = (level * 2 + row + variant + (side < 0 ? 1 : 0)) % 7
                     let glass: UInt32 = lit == 0 ? 0x8CB9CC : (lit == 1 ? 0x657D89 : 0x567D91)
                     addWindow(mesh, at: [x + side * size.x / 2, y, z + offset], facing: [side, 0, 0],
-                              size: [windowWidth, windowHeight], trim: trim, glass: glass)
+                              size: [windowWidth, windowHeight], trim: trim, glass: glass,
+                              horizontalBar: modern)
                 }
             }
         }
@@ -545,11 +547,13 @@ enum CityArt {
 
     private static func addWindow(
         _ mesh: CityMesh, at wall: SIMD3<Float>, facing normal: SIMD3<Float>,
-        size: SIMD2<Float>, trim: UInt32, glass: UInt32
+        size: SIMD2<Float>, trim: UInt32, glass: UInt32, horizontalBar: Bool
     ) {
         mesh.addPanel(size + [0.16, 0.16], wall + normal * 0.032, facing: normal, color: trim)
         mesh.addPanel(size, wall + normal * 0.041, facing: normal, color: glass)
-        mesh.addPanel([0.045, size.y], wall + normal * 0.048, facing: normal, color: trim)
+        // Modern glazing uses a horizontal transom; keep the same panel and material budget.
+        let bar: SIMD2<Float> = horizontalBar ? [size.x, 0.045] : [0.045, size.y]
+        mesh.addPanel(bar, wall + normal * 0.048, facing: normal, color: trim)
         let sillWidth = size.x + 0.20
         let sillSize: SIMD3<Float> = normal.x == 0 ? [sillWidth, 0.075, 0.17] : [0.17, 0.075, sillWidth]
         mesh.add(sillSize, wall + normal * 0.075 - [0, size.y / 2 + 0.078, 0], trim)
