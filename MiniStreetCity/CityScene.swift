@@ -157,6 +157,7 @@ final class CityScene {
         addDaylight(from: [5, 8, -6], intensity: usesHDRLighting ? 340 : 780, tint: 0xDCEEFF)
         addDaylight(from: [-12, 17, 8], intensity: 3900, tint: 0xFFF1D9, castsShadows: true)
 
+        CityCloudArt.install(under: root)
         mark("lighting")
         root.addChild(CityArt.city(layout, vegetation: vegetation))
         root.addChild(CityLandmarks.make())
