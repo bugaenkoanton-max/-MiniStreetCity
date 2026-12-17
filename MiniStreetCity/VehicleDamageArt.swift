@@ -15,11 +15,12 @@ final class VehicleDamageArt {
         let originalModel: ModelComponent?
         let originalTransform: Transform
         let originalEnabled: Bool
-        let lampPanel: VehicleDamage.Panel?
+        let panel: VehicleDamage.Panel?
     }
     private var parts: [Part] = []
     private var modelPaths: [String] = []
     private let paintOverride: UIColor?
+    private let isMustang: Bool
     private let localizeImportedLampEnds: Bool
     private(set) var recoloredPaintCount = 0
     var diagnosticPaths: String { modelPaths.prefix(36).joined(separator:";") }
@@ -32,19 +33,22 @@ final class VehicleDamageArt {
     private var appliedSideScuffs = VehicleDamage.SideScuffs(left: false, right: false)
     private var appliedFront: VehicleDamage.Appearance?
     private var appliedRear: VehicleDamage.Appearance?
+    private var appliedLeft: VehicleDamage.Appearance?
+    private var appliedRight: VehicleDamage.Appearance?
     private(set) var level: VehicleDamage.Appearance = .pristine
     var partCount: Int { parts.count }
     var hasPaint: Bool { parts.contains { $0.kind == .paint } }
     var hasGlass: Bool { parts.contains { $0.kind == .glass } }
     var hasLight: Bool { parts.contains { $0.kind == .light } }
 
-    init(root: Entity, paintOverride: UIColor? = nil, localizeImportedLampEnds: Bool = false) {
+    init(root: Entity, paintOverride: UIColor? = nil, isMustang: Bool = false, localizeImportedLampEnds: Bool = false) {
         self.paintOverride = paintOverride
+        self.isMustang = isMustang
         self.localizeImportedLampEnds = localizeImportedLampEnds
-        collect(root, inherited: nil, path: "", inheritedLampPanel: nil)
+        collect(root, inherited: nil, path: "", inheritedPanel: nil)
     }
 
-    private func collect(_ entity: Entity, inherited: Kind?, path: String, inheritedLampPanel: VehicleDamage.Panel?) {
+    private func collect(_ entity: Entity, inherited: Kind?, path: String, inheritedPanel: VehicleDamage.Panel?) {
         let name = entity.name.lowercased()
         // Never assign imported damage to wheel assemblies or seat anchors.
         guard !name.hasPrefix("wheel_"), !name.hasPrefix("seat_") else { return }
@@ -76,22 +80,31 @@ final class VehicleDamageArt {
         // so its number plate, inserts and trim follow the same impact.
         if declared == .bumper {
             parts.append(Part(entity: entity, kind: .bumper, originalModel: model,
-                              originalTransform: entity.transform, originalEnabled: entity.isEnabled, lampPanel: nil))
+                              originalTransform: entity.transform, originalEnabled: entity.isEnabled, panel: nil))
             return
         }
         let resolved = declared ?? inherited
-        let lampPanel: VehicleDamage.Panel?
-        if resolved == .light {
+        var panel = resolved == inherited ? inheritedPanel : nil
+        if isMustang {
+            // Authored USD batches and their mesh children. Body_carroserie spans both ends.
+            switch name {
+            case "body_white_light", "light_line_av_white_light_0_001",
+                 "body_phare_glass", "phare_glass_phare_glass_0_001",
+                 "body_glass", "parbrise_glass_0_001": panel = .front
+            case "body_red_light", "light_arr_red_light_0_001": panel = .rear
+            case "door_left_carroserie", "plane_carroserie_0_002": panel = .left
+            case "door_right_carroserie", "plane_carroserie_0_003": panel = .right
+            default: break
+            }
+        } else if resolved == .light {
             // Whitelisted USD assets separate these ends, not individual corners.
             switch name {
-            case "damage-lamp-front": lampPanel = .front
-            case "damage-lamp-rear": lampPanel = .rear
-            case "white_light" where localizeImportedLampEnds: lampPanel = .front
-            case "red_light" where localizeImportedLampEnds: lampPanel = .rear
-            default: lampPanel = inheritedLampPanel
+            case "damage-lamp-front": panel = .front
+            case "damage-lamp-rear": panel = .rear
+            case "white_light" where localizeImportedLampEnds: panel = .front
+            case "red_light" where localizeImportedLampEnds: panel = .rear
+            default: break
             }
-        } else {
-            lampPanel = nil
         }
         if let kind = resolved {
             let overlay = kind == .scuff || kind == .crack
@@ -113,24 +126,29 @@ final class VehicleDamageArt {
             if (overlay && declared != nil) || (!overlay && model != nil) {
                 // Save the red paint as the pristine baseline for damage/restart.
                 parts.append(Part(entity:entity,kind:kind,originalModel:model,
-                                  originalTransform:entity.transform,originalEnabled:entity.isEnabled,lampPanel:lampPanel))
+                                  originalTransform:entity.transform,originalEnabled:entity.isEnabled,panel:panel))
             }
             if overlay { return }
         }
-        for child in entity.children { collect(child,inherited:resolved,path:currentPath,inheritedLampPanel:lampPanel) }
+        for child in entity.children { collect(child,inherited:resolved,path:currentPath,inheritedPanel:panel) }
     }
 
     func apply(condition: Int, panels: VehicleDamage.Panels? = nil) {
         let target = VehicleDamage.appearance(condition: condition)
         let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) }
         let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) }
+        let left = isMustang ? panels.map { VehicleDamage.appearance(condition: $0.condition(for: .left)) } : nil
+        let right = isMustang ? panels.map { VehicleDamage.appearance(condition: $0.condition(for: .right)) } : nil
         let sides = VehicleDamage.sideScuffs(condition: condition, panels: panels)
-        guard target != level || front != appliedFront || rear != appliedRear || sides != appliedSideScuffs else {
+        guard target != level || front != appliedFront || rear != appliedRear || sides != appliedSideScuffs ||
+              left != appliedLeft || right != appliedRight else {
             return
         }
         level = target
         appliedFront = front
         appliedRear = rear
+        appliedLeft = left
+        appliedRight = right
         appliedSideScuffs = sides
         for scuffs in splitScuffs {
             scuffs.left.isEnabled = sides.left
@@ -150,8 +168,8 @@ final class VehicleDamageArt {
             } else if part.kind == .crack, let front {
                 // Crack overlays are authored on the front windshield.
                 rank = front.rawValue
-            } else if let panel = part.lampPanel, let front, let rear {
-                rank = (panel == .front ? front : rear).rawValue
+            } else if let panel = part.panel, let panels {
+                rank = VehicleDamage.appearance(condition: panels.condition(for: panel)).rawValue
             } else {
                 rank = target.rawValue
             }

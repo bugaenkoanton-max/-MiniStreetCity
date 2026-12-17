@@ -247,7 +247,7 @@ final class CityScene {
             }
             let redMustang = id == .cityCar && primaryVehicleAsset == "mustang-gt-convertible"
             vehicleDamageArt[id] = VehicleDamageArt(root: entity,
-                paintOverride: redMustang ? CityArt.color(0xBC172B) : nil,
+                paintOverride: redMustang ? CityArt.color(0xBC172B) : nil, isMustang: redMustang,
                 localizeImportedLampEnds: id == .lada || id == .gelandewagen || id == .zhiguli || id == .monsterJeep)
             root.addChild(entity)
         }
@@ -705,8 +705,10 @@ final class CityScene {
         lastVehicleDamage[id] = (vehicle.condition, vehicle.damagePanels)
         vehicleDamageArt[id]?.apply(condition: vehicle.condition, panels: vehicle.damagePanels)
         guard simd_length_squared(vehicle.position - focus) < 55 * 55 else { return }
-        if vehicle.condition < previous.condition, effects.count < 28 {
-            let panel = vehicle.damagePanels.impactEffectPanel(since: previous.panels)
+        // An intact panel can still take a hit after overall condition reaches zero.
+        let panel = vehicle.damagePanels == previous.panels ? nil
+            : vehicle.damagePanels.impactEffectPanel(since: previous.panels)
+        if effects.count < 28, vehicle.condition < previous.condition || panel != nil {
             let width: Float = id == .monsterJeep ? 1.50 : 1.0
             let local = VehicleDamage.impactEffectOffset(panel, halfWidth: width, halfLength: 1.65,
                                                          height: id == .monsterJeep && panel != nil ? 1.40 : 0.62)
