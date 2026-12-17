@@ -159,10 +159,20 @@ final class CityScene {
 
         CityCloudArt.install(under: root)
         mark("lighting")
-        root.addChild(CityArt.city(layout, vegetation: vegetation))
-        root.addChild(CityLandmarks.make())
+        let cityRoot = CityArt.city(layout, vegetation: vegetation)
+        root.addChild(cityRoot)
+        let landmarkRoot = CityLandmarks.make()
+        root.addChild(landmarkRoot)
+        // Both builders attach mission buildings directly under their roots.
+        // Index them once instead of recursively walking all meshes per lot.
+        var cityBuildings: [String: Entity] = [:]
+        for buildingRoot in [cityRoot, landmarkRoot] {
+            for child in buildingRoot.children where child.name.hasPrefix("mission-building-") {
+                if cityBuildings[child.name] == nil { cityBuildings[child.name] = child }
+            }
+        }
         for index in layout.buildings.indices {
-            buildingEntities[index] = root.findEntity(named: "mission-building-\(index)")
+            buildingEntities[index] = cityBuildings["mission-building-\(index)"]
             if let building = buildingEntities[index],
                let near = building.findEntity(named: "city-near-\(index)"),
                let far = building.findEntity(named: "city-far-\(index)") {
