@@ -121,8 +121,8 @@ tube([(0,1.83,-.05),(0,1.96,-.09)],.015,'graphite')
 disk((0,1.96,-.09),y_axis,.033,.045,'interior',16)
 
 # Paint chips and cracked glazing are independent condition overlays.
-mesh.group = 'scuff_marks'
 for side in (-1,1):
+    mesh.group = 'scuff_marks_left' if side < 0 else 'scuff_marks_right'
     for i in range(4):
         y = 1.405 + i*.018
         z = -.22 + i*.032

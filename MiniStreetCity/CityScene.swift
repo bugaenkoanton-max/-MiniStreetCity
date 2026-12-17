@@ -236,7 +236,7 @@ final class CityScene {
             let redMustang = id == .cityCar && primaryVehicleAsset == "mustang-gt-convertible"
             vehicleDamageArt[id] = VehicleDamageArt(root: entity,
                 paintOverride: redMustang ? CityArt.color(0xBC172B) : nil,
-                localizeImportedLampEnds: id == .lada || id == .gelandewagen || id == .zhiguli)
+                localizeImportedLampEnds: id == .lada || id == .gelandewagen || id == .zhiguli || id == .monsterJeep)
             root.addChild(entity)
         }
         mark("fleet")
@@ -609,7 +609,7 @@ final class CityScene {
         var frontOnly = VehicleDamage.Panels()
         frontOnly.record(70, toward: [0,-1], yaw: 0)
         art.apply(condition: 20, panels: frontOnly)
-        let splitExpected = id == .gelandewagen || id == .lada || id == .zhiguli
+        let splitExpected = id == .gelandewagen || id == .lada || id == .zhiguli || id == .monsterJeep
         guard cracks.isEnabled, (!splitExpected || !scuffs.isEnabled),
               front.position.z > frontRest.z, rear.position == rearRest else { return false }
         var rearOnly = VehicleDamage.Panels()
