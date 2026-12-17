@@ -227,7 +227,7 @@ final class VehicleDamageArt {
         }
     }
 
-    static func tag(_ entity: ModelEntity, _ name: String) -> ModelEntity {
+    static func tag<T: Entity>(_ entity: T, _ name: String) -> T {
         entity.name = "damage-" + name
         return entity
     }
