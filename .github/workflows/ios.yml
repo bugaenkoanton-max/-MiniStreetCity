@@ -7,6 +7,10 @@ on:
         description: Compile the unsigned iPhone Release target without packaging or simulator
         type: boolean
         default: false
+      sequoia_device_compile:
+        description: Use standard macOS 15 arm64 for compile-only fallback
+        type: boolean
+        default: false
       intel_simulator_runner:
         description: Use standard macOS 26 Intel for control and walking-only diagnostics
         type: boolean
@@ -546,7 +550,7 @@ jobs:
     if: github.event.repository.visibility == 'public' && github.event.repository.private == false && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/realitykit-realism-0.6.0' && inputs.device_compile_only && !inputs.intel_control_only
     permissions:
       contents: read
-    runs-on: macos-26
+    runs-on: ${{ inputs.sequoia_device_compile && 'macos-15' || 'macos-26' }}
     timeout-minutes: 15
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
