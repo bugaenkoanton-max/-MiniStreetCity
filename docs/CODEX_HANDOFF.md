@@ -2,7 +2,15 @@
 
 Current native Swift/RealityKit branch: realitykit-realism-0.6.0. Do not rewrite the engine or start a new project. See AGENTS.md and REALISM_PROGRESS.md.
 
-## Active checkpoint
+## Current handoff — 2026-12-17
+
+- Source remains **0.9.4 (89)**. Gameplay checkpoint [`77de7e3`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/77de7e3fefa32bd182938b789056b738e57ff112) includes prior input/camera/traffic changes and two targeted main-thread reductions: cached coastal prototype lookups (placement, fallback and independent clone behavior unchanged) and faster generation of the same seven byte-identical PCM WAVs. Local Swift doubles and source-backed fixtures verified those changes; these are not iPhone timing measurements.
+- The audited predecessor [`f9156a4`](https://github.com/bugaenkoanton-max/-MiniStreetCity/commit/f9156a4f51f87a76d519cf9de03807e16458e736) passed **173 Debug and 172 Release** Linux GameCore tests. A separate 81-case suite passed in each configuration, covering delayed frames, timer progression and pause/resume. No demonstrated core freeze emerged. GameCore is unchanged between that revision and the current gameplay checkpoint.
+- [Run 97](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/50016934682) successfully compiled an unsigned generic iPhone Release target at `6e20b1a` (Xcode 26.3 / iOS SDK 26.2). It predates the last render/audio changes and did not install or run the app.
+- [Run 98](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/50021932431) did not compile the Intel simulator target; the filtered log did not identify the underlying cause. [Run 99](https://github.com/bugaenkoanton-max/-MiniStreetCity/actions/runs/50026912119) isolated the same simulator host from the project: it stopped while booting, before the Settings control; no game was built or installed. No artifacts or IPA were produced. Do not treat either result as an app hang and do not repeat unchanged hosted simulator probes.
+- Next runtime gate: on an authorized Mac with current Xcode, run the candidate through cold launch, pause/resume, controls, transport and boss/collapse. Use Instruments (Hangs and Time Profiler) for a real stalled frame; observe frame timing on the target iPhone. Physical-device gameplay and final signing remain open. Existing `CODEX_ACCEPTANCE.md` governs release. No intermediate IPA or new repository.
+
+## Earlier checkpoint
 
 Current source is 0.9.4 (89), based on `e2f78d2`. Pedestrians flinch or drop to one knee according to vehicle contact speed and recover under held input. The prior building evacuation stays active. Linux GameCore passed 108 Debug tests and 107 Release tests. The owner deferred IPA packaging. Continue with localized vehicle damage. Later on iOS, check pedestrian contact and shielding, downtown buildings, landscape detail and the boss encounter through collapse and restart. Build 77 remains the simulator baseline. Player-character work is closed. [Stage checkpoint](REALISM_PROGRESS.md)
 
