@@ -10,12 +10,43 @@ enum CoastalBuildingArt {
         return try? Entity.load(contentsOf: url)
     }()
 
+    private struct Prototype {
+        let sections: [Entity]
+        let distant: Entity
+    }
+
+    private enum PrototypeLookup {
+        case loaded(Prototype)
+        case missing
+    }
+
+    // The bundled library is immutable. Resolve its named source nodes once
+    // per design; every lot still receives its own clones and placement.
+    private static var prototypes: [String: PrototypeLookup] = [:]
+
+    private static func resolvePrototype(_ key: String) -> Prototype? {
+        if let cached = prototypes[key] {
+            if case .loaded(let prototype) = cached { return prototype }
+            return nil
+        }
+        guard let prototype = library?.findEntity(named: key),
+              let distant = prototype.findEntity(named: key + "Far") else {
+            prototypes[key] = .missing
+            return nil
+        }
+        let sections = (0..<3).compactMap { prototype.findEntity(named: key + "Section" + String($0)) }
+        guard sections.count == 3 else {
+            prototypes[key] = .missing
+            return nil
+        }
+        let result = Prototype(sections: sections, distant: distant)
+        prototypes[key] = .loaded(result)
+        return result
+    }
+
     static func install(lot: BuildingLot, roads: [Float], near: Entity, far: Entity) -> Bool {
         guard let design = CoastalBuilding(lot: lot),
-              let prototype = library?.findEntity(named: design.assetKey),
-              let distant = prototype.findEntity(named: design.assetKey + "Far") else { return false }
-        let sections = (0..<3).compactMap { prototype.findEntity(named: design.assetKey + "Section" + String($0)) }
-        guard sections.count == 3 else { return false }
+              let prototype = resolvePrototype(design.assetKey) else { return false }
 
         let placement = design.placement(on: lot, roadCenters: roads)
         func placedCopy(_ source: Entity, name: String) -> Entity {
@@ -27,10 +58,10 @@ enum CoastalBuildingArt {
             placed.addChild(source.clone(recursive: true))
             return placed
         }
-        for (level, source) in sections.enumerated() {
+        for (level, source) in prototype.sections.enumerated() {
             near.addChild(placedCopy(source, name: "coastal-section-" + String(level)))
         }
-        far.addChild(placedCopy(distant, name: "coastal-distant"))
+        far.addChild(placedCopy(prototype.distant, name: "coastal-distant"))
         return true
     }
 

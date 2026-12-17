@@ -158,8 +158,7 @@ final class GameAudio {
         let count = Int(Double(rate) * seconds)
         var seed: UInt32 = 42
         var filtered = 0.0
-        var samples = Data()
-        samples.reserveCapacity(count * 2)
+        var samples = [Int16](repeating: 0, count: count)
         for index in 0..<count {
             let t = Double(index) / Double(rate)
             let phase = 2 * Double.pi * t
@@ -192,15 +191,15 @@ final class GameAudio {
                 value=envelope*(filtered*0.82+0.27*sin(phase*34)+0.10*sin(phase*61))
             }
             let clipped = max(-0.95, min(0.95, value))
-            var sample = Int16(clipped * 32767).littleEndian
-            withUnsafeBytes(of: &sample) { samples.append(contentsOf: $0) }
+            samples[index] = Int16(clipped * 32767).littleEndian
         }
         var data = Data("RIFF".utf8)
         func u32(_ x: UInt32) { var v = x.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
         func u16(_ x: UInt16) { var v = x.littleEndian; withUnsafeBytes(of: &v) { data.append(contentsOf: $0) } }
-        u32(UInt32(36 + samples.count)); data.append(contentsOf: "WAVEfmt ".utf8)
+        u32(UInt32(36 + count * MemoryLayout<Int16>.stride)); data.append(contentsOf: "WAVEfmt ".utf8)
         u32(16); u16(1); u16(1); u32(UInt32(rate)); u32(UInt32(rate*2)); u16(2); u16(16)
-        data.append(contentsOf: "data".utf8); u32(UInt32(samples.count)); data.append(samples)
+        data.append(contentsOf: "data".utf8); u32(UInt32(count * MemoryLayout<Int16>.stride))
+        samples.withUnsafeBytes { data.append(contentsOf: $0) }
         return data
     }
 }
