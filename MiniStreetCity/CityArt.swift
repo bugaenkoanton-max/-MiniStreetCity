@@ -388,8 +388,8 @@ enum CityArt {
         let x = position.x, z = position.y
         mesh.add([size.x, height, size.y], [x, height * 0.5, z], facade)
         mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
-        let roofOffset = Float(variant - 2) * size.x * 0.07
-        mesh.add([size.x * 0.37, 0.99, size.y * 0.31], [x + roofOffset, height + 0.49, z], trim)
+        addRoofSilhouette(mesh, position: position, size: size, height: height,
+                          trim: trim, variant: variant, coreColor: trim)
         let modern = variant == 1 || variant == 3
         let floorHeight: Float = modern ? 3.05 : 2.75
         let floorCount = max(1, Int((height - 2.65) / floorHeight) + 1)
@@ -463,15 +463,9 @@ enum CityArt {
         mesh.add([size.x + 1.0, 0.11, size.y + 1.0], [x, 0.01, z], 0xA7A49B)
         mesh.add([size.x, height, size.y], [x, height * 0.5, z], facade)
         mesh.add([size.x + 0.19, 0.25, size.y + 0.19], [x, height - 0.04, z], trim)
-        let roofOffset = Float(variant - 2) * size.x * 0.07
-        mesh.add([size.x * 0.37, 0.89, size.y * 0.31], [x + roofOffset, height + 0.44, z], 0x777D80)
-        mesh.add([size.x * 0.38, 0.10, size.y * 0.32], [x + roofOffset, height + 0.90, z], trim)
+        addRoofSilhouette(mesh, position: position, size: size, height: height,
+                          trim: trim, variant: variant, coreColor: 0x777D80)
         mesh.add([size.x + 0.07, 0.36, size.y + 0.07], [x, 0.20, z], trim)
-        // Roof parapets add silhouette without changing collision footprints.
-        for side: Float in [-1, 1] {
-            mesh.add([size.x + 0.14, 0.36, 0.16], [x, height + 0.18, z + side * size.y / 2], trim)
-            mesh.add([0.16, 0.36, size.y], [x + side * size.x / 2, height + 0.18, z], trim)
-        }
         // Art Deco horizontal bands and shallow pilasters stay within the
         // existing facade trim envelope; no new navigational obstacles.
         if variant == 0 || variant == 2 || variant == 4 {
@@ -542,6 +536,22 @@ enum CityArt {
         }
         if modern {
             mesh.add([size.x * 0.88, 0.16, 0.19], [x, 2.91, entrance - 0.06], trim)
+        }
+    }
+
+    private static func addRoofSilhouette(
+        _ mesh: CityMesh, position: SIMD2<Float>, size: SIMD2<Float>, height: Float,
+        trim: UInt32, variant: Int, coreColor: UInt32
+    ) {
+        let x = position.x
+        let z = position.y
+        let roofOffset = Float(variant - 2) * size.x * 0.07
+        mesh.add([size.x * 0.37, 0.89, size.y * 0.31], [x + roofOffset, height + 0.44, z], coreColor)
+        mesh.add([size.x * 0.38, 0.10, size.y * 0.32], [x + roofOffset, height + 0.90, z], trim)
+        // Roof parapets add silhouette without changing collision footprints.
+        for side: Float in [-1, 1] {
+            mesh.add([size.x + 0.14, 0.36, 0.16], [x, height + 0.18, z + side * size.y / 2], trim)
+            mesh.add([0.16, 0.36, size.y], [x + side * size.x / 2, height + 0.18, z], trim)
         }
     }
 
