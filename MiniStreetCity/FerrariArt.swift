@@ -65,7 +65,7 @@ enum FerrariArt {
         car.addChild(exhausts.model(color: 0xA0A1A9, metallic: true))
         car.addChild(CityArt.box([0.12, 0.016, 0.12], at: [0, 0.553, -1.57], color: 0xF0C15F))
 
-        VehicleMesh.addWheels(to: car, axles: wheelCenters, track: 0.786, radius: 0.31, rimColor: 0xB9C8D6)
+        VehicleMesh.addWheels(to: car, axles: wheelCenters, track: 0.786, radius: 0.31, rimColor: 0xB9C8D6, animated: true)
         VehicleMesh.addShadow(to: car)
         return car
     }

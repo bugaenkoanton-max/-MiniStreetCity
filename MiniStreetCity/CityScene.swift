@@ -33,7 +33,7 @@ final class CityScene {
     private var streetWheelState: [VehicleID: (roll: Float, steering: Float)] = [:]
     private var streetPreviousPose: [VehicleID: CarState] = [:]
     private var renderedRoadPose: [VehicleID: CarState] = [:]
-    private let streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76, .bentley: 0.315]
+    private var streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76, .bentley: 0.315, .ferrari: 0.31]
     private var companions: [CompanionID: Figure] = [:]
     private var layout: CityLayout
     private lazy var bossRig = BossRig()
@@ -193,9 +193,10 @@ final class CityScene {
         mark("primaryCar")
         let tankArt = CityExtras.tank()
         tankTrackPath = tankArt.trackPath
+        let importedFerrari = CityArt.imported("ferrari", height: 1.244, length: 4.54)
         vehicles = [
             .cityCar: car,
-            .ferrari: CityArt.imported("ferrari", height: 1.244, length: 4.54) ?? FerrariArt.makeCar(),
+            .ferrari: importedFerrari ?? FerrariArt.makeCar(),
             .gelandewagen: StreetCarArt.gelandewagen(),
             .lada: StreetCarArt.lada(),
             .zhiguli: StreetCarArt.zhiguli(),
@@ -219,13 +220,24 @@ final class CityScene {
                 var wheels: [StreetWheel] = []
                 for side in 0..<2 {
                     for axle in 0..<2 {
-                        if let steering = entity.findEntity(named: "street-wheel-\(side)-\(axle)"),
-                           let spin = steering.findEntity(named: "street-wheel-spin") {
+                        // The Ferrari USD uses underscore-safe names and an
+                        // aligned static parent above the animated pivots.
+                        let steering = entity.findEntity(named: "street-wheel-\(side)-\(axle)") ??
+                            (id == .ferrari ? entity.findEntity(named: "ferrari_steering_\(side)_\(axle)") : nil)
+                        if let steering,
+                           let spin = steering.findEntity(named: "street-wheel-spin") ??
+                            (id == .ferrari ? steering.findEntity(named: "ferrari_wheel_spin") : nil) {
                             wheels.append(StreetWheel(steering: steering, spin: spin, front: axle == 0))
                         }
                     }
                 }
                 streetWheels[id] = wheels
+                if id == .ferrari, importedFerrari != nil, wheels.count == 4 {
+                    // Verified original tire diameter 0.736519 m, preserving
+                    // the existing uniform wrapper scale.
+                    let radius = 0.3682597 * entity.scale.y
+                    if radius.isFinite && radius > 0 { streetWheelRadii[id] = radius }
+                }
             }
             if id == .gelandewagen || id == .lada || id == .zhiguli {
                 let shadow = CityArt.groundMarker(radius: 1, color: 0x53636B)
@@ -503,7 +515,7 @@ final class CityScene {
         let authoredBuildings = buildingDetails.filter(\.coastalModel).count
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount == CityPlanting.sites(in: CityLayout.downtown).count && vegetation.allBedsRendered
-        let requiredStreetWheels = streetWheels.filter { $0.key != .bentley }
+        let requiredStreetWheels = streetWheels.filter { $0.key != .bentley && $0.key != .ferrari }
         let streetWheelCount = requiredStreetWheels.values.reduce(0) { $0 + $1.count }
         let bossRigOK = bossRig.requiredJoints == 16 && bossRig.dorsalSlotCount > 0
         let bossAsset = bossRig.assetLoaded ? BossRig.assetName : "fallback"
@@ -531,7 +543,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) bentleyWheelCount=\(streetWheels[.bentley]?.count ?? 0) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) bentleyWheelCount=\(streetWheels[.bentley]?.count ?? 0) ferrariWheelCount=\(streetWheels[.ferrari]?.count ?? 0) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
