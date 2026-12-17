@@ -138,14 +138,19 @@ def inspect(path):
         assert 'amber' in parts['trim'] and 'graphite' in parts['trim']
     else:
         assert 'plate' in parts['trim']  # Rear plate is attached to the boot lid.
-        assert parts['windshield_cracks'] == {'reflector'} and parts['scuff_marks'] == {'stitch'}
+        assert parts['windshield_cracks'] == {'reflector'}
+        assert parts['scuff_marks_left'] == parts['scuff_marks_right'] == {'stitch'}
         glass_lo, glass_hi = part_bounds['glass']
         crack_lo, crack_hi = part_bounds['windshield_cracks']
         assert crack_lo[1] > glass_lo[1] and crack_hi[1] < glass_hi[1]
         assert -.80 < crack_lo[2] < crack_hi[2] < -.327
-        lo, hi = part_bounds['scuff_marks']
+        left_lo, left_hi = part_bounds['scuff_marks_left']
+        right_lo, right_hi = part_bounds['scuff_marks_right']
         min_side = .80 if path.stem == 'zhiguli' else .82
-        assert lo[0] < -min_side and hi[0] > min_side and -.55 < lo[2] < hi[2] < 0
+        assert left_lo[0] < -min_side and left_hi[0] < 0
+        assert right_lo[0] > 0 and right_hi[0] > min_side
+        assert -.55 < left_lo[2] < left_hi[2] < 0
+        assert -.55 < right_lo[2] < right_hi[2] < 0
         assert 'ruby' in parts['bumper_rear']
         # GameCore uses GameState.carRadius for the Lada. Check every vertex in XZ.
         assert footprint_radius <= 1.85, footprint_radius

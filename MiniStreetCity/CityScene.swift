@@ -609,11 +609,17 @@ final class CityScene {
         var frontOnly = VehicleDamage.Panels()
         frontOnly.record(70, toward: [0,-1], yaw: 0)
         art.apply(condition: 20, panels: frontOnly)
-        guard cracks.isEnabled, front.position.z > frontRest.z, rear.position == rearRest else { return false }
+        guard cracks.isEnabled, !scuffs.isEnabled, front.position.z > frontRest.z, rear.position == rearRest else { return false }
         var rearOnly = VehicleDamage.Panels()
         rearOnly.record(70, toward: [0,1], yaw: 0)
         art.apply(condition: 20, panels: rearOnly)
-        guard !cracks.isEnabled, front.position == frontRest, rear.position.z < rearRest.z else { return false }
+        guard !cracks.isEnabled, !scuffs.isEnabled, front.position == frontRest, rear.position.z < rearRest.z else { return false }
+        guard let left = scuffs.findEntity(named: "damage-scuffs-left"),
+              let right = scuffs.findEntity(named: "damage-scuffs-right") else { return false }
+        var sideOnly = VehicleDamage.Panels()
+        sideOnly.record(70, toward: [-1,0], yaw: 0)
+        art.apply(condition: 20, panels: sideOnly)
+        guard scuffs.isEnabled, left.isEnabled, !right.isEnabled, !cracks.isEnabled else { return false }
         art.apply(condition: 100)
         return !scuffs.isEnabled && !cracks.isEnabled && front.position == frontRest &&
             rear.position == rearRest && captureSplitScuffCycle()

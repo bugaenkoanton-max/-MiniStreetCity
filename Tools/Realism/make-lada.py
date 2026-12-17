@@ -355,8 +355,8 @@ car.group='red_light'
 box((0,.983,1.078),(.195,.016,.027),'ruby',.004)
 
 # Surface-following cosmetic overlays. Hidden by the game until a collision.
-car.group='scuff_marks'
 for s in (-1,1):
+    car.group='scuff_marks_left' if s < 0 else 'scuff_marks_right'
     for i in range(4):
         z,y=-.45+.021*i,.565+.013*i
         trace_side(s,[(z,y),(z+.061,y+.002),(z+.102+.013*i,y+.007)],.0025,'stitch')

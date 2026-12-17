@@ -48,7 +48,7 @@ def import_model(bundle,tmp):
     for part in scene.split('def Xform "')[2:]:
         header,*batches=part.split('def Mesh "')
         name=header.split('"')[0]
-        if name in ('windshield_cracks','scuff_marks'):
+        if name in ('windshield_cracks','scuff_marks','scuff_marks_left','scuff_marks_right'):
             continue
         origin=value(header,'double3 xformOp:translate') if 'xformOp:translate' in header else (0,0,0)
         for batch in batches:
