@@ -30,7 +30,6 @@ final class VehicleDamageArt {
         let right: Entity
     }
     private var splitScuffs: [SplitScuffs] = []
-    private var appliedSideScuffs = VehicleDamage.SideScuffs(left: false, right: false)
     private var appliedFront: VehicleDamage.Appearance?
     private var appliedRear: VehicleDamage.Appearance?
     private var appliedLeft: VehicleDamage.Appearance?
@@ -96,6 +95,15 @@ final class VehicleDamageArt {
             case "door_right_carroserie", "plane_carroserie_0_003": panel = .right
             default: break
             }
+        } else if resolved == .glass {
+            // Street-car Xforms, runtime tags and the Ferrari's two named meshes.
+            switch name {
+            case "glass_front", "damage-glass-front", "glass_front_mesh": panel = .front
+            case "glass_rear", "damage-glass-rear", "glass_rear_mesh": panel = .rear
+            case "glass_left", "damage-glass-left": panel = .left
+            case "glass_right", "damage-glass-right": panel = .right
+            default: break
+            }
         } else if resolved == .light {
             // Whitelisted USD assets separate these ends, not individual corners.
             switch name {
@@ -137,10 +145,10 @@ final class VehicleDamageArt {
         let target = VehicleDamage.appearance(condition: condition)
         let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) }
         let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) }
-        let left = isMustang ? panels.map { VehicleDamage.appearance(condition: $0.condition(for: .left)) } : nil
-        let right = isMustang ? panels.map { VehicleDamage.appearance(condition: $0.condition(for: .right)) } : nil
-        let sides = VehicleDamage.sideScuffs(condition: condition, panels: panels)
-        guard target != level || front != appliedFront || rear != appliedRear || sides != appliedSideScuffs ||
+        // A pane can go from clear to fogged while its side scuffs stay visible.
+        let left = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .left)) }
+        let right = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .right)) }
+        guard target != level || front != appliedFront || rear != appliedRear ||
               left != appliedLeft || right != appliedRight else {
             return
         }
@@ -149,7 +157,7 @@ final class VehicleDamageArt {
         appliedRear = rear
         appliedLeft = left
         appliedRight = right
-        appliedSideScuffs = sides
+        let sides = VehicleDamage.sideScuffs(condition: condition, panels: panels)
         for scuffs in splitScuffs {
             scuffs.left.isEnabled = sides.left
             scuffs.right.isEnabled = sides.right

@@ -75,7 +75,8 @@ enum StreetCarArt {
 
         for side: Float in [-1, 1] {
             for z: Float in [-0.31, 0.31, 0.95] {
-                car.addChild(VehicleDamageArt.tag(CityArt.box([0.022, 0.38, 0.53], at: [side * 0.816, 1.35, z], color: windshield), "glass-side"))
+                car.addChild(VehicleDamageArt.tag(CityArt.box([0.022, 0.38, 0.53], at: [side * 0.816, 1.35, z], color: windshield),
+                                                  side < 0 ? "glass-left" : "glass-right"))
             }
             car.addChild(CityArt.box([0.066, 0.080, 1.24], at: [side * 0.902, 0.79, 0], color: trim))
             car.addChild(CityArt.box([0.17, 0.10, 0.16], at: [side * 0.89, 1.23, -0.53], color: trim))
@@ -217,9 +218,9 @@ enum StreetCarArt {
                     radius: 0.104, thickness: 0.028, at: [side * 0.57, 0.68, -1.742],
                     color: 0xFFF1BF, orientation: lightOrientation, glow: true), "lamp-front"))
             car.addChild(
-                CityArt.box(
+                VehicleDamageArt.tag(CityArt.box(
                     [0.12, 0.078, 0.032], at: [side * 0.735, 0.62, -1.706],
-                    color: 0xF2A852, glow: true))
+                    color: 0xF2A852, glow: true), "lamp-front"))
             car.addChild(VehicleDamageArt.tag(CityArt.box([0.18, 0.15, 0.042], at: [side * 0.64, 0.65, 1.708], color: tailLamp), "lamp-rear"))
             car.addChild(VehicleDamageArt.tag(CityArt.box([0.18, 0.047, 0.042], at: [side * 0.64, 0.748, 1.708], color: 0xEDAC53), "lamp-rear"))
             car.addChild(CityArt.box([0.028, 0.037, 2.31], at: [side * 0.812, 0.70, 0], color: chrome))
@@ -256,29 +257,25 @@ enum StreetCarArt {
         let rearTopLeft = SIMD3<Float>(-high, yRange.y, roofRange.y)
         let rearTopRight = SIMD3<Float>(high, yRange.y, roofRange.y)
         let faces = [
-            [frontBottomRight, frontBottomLeft, frontTopLeft, frontTopRight],
-            [rearBottomLeft, rearBottomRight, rearTopRight, rearTopLeft],
-            [frontBottomLeft, rearBottomLeft, rearTopLeft, frontTopLeft],
-            [rearBottomRight, frontBottomRight, frontTopRight, rearTopRight],
+            ("glass-front", [frontBottomRight, frontBottomLeft, frontTopLeft, frontTopRight]),
+            ("glass-rear", [rearBottomLeft, rearBottomRight, rearTopRight, rearTopLeft]),
+            ("glass-left", [frontBottomLeft, rearBottomLeft, rearTopLeft, frontTopLeft]),
+            ("glass-right", [rearBottomRight, frontBottomRight, frontTopRight, rearTopRight]),
         ]
 
-        var normals: [SIMD3<Float>] = []
-        var indices: [UInt32] = []
-        for (index, face) in faces.enumerated() {
+        let glass = SimpleMaterial(color: CityArt.color(windshield), roughness: 0.32, isMetallic: false)
+        for (tag, face) in faces {
             let normal = simd_normalize(simd_cross(face[1] - face[0], face[2] - face[0]))
-            normals.append(contentsOf: repeatElement(normal, count: 4))
-            let start = UInt32(index * 4)
-            indices.append(contentsOf: [start, start + 1, start + 2, start, start + 2, start + 3])
-        }
-        var descriptor = MeshDescriptor()
-        descriptor.positions = MeshBuffers.Positions(faces.flatMap { $0 })
-        descriptor.normals = MeshBuffers.Normals(normals)
-        descriptor.primitives = .triangles(indices)
-        if let resource = try? MeshResource.generate(from: [descriptor]) {
-            let glass = SimpleMaterial(color: CityArt.color(windshield), roughness: 0.32, isMetallic: false)
-            car.addChild(VehicleDamageArt.tag(ModelEntity(mesh: resource, materials: [glass]), "glass-cabin"))
-            VehicleDamageArt.addCracks(to: car, lowerLeft: frontBottomLeft, lowerRight: frontBottomRight,
-                upperLeft: frontTopLeft, upperRight: frontTopRight)
+            var descriptor = MeshDescriptor()
+            descriptor.positions = MeshBuffers.Positions(face)
+            descriptor.normals = MeshBuffers.Normals(Array(repeating: normal, count: 4))
+            descriptor.primitives = .triangles([0, 1, 2, 0, 2, 3])
+            guard let resource = try? MeshResource.generate(from: [descriptor]) else { continue }
+            car.addChild(VehicleDamageArt.tag(ModelEntity(mesh: resource, materials: [glass]), tag))
+            if tag == "glass-front" {
+                VehicleDamageArt.addCracks(to: car, lowerLeft: frontBottomLeft, lowerRight: frontBottomRight,
+                    upperLeft: frontTopLeft, upperRight: frontTopRight)
+            }
         }
 
         let roofLength = roofRange.y - roofRange.x
