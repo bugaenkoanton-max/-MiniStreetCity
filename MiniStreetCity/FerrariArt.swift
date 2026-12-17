@@ -260,16 +260,29 @@ struct VehicleMesh {
     }
 
     @MainActor
-    static func addWheels(to car: Entity, axles: [Float], track: Float, radius: Float, rimColor: UInt32) {
+    static func addWheels(to car: Entity, axles: [Float], track: Float, radius: Float, rimColor: UInt32,
+                          animated: Bool = false) {
         let template = wheel(radius: radius, rimColor: rimColor)
-        for axle in axles {
-            for side: Float in [-1, 1] {
+        for (axleIndex, axle) in axles.enumerated() {
+            for (sideIndex, side) in ([-1, 1] as [Float]).enumerated() {
                 let wheel = template.clone(recursive: true)
-                wheel.position = [side * track, radius, axle]
+                let center = SIMD3<Float>(side * track, radius, axle)
                 if side < 0 {
                     wheel.orientation = simd_quatf(angle: .pi, axis: [0, 1, 0])
                 }
-                car.addChild(wheel)
+                if animated {
+                    let steering = Entity()
+                    steering.name = "street-wheel-\(sideIndex)-\(axleIndex)"
+                    steering.position = center
+                    let spin = Entity()
+                    spin.name = "street-wheel-spin"
+                    steering.addChild(spin)
+                    spin.addChild(wheel)
+                    car.addChild(steering)
+                } else {
+                    wheel.position = center
+                    car.addChild(wheel)
+                }
             }
         }
     }

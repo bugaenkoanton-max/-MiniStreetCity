@@ -31,7 +31,7 @@ enum BentleyArt {
         addFront(to: car)
         addRear(to: car)
         addWindowTrim(to: car)
-        VehicleMesh.addWheels(to: car, axles: wheelCenters, track: 0.784, radius: 0.315, rimColor: 0xC9BFA7)
+        VehicleMesh.addWheels(to: car, axles: wheelCenters, track: 0.784, radius: 0.315, rimColor: 0xC9BFA7, animated: true)
         VehicleMesh.addShadow(to: car)
         return car
     }

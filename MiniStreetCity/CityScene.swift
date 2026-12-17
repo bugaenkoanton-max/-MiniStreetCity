@@ -33,7 +33,7 @@ final class CityScene {
     private var streetWheelState: [VehicleID: (roll: Float, steering: Float)] = [:]
     private var streetPreviousPose: [VehicleID: CarState] = [:]
     private var renderedRoadPose: [VehicleID: CarState] = [:]
-    private let streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76]
+    private let streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76, .bentley: 0.315]
     private var companions: [CompanionID: Figure] = [:]
     private var layout: CityLayout
     private lazy var bossRig = BossRig()
@@ -503,7 +503,8 @@ final class CityScene {
         let authoredBuildings = buildingDetails.filter(\.coastalModel).count
         let landscapeCount = root.findEntity(named: "city-landscaping")?.children.count ?? 0
         let greeneryOK = landscapeCount == CityPlanting.sites(in: CityLayout.downtown).count && vegetation.allBedsRendered
-        let streetWheelCount = streetWheels.values.reduce(0) { $0 + $1.count }
+        let requiredStreetWheels = streetWheels.filter { $0.key != .bentley }
+        let streetWheelCount = requiredStreetWheels.values.reduce(0) { $0 + $1.count }
         let bossRigOK = bossRig.requiredJoints == 16 && bossRig.dorsalSlotCount > 0
         let bossAsset = bossRig.assetLoaded ? BossRig.assetName : "fallback"
         let damageParts = vehicleDamageArt[.cityCar]?.partCount ?? 0
@@ -520,7 +521,7 @@ final class CityScene {
         let ladaReport = streetAssetReport(.lada, label: "lada")
         let zhiguliReport = streetAssetReport(.zhiguli, label: "zhiguli")
         let jeepReport = streetAssetReport(.monsterJeep, label: "monsterJeep")
-        let streetWheelOK = streetWheels.count == 4 && streetWheels.values.allSatisfy { $0.count == 4 }
+        let streetWheelOK = requiredStreetWheels.count == 4 && requiredStreetWheels.values.allSatisfy { $0.count == 4 }
         let tank = vehicles[.tank]
         let heli = vehicles[.helicopter]
         let tankAsset = tank?.name ?? "missing"
@@ -530,7 +531,7 @@ final class CityScene {
         let vehicleArtOK = tankTracks.count == 2 && tankTracks.allSatisfy { $0.count == linksPerTrack } &&
             tankTurret != nil && tankBarrel != nil && tank?.findEntity(named: "tank-muzzle") != nil &&
             heli?.findEntity(named: "rotor") != nil && heli?.findEntity(named: "tail-rotor") != nil
-        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
+        return "car=\(primaryVehicleAsset) wheels=\(carWheels.count) anchors=\(seatAnchors.count) rigs=\(riggedCount) hdr=\(usesHDRLighting) seatedRigs=\(seatedCount) candidateRigs=\(previewCount) cityLOD=\(lodOK) coastalBuildings=\(authoredBuildings) cityNear=\(nearCount) cityFar=\(farCount) cityGreenery=\(greeneryOK) landscapeGroups=\(landscapeCount) nearPlantBeds=\(vegetation.nearCount) clearSky=\(usesClearSky) facadeTextures=\(CityArt.texturedFacadePaletteCount) vehicleArt=\(vehicleArtOK) helicopterAsset=\(helicopterAsset) tankAsset=\(tankAsset) tankTrackLinks=\(tankTrackLinks) \(gClassReport) \(ladaReport) \(zhiguliReport) \(jeepReport) streetWheels=\(streetWheelOK) streetWheelCount=\(streetWheelCount) bentleyWheelCount=\(streetWheels[.bentley]?.count ?? 0) pedestrians=\(lastPedestrianCount) damageParts=\(damageParts) redPaintParts=\(redPaintParts) damageInventory=\(damageInventory) damageGroups=\(damageGroups) bossRig=\(bossRigOK) bossAsset=\(bossAsset) bossImport=\(bossRig.importStatus) bossDorsalSlots=\(bossRig.dorsalSlotCount) damagedBuildings=\(destructionArt.damagedCount) rubble=\(destructionArt.rubbleCount)"
     }
 
     // Capture-only rendering check; never modifies the game economy or health.
