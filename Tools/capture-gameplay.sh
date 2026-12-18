@@ -2,6 +2,13 @@
 set -euo pipefail
 
 control_only=${MSC_SIM_CONTROL_ONLY:-0}
+# Only trusted checkpoint emitters use fd 3. Keep tool output out of the walking smoke.
+exec 3>&1
+walking_smoke=0
+if [[ "${3:-}" == walking && "$control_only" != 1 ]]; then
+    walking_smoke=1
+    exec >/dev/null 2>&1
+fi
 app=${1:-}
 [[ "$control_only" == 1 || -n "$app" ]] || exit 2
 output=${2:?Pass the screenshot output directory}
@@ -35,7 +42,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-printf 'Simulator checkpoint: inventory\n'
+printf 'Simulator checkpoint: inventory\n' >&3
 run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json"
 sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version)
 selection=$(python3 - "$scratch/simulators.json" "$sdk_version" "${MSC_SIM_USE_EXISTING:-0}" <<'PY'
@@ -83,8 +90,8 @@ if sys.argv[3] == "1":
                       if (ident := f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}") in supported
                       and ident in iphone_types and ident != device_type), None)
     if device_type is None or candidate is None:
-        print("Simulator control: no-distinct-route", file=sys.stderr)
-        sys.exit(1)
+        print("no-distinct-route - -")
+        sys.exit(0)
     print(candidate, runtime["identifier"], "-")
     sys.exit(0)
 if device_type is None:
@@ -93,18 +100,22 @@ print(device_type, runtime["identifier"], "-")
 PY
 )
 read -r device_type runtime existing_device <<< "$selection"
+if [[ "$device_type" == no-distinct-route ]]; then
+    printf 'Simulator control: no-distinct-route\n' >&3
+    exit 1
+fi
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
 if [[ "$device_type" == existing-* ]]; then
     printf 'Simulator route: %s\n' "$device_type"
     device="$existing_device"
 else
-    printf 'Simulator checkpoint: create\n'
+    printf 'Simulator checkpoint: create\n' >&3
     if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
         printf 'Simulator route: create-distinct-supported\n'
         create_status=0
         device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime") || create_status=$?
         if [[ "$create_status" != 0 ]]; then
-            if [[ "$create_status" == 124 ]]; then printf 'Simulator control: create-timeout\n'; else printf 'Simulator control: create-rejected\n'; fi
+            if [[ "$create_status" == 124 ]]; then printf 'Simulator control: create-timeout\n' >&3; else printf 'Simulator control: create-rejected\n' >&3; fi
             exit 1
         fi
     else
@@ -115,72 +126,112 @@ fi
 if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
     printf '%s\n' "$device" > "$MSC_SIM_DEVICE_STATE"
 fi
-printf 'Simulator checkpoint: boot\n'
+printf 'Simulator checkpoint: boot\n' >&3
 if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
     boot_status=0
     if [[ "$device_type" != existing-booted ]]; then
         run_bounded 45 xcrun simctl boot "$device" || boot_status=$?
     fi
     if [[ "$boot_status" != 0 ]]; then
-        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-timeout\n'; else printf 'Simulator control: boot-rejected\n'; fi
+        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-timeout\n' >&3; else printf 'Simulator control: boot-rejected\n' >&3; fi
         exit 1
     fi
 else
     run_bounded 45 xcrun simctl boot "$device"
 fi
-printf 'Simulator checkpoint: boot-status\n'
+printf 'Simulator checkpoint: boot-status\n' >&3
 if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
     boot_status=0
     run_bounded 180 xcrun simctl bootstatus "$device" -b || boot_status=$?
     if [[ "$boot_status" != 0 ]]; then
-        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-status-timeout\n'; else printf 'Simulator control: boot-status-rejected\n'; fi
+        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-status-timeout\n' >&3; else printf 'Simulator control: boot-status-rejected\n' >&3; fi
         exit 1
     fi
 else
     run_bounded 180 xcrun simctl bootstatus "$device" -b
 fi
 if [[ "${MSC_SIM_CONTROL:-0}" == 1 || "$control_only" == 1 ]]; then
-    printf 'Simulator checkpoint: control\n'
+    printf 'Simulator checkpoint: control\n' >&3
     control_bundle=com.apple.Preferences
     control_status=0
-    run_bounded 15 xcrun simctl get_app_container "$device" "$control_bundle" app > "$scratch/control-container.log" 2>&1 || control_status=$?
+    run_bounded 15 xcrun simctl get_app_container "$device" "$control_bundle" app > /dev/null 2>&1 || control_status=$?
     if [[ "$control_status" == 124 ]]; then
-        printf 'Simulator control: inventory-timeout\n'
+        printf 'Simulator control: inventory-timeout\n' >&3
         exit 1
     elif [[ "$control_status" != 0 ]]; then
-        printf 'Simulator control: unavailable\n'
+        printf 'Simulator control: unavailable\n' >&3
         exit 1
     fi
-    run_bounded 20 xcrun simctl launch "$device" "$control_bundle" > "$scratch/control-launch.log" 2>&1 || control_status=$?
+    control_result=$(run_bounded 20 xcrun simctl launch "$device" "$control_bundle" 2>&1) || control_status=$?
     if [[ "$control_status" == 124 ]]; then
-        printf 'Simulator control: launch-timeout\n'
+        printf 'Simulator control: launch-timeout\n' >&3
         exit 1
     elif [[ "$control_status" != 0 ]]; then
-        printf 'Simulator control: launch-rejected\n'
+        printf 'Simulator control: launch-rejected\n' >&3
         exit 1
-    elif ! grep -Eq '^com[.]apple[.]Preferences: [1-9][0-9]{0,9}$' "$scratch/control-launch.log"; then
-        printf 'Simulator control: pid-unconfirmed\n'
+    elif ! grep -Eq '^com[.]apple[.]Preferences: [1-9][0-9]{0,9}$' <<< "$control_result"; then
+        printf 'Simulator control: pid-unconfirmed\n' >&3
         exit 1
     fi
-    run_bounded 12 xcrun simctl terminate "$device" "$control_bundle" > "$scratch/control-terminate.log" 2>&1 || control_status=$?
+    run_bounded 12 xcrun simctl terminate "$device" "$control_bundle" > /dev/null 2>&1 || control_status=$?
     if [[ "$control_status" == 124 ]]; then
-        printf 'Simulator control: termination-timeout\n'
+        printf 'Simulator control: termination-timeout\n' >&3
         exit 1
     elif [[ "$control_status" != 0 ]]; then
-        printf 'Simulator control: termination-rejected\n'
+        printf 'Simulator control: termination-rejected\n' >&3
         exit 1
     fi
-    printf 'Simulator control: passed\n'
+    printf 'Simulator control: passed\n' >&3
 fi
 [[ "$control_only" != 1 ]] || exit 0
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
-printf 'Simulator checkpoint: install\n'
+printf 'Simulator checkpoint: install\n' >&3
 run_bounded 90 xcrun simctl install "$device" "$app"
-printf 'Simulator checkpoint: container\n'
+printf 'Simulator checkpoint: container\n' >&3
 container=$(run_bounded 25 xcrun simctl get_app_container "$device" "$bundle" data)
 receipt="$container/Documents/ministreet-capture-ready.txt"
 progress="$container/Documents/ministreet-capture-progress.txt"
 failed=0
+
+walking_progress="$container/tmp/ministreet-walking-checkpoints.txt"
+
+walking_marked() {
+    [[ "$walking_marks" == *$'\n'"$1"$'\n'* ]]
+}
+
+report_walking() {
+    local label gate
+    walking_marks=
+    if [[ -f "$walking_progress" ]]; then
+        walking_marks=$'\n'$(<"$walking_progress")$'\n'
+    fi
+    # Iterate over constants, never echo the file or arbitrary lines from it.
+    for label in walk-reset walk-update walk-draw walk-events walk-audio walk-timing walk-hud walk-report \
+                 walk-waiting walk-elapsed walk-strides walk-position walk-companions \
+                 walk-ready walk-assets walk-write walk-written; do
+        if walking_marked "$label"; then
+            printf 'Simulator app checkpoint: %s\n' "$label" >&3
+        fi
+    done
+    for gate in elapsed strides position companions; do
+        if walking_marked "walk-$gate-unmet"; then
+            printf 'Simulator walking: %s-unmet\n' "$gate" >&3
+        fi
+    done
+    if walking_marked walk-write-failed; then
+        printf 'Simulator walking: receipt-write-failed\n' >&3
+        [[ -s "$receipt" ]] || exit 1
+    elif [[ ! -s "$receipt" ]]; then
+        if [[ -e "$receipt" ]]; then
+            printf 'Simulator walking: receipt-empty\n' >&3
+        elif walking_marked walk-written; then
+            printf 'Simulator walking: receipt-missing\n' >&3
+        else
+            printf 'Simulator walking: receipt-timeout\n' >&3
+        fi
+        exit 1
+    fi
+}
 
 capture_diagnostics() {
     local stage=$1
@@ -215,12 +266,17 @@ esac
 previous_pid=""
 for stage in "${stages[@]}"; do
     rm -f "$receipt" "$progress"
+    launch_output="$output/$stage-launch.txt"
+    if ((walking_smoke)); then
+        rm -f "$walking_progress"
+        launch_output=/dev/null
+    fi
     last_app_checkpoint=
     touch "$scratch/$stage.started"
     printf 'Launching capture %s\n' "$stage"
     # The simctl console stream can end independently of the launched application.
     # Treat a successful launch command as setup only; the app must write a fresh receipt.
-    printf 'Simulator checkpoint: app-launch\n'
+    printf 'Simulator checkpoint: app-launch\n' >&3
     if SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
         python3 -c '
 import pathlib, re, subprocess, sys
@@ -249,10 +305,18 @@ except subprocess.TimeoutExpired as error:
     if error.output:
         sys.stdout.write(error.output.decode("utf-8", errors="replace"))
     sys.exit(124)
-' "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$output/$stage-launch.txt" 2>&1; then
+' "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$launch_output" 2>&1; then
         previous_pid=$(<"$scratch/launched.pid")
     else
         launch_exit=$?
+        if ((walking_smoke)); then
+            if [[ "$launch_exit" == 124 ]]; then
+                printf 'Simulator walking: launch-timeout\n' >&3
+            else
+                printf 'Simulator walking: launch-rejected\n' >&3
+            fi
+            exit 1
+        fi
         if [[ "$launch_exit" == 124 ]]; then
             printf 'Simulator launch command timed out\n' >&2
         elif [[ "$launch_exit" == 3 ]]; then
@@ -266,7 +330,7 @@ except subprocess.TimeoutExpired as error:
         exit 1
     fi
 
-    printf 'Simulator checkpoint: await-receipt\n'
+    printf 'Simulator checkpoint: await-receipt\n' >&3
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
@@ -275,7 +339,7 @@ except subprocess.TimeoutExpired as error:
             case "$app_checkpoint" in
                 view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)
                     if [[ "$app_checkpoint" != "$last_app_checkpoint" ]]; then
-                        printf 'Simulator app checkpoint: %s\n' "$app_checkpoint"
+                        printf 'Simulator app checkpoint: %s\n' "$app_checkpoint" >&3
                         last_app_checkpoint=$app_checkpoint
                     fi
                     ;;
@@ -285,18 +349,27 @@ except subprocess.TimeoutExpired as error:
         sleep 1
     done
 
-    if [[ ! -s "$receipt" ]]; then
+    if ((walking_smoke)); then
+        report_walking
+    elif [[ ! -s "$receipt" ]]; then
         printf 'failed %s: no gameplay receipt\n' "$stage" | tee "$output/$stage.txt" >&2
         capture_diagnostics "$stage"
         exit 1
     fi
-    printf 'Simulator checkpoint: receipt-seen\n'
-    receipt_text=$(cat "$receipt")
-    printf '%s\n' "$receipt_text" | tee "$output/$stage.txt"
-    # Retain screenshots and receipts even when a pose or resource check fails.
+    printf 'Simulator checkpoint: receipt-seen\n' >&3
+    if ! receipt_text=$(cat "$receipt"); then
+        if ((walking_smoke)); then printf 'Simulator walking: receipt-unreadable\n' >&3; fi
+        exit 1
+    fi
+    if ((!walking_smoke)); then
+        printf '%s\n' "$receipt_text" > "$output/$stage.txt"
+    fi
+    # Keep all existing resource checks in the receipt-only smoke.
     if [[ "$receipt_text" != "ready $stage" && "$receipt_text" != "ready $stage "* ]]; then
+        if ((walking_smoke)); then printf 'Simulator walking: receipt-rejected\n' >&3; fi
         failed=1
     fi
+    failed_before_assets=$failed
     if [[ "$receipt_text" != *"car=mustang-gt-convertible wheels=4 anchors=3 rigs=3 hdr=true"* ]]; then
         echo "RealityKit did not load all primary assets for the $stage frame" >&2
         failed=1
@@ -386,6 +459,10 @@ except subprocess.TimeoutExpired as error:
         echo "The bundled reptile, its articulation or dorsal material did not load" >&2
         failed=1
     fi
+    if ((walking_smoke && failed && !failed_before_assets)); then
+        printf 'Simulator walking: asset-check-failed\n' >&3
+    fi
+    failed_before_metrics=$failed
     if [[ ! "$receipt_text" =~ callbackSamples=([0-9]+) ]] || (( BASH_REMATCH[1] < 1 )); then
         echo "Frame callback metrics missing" >&2
         failed=1
@@ -393,6 +470,9 @@ except subprocess.TimeoutExpired as error:
     if [[ "$receipt_text" != *"startupSamples="* || "$receipt_text" != *"steadySamples="* ]]; then
         echo "Separate startup and steady-state timing missing" >&2
         failed=1
+    fi
+    if ((walking_smoke && failed && !failed_before_metrics)); then
+        printf 'Simulator walking: timing-check-failed\n' >&3
     fi
     if [[ "$stage" == collapse && "$receipt_text" != *"collisionRemoved=true rubbleVisible=true"* ]]; then
         echo "Full destruction fixture did not finish" >&2
@@ -406,23 +486,25 @@ except subprocess.TimeoutExpired as error:
         echo "RealityKit did not place all three character rigs in the Mustang" >&2
         failed=1
     fi
-    sleep 1
-    printf 'Simulator checkpoint: screenshot\n'
-    if ! run_bounded 30 xcrun simctl io "$device" screenshot "$output/$stage.png"; then
-        printf 'Screenshot failed during the %s capture\n' "$stage" >&2
-        capture_diagnostics "$stage"
-        exit 1
-    fi
-    screenshot="$output/$stage.png"
-    test -s "$screenshot"
-    width=$(sips -g pixelWidth "$screenshot" | awk '/pixelWidth:/ {print $2}')
-    height=$(sips -g pixelHeight "$screenshot" | awk '/pixelHeight:/ {print $2}')
-    if ((height > width)); then
-        sips --rotate 270 "$screenshot" >/dev/null
+    if ((!walking_smoke)); then
+        sleep 1
+        printf 'Simulator checkpoint: screenshot\n' >&3
+        if ! run_bounded 30 xcrun simctl io "$device" screenshot "$output/$stage.png"; then
+            printf 'Screenshot failed during the %s capture\n' "$stage" >&2
+            capture_diagnostics "$stage"
+            exit 1
+        fi
+        screenshot="$output/$stage.png"
+        test -s "$screenshot"
+        width=$(sips -g pixelWidth "$screenshot" | awk '/pixelWidth:/ {print $2}')
+        height=$(sips -g pixelHeight "$screenshot" | awk '/pixelHeight:/ {print $2}')
+        if ((height > width)); then
+            sips --rotate 270 "$screenshot" >/dev/null
+        fi
     fi
     final_stage=${stages[${#stages[@]}-1]}
     if [[ "$stage" == "$final_stage" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
-        printf 'Simulator checkpoint: terminate\n'
+        printf 'Simulator checkpoint: terminate\n' >&3
         if ! python3 -c '
 import subprocess, sys
 try:
@@ -430,10 +512,11 @@ try:
 except subprocess.TimeoutExpired:
     sys.exit(124)
 ' "$device" "$bundle"; then
+            if ((walking_smoke)); then printf 'Simulator walking: termination-failed\n' >&3; fi
             printf 'Simulator scenario termination did not finish cleanly\n' >&2
             exit 1
         fi
     fi
 done
-if ((failed == 0)); then printf 'Simulator checkpoint: capture-complete\n'; fi
+if ((failed == 0)); then printf 'Simulator checkpoint: capture-complete\n' >&3; fi
 exit "$failed"

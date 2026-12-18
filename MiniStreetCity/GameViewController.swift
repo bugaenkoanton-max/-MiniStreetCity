@@ -69,6 +69,8 @@ final class GameViewController: UIViewController {
     private var captureDrivingElapsed: Float = 0
     private var captureFinished = false
     private var captureReportedFrame = false
+    private var walkingCheckpoints: [String] = []
+    private var walkingChecks: [String] = []
     private var captureEntered = false
     private var captureExited = false
     private var captureDamageReady = false
@@ -238,6 +240,7 @@ final class GameViewController: UIViewController {
             captureReportedFrame = true
             recordSimulatorCaptureCheckpoint("first-active-frame")
         }
+        if resetClock { markWalking("walk-reset") }
 #endif
         if resetClock {
             resetClock = false
@@ -276,6 +279,7 @@ final class GameViewController: UIViewController {
             case .boarding, .alighting:
                 (renderYaw, renderPitch) = (game.vehicle(.cityCar).yaw + 1.75, 0.36)
             }
+            markWalking("walk-update")
         }
 #endif
 
@@ -305,9 +309,11 @@ final class GameViewController: UIViewController {
             }
         }
         if captureStage == .collapse, captureDestroyedIndex != nil { captureCollapseElapsed += delta }
+        markWalking("walk-draw")
 #endif
         city.draw(game, yaw: renderYaw, pitch: renderPitch, delta: delta)
 #if DEBUG && targetEnvironment(simulator)
+        markWalking("walk-events")
         if let captureStage, captureStage != .walking {
             if captureStage == .boss { city.inspectBoss() }
             else if captureStage == .collapse {
@@ -321,11 +327,17 @@ final class GameViewController: UIViewController {
 #endif
         refreshCompanionMarkers()
         city.show(events)
+#if DEBUG && targetEnvironment(simulator)
+        markWalking("walk-audio")
+#endif
         gameAudio.update(vehicle: game.drivenVehicle, speed: game.activeCar?.speed ?? 0,
                          altitude: game.activeCar?.altitude ?? 0,
                          playing: !game.isGameOver && !game.isVictory, delta: delta)
         gameAudio.play(events, vehicle: game.drivenVehicle)
         gameAudio.updateBoss(game.bossMission,listener:game.player.position,delta:delta)
+#if DEBUG && targetEnvironment(simulator)
+        markWalking("walk-timing")
+#endif
         frameTiming.record(seconds: frameDuration)
         statsTime += frameDuration
         statsFrames += 1
@@ -334,6 +346,9 @@ final class GameViewController: UIViewController {
             statsTime = 0
             statsFrames = 0
         }
+#if DEBUG && targetEnvironment(simulator)
+        markWalking("walk-hud")
+#endif
         refreshHUD()
 #if DEBUG && targetEnvironment(simulator)
         if let captureStage { reportCaptureFrame(captureStage) }
@@ -341,6 +356,38 @@ final class GameViewController: UIViewController {
     }
 
 #if DEBUG && targetEnvironment(simulator)
+    // Keep fast milestones across runner polls. Use tmp independently of the Documents receipt.
+    private func markWalking(_ label: StaticString, checks: [String]? = nil) {
+        guard captureStage == .walking else { return }
+        let name = label.description
+        if !walkingCheckpoints.contains(name) {
+            walkingCheckpoints.append(name)
+        } else if checks == nil || checks == walkingChecks {
+            return
+        }
+        // A bounded snapshot, not a history. Companions can stop again before timeout.
+        if let checks { walkingChecks = checks }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-checkpoints.txt")
+        try? (walkingCheckpoints + walkingChecks).joined(separator: "\n")
+            .write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    private func walkingReady() -> Bool {
+        markWalking("walk-report")
+        let elapsed = captureElapsed >= 0.85
+        let strides = city.captureDriverStrideTransfers >= 2
+        let position = game.player.position.y <= 19
+        let companions = game.companions.allSatisfy(\.isMoving)
+        let ready = elapsed && strides && position && companions
+        markWalking(ready ? "walk-ready" : "walk-waiting", checks: [
+            elapsed ? "walk-elapsed" : "walk-elapsed-unmet",
+            strides ? "walk-strides" : "walk-strides-unmet",
+            position ? "walk-position" : "walk-position-unmet",
+            companions ? "walk-companions" : "walk-companions-unmet"
+        ])
+        return ready
+    }
+
     private func advanceCapture(_ stage: CaptureStage, delta: Float) {
         captureElapsed += delta
         // Use the normal joystick and interaction path with a fixed input camera.
@@ -389,8 +436,7 @@ final class GameViewController: UIViewController {
     private func reportCaptureFrame(_ stage: CaptureStage) {
         let message: String
         switch stage {
-        case .walking where captureElapsed >= 0.85 && city.captureDriverStrideTransfers >= 2 && game.player.position.y <= 19
-            && game.companions.allSatisfy(\.isMoving):
+        case .walking where walkingReady():
             message = "ready walking companions=\(game.companions.count) strideTransfers=\(city.captureDriverStrideTransfers)"
         case .parked where captureElapsed >= 0.95 && game.nearbyVehicle == .cityCar && !game.isDriving:
             message = "ready parked"
@@ -434,7 +480,13 @@ final class GameViewController: UIViewController {
             message = "failed \(stage.rawValue): strideTransfers=\(city.captureDriverStrideTransfers) gameplay state was never reached; occupied=\(game.occupiedSeats.count) seated=\(city.captureSeatedRigCount) door=\(city.captureDriverDoorOpenness) boarding=\(city.captureDriverBoardingProgress)"
         }
 
-        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        markWalking("walk-assets")
+        let assets = city.captureAssetReport
+        markWalking("walk-write")
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            markWalking("walk-write-failed")
+            return
+        }
         do {
             try FileManager.default.createDirectory(at: documents, withIntermediateDirectories: true)
             let receipt = documents.appendingPathComponent("ministreet-capture-ready.txt")
@@ -443,10 +495,11 @@ final class GameViewController: UIViewController {
                 total.count,total.averageFPS,total.p95UpperMilliseconds,total.maximumMilliseconds,
                 startup.count,startup.maximumMilliseconds,steady.count,steady.averageFPS,steady.p95UpperMilliseconds,steady.maximumMilliseconds)
             let setup = " sceneSetupMs=\(sceneSetupMilliseconds) initPhases=\(city.startupProfile)"
-            try (message + " " + city.captureAssetReport + timing + setup).write(to: receipt, atomically: true, encoding: .utf8)
+            try (message + " " + assets + timing + setup).write(to: receipt, atomically: true, encoding: .utf8)
             captureFinished = true
+            markWalking("walk-written")
         } catch {
-            NSLog("Gameplay capture receipt could not be written: %@", String(describing: error))
+            markWalking("walk-write-failed")
         }
     }
 #endif

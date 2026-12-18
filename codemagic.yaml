@@ -38,21 +38,25 @@ workflows:
           [[ "$(git rev-parse HEAD)" == "${CM_COMMIT:?}" ]]
           root="$(mktemp -d)"
           trap 'rm -rf "$root"' EXIT
-          if ! sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>"$root/toolchain.log")" || [[ "$sdk" != 27.3 ]]; then
+          if ! sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>/dev/null)" || [[ "$sdk" != 27.3 ]]; then
             printf 'Provider simulator SDK did not match 27.3.\n'
             exit 1
           fi
-          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >"$root/build.log" 2>&1; then
+          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >/dev/null 2>&1; then
             printf 'Simulator compilation failed.\n'
-            python3 Tools/CI/summarize-xcode-errors.py "$root/build.log" "$CM_BUILD_DIR"
             exit 1
           fi
           printf 'Unsigned simulator compilation passed.\n'
           status=0
-          MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 \
-            bash Tools/capture-gameplay.sh "$root/build/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" "$root/walking" walking >"$root/probe.log" 2>&1 || status=$?
-          grep -E '^Simulator (checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)|control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)|app checkpoint: (view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame))$' "$root/probe.log" || true
-          if [[ "$status" != 0 ]] || ! grep -qx 'Simulator checkpoint: capture-complete' "$root/probe.log"; then
+          probe="$(MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 \
+            bash Tools/capture-gameplay.sh "$root/build/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" "$root/walking" walking 2>/dev/null)" || status=$?
+          LC_ALL=C grep -Ex \
+            -e 'Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|terminate|capture-complete)' \
+            -e 'Simulator control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)' \
+            -e 'Simulator app checkpoint: (view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)' \
+            -e 'Simulator app checkpoint: walk-(reset|update|draw|events|audio|timing|hud|report|waiting|elapsed|strides|position|companions|ready|assets|write|written)' \
+            -e 'Simulator walking: (launch-timeout|launch-rejected|receipt-timeout|receipt-empty|receipt-missing|receipt-write-failed|receipt-unreadable|receipt-rejected|elapsed-unmet|strides-unmet|position-unmet|companions-unmet|asset-check-failed|timing-check-failed|termination-failed)' <<< "$probe" || true
+          if [[ "$status" != 0 ]] || ! grep -qx 'Simulator checkpoint: capture-complete' <<< "$probe"; then
             printf 'Simulator walking smoke failed.\n'
             exit 1
           fi
