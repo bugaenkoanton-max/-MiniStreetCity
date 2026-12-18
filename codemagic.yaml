@@ -43,6 +43,7 @@ workflows:
             bash Tools/capture-gameplay.sh --build "$root/walking" walking 2>/dev/null)" || status=$?
           LC_ALL=C grep -Ex \
             -e '(Unsigned simulator compilation passed|Simulator compilation failed)[.]' \
+            -e 'Simulator inventory: (sdk-(ok|retry|timeout|rejected|mismatch)|(runtimes|devices|devicetypes)-(ok|retry|timeout|rejected|invalid)|runtime-unavailable)' \
             -e 'Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|terminate|capture-complete)' \
             -e 'Simulator control: (inventory-timeout|inventory-rejected|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)' \
             -e 'Simulator app checkpoint: (view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)' \

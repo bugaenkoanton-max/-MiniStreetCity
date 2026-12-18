@@ -37,25 +37,87 @@ trap cleanup EXIT
 
 printf 'Simulator checkpoint: inventory\n' >&3
 inventory_failure() {
+    if [[ "$app" == --build && "$1" == 3 ]]; then exit 1; fi  # Already classified by discovery.
     if [[ "$1" == 124 ]]; then printf 'Simulator control: inventory-timeout\n' >&3
     else printf 'Simulator control: inventory-rejected\n' >&3; fi
     exit 1
 }
-run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json" || inventory_failure "$?"
-sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version) || inventory_failure "$?"
 if [[ "$app" == --build ]]; then
-    [[ "$walking_smoke" == 1 && "${MSC_SIM_CONTROL:-0}" == 1 && -n "$sdk_version" && "$sdk_version" == "${MSC_SIM_BUILD_SDK:-}" ]] ||
-        inventory_failure 1
+    sdk_version=${MSC_SIM_BUILD_SDK:-}
+    [[ "$walking_smoke" == 1 && "${MSC_SIM_CONTROL:-0}" == 1 && -n "$sdk_version" ]] || inventory_failure 1
+else
+    run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json" || inventory_failure "$?"
+    sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version) || inventory_failure "$?"
 fi
-selection=$(python3 - "$scratch/simulators.json" "$sdk_version" "${MSC_SIM_USE_EXISTING:-0}" <<'PY'
+selection=$(python3 - "$scratch/simulators.json" "$sdk_version" "${MSC_SIM_USE_EXISTING:-0}" "$runner" "$app" <<'PY'
 import json
+import os
 import re
+import subprocess
 import sys
+import time
 
-with open(sys.argv[1], encoding="utf-8") as source:
-    inventory = json.load(source)
-runtimes = [runtime for runtime in inventory["runtimes"]
-            if runtime["isAvailable"] and runtime["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
+targeted = sys.argv[5] == "--build"
+deadline = time.monotonic() + 40  # Share the old two 20 s budgets, including recovery.
+retried = False
+
+def mark(label):
+    os.write(3, f"Simulator inventory: {label}\n".encode())
+
+def fail(label):
+    mark(label)
+    sys.exit(3)
+
+def query(stage, *args):
+    global retried
+    while True:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            fail(stage + "-timeout")
+        result = subprocess.run([sys.executable, sys.argv[4], str(min(20, left)), "xcrun", *args],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        if time.monotonic() >= deadline:
+            fail(stage + "-timeout")
+        if result.returncode == 0:
+            return result.stdout
+        if result.returncode != 124:
+            fail(stage + "-rejected")
+        # One fresh read-only client after a cold-start timeout. Never retry boot or launch.
+        if retried or deadline - time.monotonic() < 1:
+            fail(stage + "-timeout")
+        retried = True
+        mark(stage + "-retry")
+
+def listing(kind):
+    if not targeted:
+        return inventory.get("devices", {}) if kind == "devices" else inventory[kind]
+    try:
+        items = json.loads(query(kind, "simctl", "list", "--json", kind))[kind]
+        if kind == "devices":
+            valid = isinstance(items, dict) and all(
+                isinstance(group, list) and all(isinstance(d["udid"], str) for d in group)
+                for group in items.values())
+        else:
+            valid = isinstance(items, list) and all(
+                isinstance(d["identifier"], str) and
+                (re.fullmatch(r"\d+(\.\d+)*", d["version"]) if kind == "runtimes" else isinstance(d["name"], str))
+                for d in items)
+    except (ValueError, KeyError, TypeError):
+        valid = False
+    if not valid:
+        fail(kind + "-invalid")
+    mark(kind + "-ok")
+    return items
+
+if targeted:
+    if query("sdk", "--sdk", "iphonesimulator", "--show-sdk-version").strip() != sys.argv[2].encode():
+        fail("sdk-mismatch")
+    mark("sdk-ok")
+else:
+    with open(sys.argv[1], encoding="utf-8") as source:
+        inventory = json.load(source)
+runtimes = [runtime for runtime in listing("runtimes")
+            if runtime.get("isAvailable") is True and runtime["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS-")]
 
 def version_components(version):
     return tuple(map(int, version.split(".")))
@@ -64,16 +126,17 @@ def version_components(version):
 # mixed the iOS 18.5 SDK with iOS 26.2 and its different SimMetalHost.
 sdk_line = version_components(sys.argv[2])[:2]
 compatible = [runtime for runtime in runtimes if version_components(runtime["version"])[:2] == sdk_line]
+if targeted:
+    prefix = "com.apple.CoreSimulator.SimRuntime.iOS-" + "-".join(map(str, sdk_line))
+    compatible = [r for r in compatible if re.fullmatch(re.escape(prefix) + r"(-\d+)*", r["identifier"])]
 if not compatible:
+    if targeted:
+        fail("runtime-unavailable")
     installed = ", ".join(runtime["version"] for runtime in runtimes) or "none"
     sys.exit(f"No iOS Simulator runtime for SDK {sys.argv[2]}; available iOS runtimes: {installed}")
 runtime = max(compatible, key=lambda item: version_components(item["version"]))
-iphone_types = [item["identifier"] for item in inventory["devicetypes"]
-                if item["name"].startswith("iPhone")]
-preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
-device_type = next((item for item in preferred if item in iphone_types), None)
 if sys.argv[3] == "1":
-    devices = inventory.get("devices", {}).get(runtime["identifier"], [])
+    devices = listing("devices").get(runtime["identifier"], [])
     preferred_names = ("iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air")
     uuid = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
     existing = next((item for state in ("Booted", "Shutdown") for name in preferred_names for item in devices
@@ -84,6 +147,11 @@ if sys.argv[3] == "1":
         route = "existing-booted" if existing["state"] == "Booted" else "existing-shutdown"
         print(route, runtime["identifier"], existing["udid"])
         sys.exit(0)
+iphone_types = [item["identifier"] for item in listing("devicetypes")
+                if item["name"].startswith("iPhone")]
+preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
+device_type = next((item for item in preferred if item in iphone_types), None)
+if sys.argv[3] == "1":
     supported = {item.get("identifier") if isinstance(item, dict) else item
                  for item in (runtime.get("supportedDeviceTypes") or [])
                  if isinstance(item,(dict,str))}
