@@ -59,22 +59,34 @@ if not compatible:
     installed = ", ".join(runtime["version"] for runtime in runtimes) or "none"
     sys.exit(f"No iOS Simulator runtime for SDK {sys.argv[2]}; available iOS runtimes: {installed}")
 runtime = max(compatible, key=lambda item: version_components(item["version"]))
-if sys.argv[3] == "1":
-    devices = inventory.get("devices", {}).get(runtime["identifier"], [])
-    preferred_names = ("iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air")
-    existing = next((item for name in preferred_names for item in devices
-                     if item.get("name") == name and item.get("isAvailable") is True
-                     and item.get("state") == "Shutdown"
-                     and re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", item.get("udid", ""))), None)
-    if existing is None:
-        print("Simulator control: device-unavailable", file=sys.stderr)
-        sys.exit(1)
-    print("existing", runtime["identifier"], existing["udid"])
-    sys.exit(0)
 iphone_types = [item["identifier"] for item in inventory["devicetypes"]
                 if item["name"].startswith("iPhone")]
 preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
 device_type = next((item for item in preferred if item in iphone_types), None)
+if sys.argv[3] == "1":
+    devices = inventory.get("devices", {}).get(runtime["identifier"], [])
+    preferred_names = ("iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air")
+    uuid = r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}"
+    existing = next((item for state in ("Booted", "Shutdown") for name in preferred_names for item in devices
+                     if item.get("name") == name and item.get("isAvailable") is True
+                     and item.get("state") == state
+                     and re.fullmatch(uuid, item.get("udid", ""))), None)
+    if existing is not None:
+        route = "existing-booted" if existing["state"] == "Booted" else "existing-shutdown"
+        print(route, runtime["identifier"], existing["udid"])
+        sys.exit(0)
+    supported = {item.get("identifier") if isinstance(item, dict) else item
+                 for item in (runtime.get("supportedDeviceTypes") or [])
+                 if isinstance(item,(dict,str))}
+    alternatives = ("17","18-Pro","17e","18-Pro-Max","Air")
+    candidate = next((ident for model in alternatives
+                      if (ident := f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}") in supported
+                      and ident in iphone_types and ident != device_type), None)
+    if device_type is None or candidate is None:
+        print("Simulator control: no-distinct-route", file=sys.stderr)
+        sys.exit(1)
+    print(candidate, runtime["identifier"], "-")
+    sys.exit(0)
 if device_type is None:
     sys.exit("No supported iPhone device type for gameplay capture")
 print(device_type, runtime["identifier"], "-")
@@ -82,11 +94,22 @@ PY
 )
 read -r device_type runtime existing_device <<< "$selection"
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
-if [[ "$device_type" == existing ]]; then
+if [[ "$device_type" == existing-* ]]; then
+    printf 'Simulator route: %s\n' "$device_type"
     device="$existing_device"
 else
     printf 'Simulator checkpoint: create\n'
-    device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+    if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+        printf 'Simulator route: create-distinct-supported\n'
+        create_status=0
+        device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime") || create_status=$?
+        if [[ "$create_status" != 0 ]]; then
+            if [[ "$create_status" == 124 ]]; then printf 'Simulator control: create-timeout\n'; else printf 'Simulator control: create-rejected\n'; fi
+            exit 1
+        fi
+    else
+        device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+    fi
 fi
 # In CI the wrapper owns a bounded teardown after publishing the result.
 if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
@@ -95,7 +118,9 @@ fi
 printf 'Simulator checkpoint: boot\n'
 if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
     boot_status=0
-    run_bounded 45 xcrun simctl boot "$device" || boot_status=$?
+    if [[ "$device_type" != existing-booted ]]; then
+        run_bounded 45 xcrun simctl boot "$device" || boot_status=$?
+    fi
     if [[ "$boot_status" != 0 ]]; then
         if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-timeout\n'; else printf 'Simulator control: boot-rejected\n'; fi
         exit 1
