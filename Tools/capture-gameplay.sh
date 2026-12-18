@@ -27,7 +27,9 @@ sys.exit(status)
 cleanup() {
     if [[ -n "$device" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
         run_bounded 20 xcrun simctl shutdown "$device" || true
-        run_bounded 20 xcrun simctl delete "$device" || true
+        if [[ "${MSC_SIM_USE_EXISTING:-0}" != 1 ]]; then
+            run_bounded 20 xcrun simctl delete "$device" || true
+        fi
     fi
     rm -rf "$scratch"
 }
@@ -36,8 +38,9 @@ trap cleanup EXIT
 printf 'Simulator checkpoint: inventory\n'
 run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json"
 sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version)
-selection=$(python3 - "$scratch/simulators.json" "$sdk_version" <<'PY'
+selection=$(python3 - "$scratch/simulators.json" "$sdk_version" "${MSC_SIM_USE_EXISTING:-0}" <<'PY'
 import json
+import re
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as source:
@@ -56,27 +59,61 @@ if not compatible:
     installed = ", ".join(runtime["version"] for runtime in runtimes) or "none"
     sys.exit(f"No iOS Simulator runtime for SDK {sys.argv[2]}; available iOS runtimes: {installed}")
 runtime = max(compatible, key=lambda item: version_components(item["version"]))
+if sys.argv[3] == "1":
+    devices = inventory.get("devices", {}).get(runtime["identifier"], [])
+    preferred_names = ("iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air")
+    existing = next((item for name in preferred_names for item in devices
+                     if item.get("name") == name and item.get("isAvailable") is True
+                     and item.get("state") == "Shutdown"
+                     and re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", item.get("udid", ""))), None)
+    if existing is None:
+        print("Simulator control: device-unavailable", file=sys.stderr)
+        sys.exit(1)
+    print("existing", runtime["identifier"], existing["udid"])
+    sys.exit(0)
 iphone_types = [item["identifier"] for item in inventory["devicetypes"]
                 if item["name"].startswith("iPhone")]
 preferred = [f"com.apple.CoreSimulator.SimDeviceType.iPhone-{model}" for model in ("16-Pro", "17-Pro", "16", "17")]
 device_type = next((item for item in preferred if item in iphone_types), None)
 if device_type is None:
     sys.exit("No supported iPhone device type for gameplay capture")
-print(device_type, runtime["identifier"])
+print(device_type, runtime["identifier"], "-")
 PY
 )
-read -r device_type runtime <<< "$selection"
+read -r device_type runtime existing_device <<< "$selection"
 printf 'Simulator SDK=%s runtime=%s type=%s\n' "$sdk_version" "$runtime" "$device_type"
-printf 'Simulator checkpoint: create\n'
-device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+if [[ "$device_type" == existing ]]; then
+    device="$existing_device"
+else
+    printf 'Simulator checkpoint: create\n'
+    device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+fi
 # In CI the wrapper owns a bounded teardown after publishing the result.
 if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
     printf '%s\n' "$device" > "$MSC_SIM_DEVICE_STATE"
 fi
 printf 'Simulator checkpoint: boot\n'
-run_bounded 45 xcrun simctl boot "$device"
+if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+    boot_status=0
+    run_bounded 45 xcrun simctl boot "$device" || boot_status=$?
+    if [[ "$boot_status" != 0 ]]; then
+        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-timeout\n'; else printf 'Simulator control: boot-rejected\n'; fi
+        exit 1
+    fi
+else
+    run_bounded 45 xcrun simctl boot "$device"
+fi
 printf 'Simulator checkpoint: boot-status\n'
-run_bounded 180 xcrun simctl bootstatus "$device" -b
+if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+    boot_status=0
+    run_bounded 180 xcrun simctl bootstatus "$device" -b || boot_status=$?
+    if [[ "$boot_status" != 0 ]]; then
+        if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-status-timeout\n'; else printf 'Simulator control: boot-status-rejected\n'; fi
+        exit 1
+    fi
+else
+    run_bounded 180 xcrun simctl bootstatus "$device" -b
+fi
 if [[ "${MSC_SIM_CONTROL:-0}" == 1 || "$control_only" == 1 ]]; then
     printf 'Simulator checkpoint: control\n'
     control_bundle=com.apple.Preferences
