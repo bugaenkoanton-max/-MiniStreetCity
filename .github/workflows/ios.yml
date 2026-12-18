@@ -337,6 +337,7 @@ jobs:
           printf 'Xcode simulator build passed.\n'
       - name: Verify gameplay in simulator
         env:
+          MSC_SIM_USE_EXISTING: ${{ inputs.xcode27_control_only && '1' || '0' }}
           CONTROL_ONLY: ${{ inputs.intel_control_only || inputs.xcode27_control_only }}
           FOCUSED_WALKING: ${{ inputs.simulator_walking_only || inputs.intel_simulator_runner }}
         shell: bash
@@ -386,7 +387,7 @@ jobs:
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
           checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)$")
           app_checkpoint_labels = frozenset("view-loaded scene-started scene-lighting scene-city scene-bossArt scene-primaryCar scene-fleet scene-companions scene-pedestriansAndAttach initial-draw-finished first-active-frame".split())
-          control_pattern = re.compile(r"^Simulator control: (inventory-timeout|unavailable|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)$")
+          control_pattern = re.compile(r"^Simulator control: (inventory-timeout|unavailable|device-unavailable|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)$")
           control = "not-run"
           app_checkpoint = "none"
           checkpoint = "none"
@@ -534,7 +535,8 @@ jobs:
           except (OSError, ValueError):
               device = ""
           if re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", device):
-              for verb in ("shutdown", "delete"):
+              reused = os.environ.get("MSC_SIM_USE_EXISTING") == "1"
+              for verb in (("shutdown",) if reused else ("shutdown", "delete")):
                   try:
                       subprocess.run(
                           ["xcrun", "simctl", verb, device], timeout=5,
@@ -542,6 +544,8 @@ jobs:
                       )
                   except (OSError, subprocess.SubprocessError):
                       print(f"Simulator {verb} did not finish cleanly.", flush=True)
+                      if reused:
+                          result = 1
           sys.exit(0 if result == 0 else 1)
           PY_CAPTURE
           then
@@ -549,7 +553,7 @@ jobs:
             exit 1
           fi
           if [[ "$mode" == control ]]; then
-            printf 'Intel Settings control passed; app not built or installed.\n'
+            printf 'Settings control passed; app not built or installed.\n'
           elif [[ "$mode" == walking ]]; then
             printf 'Simulator walking-only check passed; full acceptance not run.\n'
           else
