@@ -82,11 +82,42 @@ def launch(seconds, device, bundle, previous="", pid_file=None):
             file.write(match[1])
 
 
+def walking_stack(seconds, device, pid):
+    # Only the simulator app we launched. Never forward or save the sample.
+    if not re.fullmatch(r"[1-9][0-9]{0,9}", pid):
+        return
+    status, path, _ = run(1, ["/bin/ps", "-ww", "-p", pid, "-o", "comm="])
+    prefix = b"/CoreSimulator/Devices/" + device.encode() + b"/data/Containers/Bundle/Application/"
+    if status or not re.search(re.escape(prefix) + rb"[^/]+/MiniStreetCity\.app/MiniStreetCity$", path.strip()):
+        return
+    status, data, _ = run(seconds, ["/usr/bin/sample", pid, "1", "10", "-file", "/dev/stdout"])
+    graph = data.partition(b"Call graph:")[2]
+    main = re.search(rb"(?m)^\s*(\d+)\s+Thread_[^\n]*[ \t]com\.apple\.main-thread(?=\s|$)", graph)
+    if status or not main or not int(main[1]):
+        return
+    # Stop at the next thread or summary. Require a frame in >=80% of main samples.
+    body = re.split(rb"(?m)^\s*\d+\s+Thread_|^[A-Za-z]", graph[main.end():].partition(b"\n")[2], 1)[0]
+    frames = b"\n".join(frame for count, frame in re.findall(rb"(?m)^[ +!:|]*([0-9]+) +(.+)", body)
+                        if 5 * int(count) >= 4 * int(main[1]))
+    kinds = {
+        "drawable": rb"nextDrawable|next_drawable",
+        "command-wait": rb"waitUntilCompleted|waitUntilScheduled",
+        "metal": rb"Metal|IOGPU|AGX|IOAccel",
+        "commit": rb"CA::Transaction::commit",
+        "reality": rb"RealityKit|RealityFoundation|RealityRenderer|CoreRE\b",
+        "animation": rb"Animation|Animator",
+        "sync": rb"semaphore_wait|__psynch_|ulock_wait|_dispatch_sync|unfair_lock",
+    }
+    print(" ".join(key for key, pattern in kinds.items() if re.search(pattern, frames)) or "other")
+
+
 seconds, task, *args = sys.argv[1:]
 if task == "ready":
     ready(float(seconds), *args)
 elif task == "launch":
     launch(float(seconds), *args)
+elif task == "walking-stack":
+    walking_stack(float(seconds), *args)
 else:
     status, out, err = run(float(seconds), [task, *args])
     sys.stdout.buffer.write(out)

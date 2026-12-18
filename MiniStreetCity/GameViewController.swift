@@ -6,6 +6,8 @@ import UIKit
 
 
 #if DEBUG && targetEnvironment(simulator)
+import CoreFoundation
+
 // One fixed label only, written atomically so the runner can sample a stalled app.
 nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
     guard ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"] != nil,
@@ -19,12 +21,41 @@ nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
 // Sample later stalls even when the main queue cannot write a checkpoint.
 // All shared state is locked. The probe never drives a frame.
 private final class WalkingWatch: @unchecked Sendable {
+    static let checkpoints = DispatchQueue(label: "walking.checkpoints", qos: .utility)
     private let lock = NSLock()
     private var phase = "between"
     private var entered = ProcessInfo.processInfo.systemUptime
     private var lastSlow = ""
     private var revision = 0
     private var reply = 0
+    private var observers: [CFRunLoopObserver] = []
+    private var loopStep = "loop-callback"
+    private var loopRevision = 0
+
+    init() {
+        // Bracket other beforeWaiting observers without requesting a frame or waking the loop.
+        func observe(_ activity: CFRunLoopActivity, _ step: String, order: CFIndex = 0) {
+            guard let observer = CFRunLoopObserverCreateWithHandler(nil, activity.rawValue, true, order, {
+                [weak self] _, _ in
+                guard let self else { return }
+                self.lock.withLock {
+                    self.loopStep = step
+                    self.loopRevision += 1
+                }
+            }) else { return }
+            observers.append(observer)
+            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes)
+        }
+        observe(.beforeTimers, "loop-timers")
+        observe(.beforeSources, "loop-sources")
+        observe(.beforeWaiting, "loop-prewait", order: .min)
+        observe(.beforeWaiting, "loop-wait", order: .max)
+        observe(.afterWaiting, "loop-wake", order: .min)
+    }
+
+    deinit {
+        for observer in observers { CFRunLoopObserverInvalidate(observer) }
+    }
 
     func enter(_ name: String) {
         let now = ProcessInfo.processInfo.systemUptime
@@ -32,12 +63,20 @@ private final class WalkingWatch: @unchecked Sendable {
             if now - entered >= 1 && phase != "between" { lastSlow = "slow-" + phase }
             entered = now
             phase = name
+            if name == "walk-callback" { loopStep = "loop-callback" }
+            if name == "between" { loopStep = "loop-exit" }
             revision += 1
         }
     }
 
+    func tickReturned() {
+        lock.withLock {
+            if phase == "between" { loopStep = "loop-return" }
+        }
+    }
+
     func sample(_ round: Int = 1) {
-        let start = lock.withLock { revision }
+        let (start, loopStart) = lock.withLock { (revision, loopRevision) }
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.lock.withLock { self.reply = round }
@@ -46,7 +85,8 @@ private final class WalkingWatch: @unchecked Sendable {
             guard let self else { return }
             let snapshot = self.lock.withLock {
                 [self.phase, self.revision == start ? "steady" : "progress",
-                 self.reply == round ? "main-live" : "main-pending", self.lastSlow]
+                 self.reply == round ? "main-live" : "main-pending", self.lastSlow,
+                 self.loopStep, self.loopRevision == loopStart ? "loop-still" : "loop-moving"]
             }
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-watch.txt")
             try? snapshot.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
@@ -169,7 +209,13 @@ final class GameViewController: UIViewController {
 #endif
         refreshCompanionMarkers()
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
+#if DEBUG && targetEnvironment(simulator)
+            if self?.active == true { self?.walkingWatch?.enter("walk-callback") }
+#endif
             self?.tick(frameDuration: event.deltaTime)
+#if DEBUG && targetEnvironment(simulator)
+            self?.walkingWatch?.tickReturned()
+#endif
         }
     }
 
@@ -454,9 +500,11 @@ final class GameViewController: UIViewController {
         }
         // A bounded snapshot, not a history. Companions can stop again before timeout.
         if let checks { walkingChecks = checks }
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-checkpoints.txt")
-        try? (walkingCheckpoints + walkingChecks).joined(separator: "\n")
-            .write(to: file, atomically: true, encoding: .utf8)
+        let snapshot = (walkingCheckpoints + walkingChecks).joined(separator: "\n")
+        WalkingWatch.checkpoints.async {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-checkpoints.txt")
+            try? snapshot.write(to: file, atomically: true, encoding: .utf8)
+        }
     }
 
     private func walkingReady() -> Bool {

@@ -222,7 +222,7 @@ walking_marked() {
 }
 
 report_walking() {
-    local label gate watch
+    local label gate watch= stack
     walking_marks=
     if [[ -f "$walking_progress" ]]; then
         walking_marks=$'\n'$(<"$walking_progress")$'\n'
@@ -251,6 +251,8 @@ report_walking() {
         else
             watch=$'\n'$(<"$walking_watch")$'\n'
             for label in progress steady between main-live main-pending walk-suspended walk-resumed \
+                         loop-callback loop-exit loop-return loop-timers loop-sources loop-prewait loop-wait loop-wake loop-moving loop-still \
+                         walk-callback walk-reset walk-reset-again walk-gap-1s walk-waiting walk-ready \
                          walk-update walk-draw walk-events walk-audio walk-timing walk-hud walk-report \
                          walk-assets walk-write walk-menu walk-invalid-delta; do
                 if [[ "$watch" == *$'\n'"$label"$'\n'* ]]; then
@@ -272,6 +274,15 @@ report_walking() {
             printf 'Simulator walking: receipt-missing\n' >&3
         else
             printf 'Simulator walking: receipt-timeout\n' >&3
+            # The failure is final. A late receipt cannot turn this into a pass.
+            if [[ "$watch" == *$'\nsteady\n'* && "$watch" == *$'\nmain-pending\n'* ]]; then
+                stack=$(run_bounded 4 walking-stack "$device" "$previous_pid") || stack=
+                for label in drawable command-wait metal commit reality animation sync other unavailable; do
+                    if [[ " ${stack:-unavailable} " == *" $label "* ]]; then
+                        printf 'Simulator walking watch: stack-%s\n' "$label" >&3
+                    fi
+                done
+            fi
         fi
         exit 1
     fi
