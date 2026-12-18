@@ -134,7 +134,7 @@ workflows:
             printf 'Provider device SDK did not match 26.2.\n'
             exit 1
           fi
-          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >"$root/build.log" 2>&1; then
+          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= COMPRESS_PNG_FILES=NO STRIP_PNG_TEXT=NO build >"$root/build.log" 2>&1; then
             python3 Tools/CI/summarize-xcode-errors.py "$root/build.log" "$CM_BUILD_DIR"
             exit 1
           fi
@@ -176,10 +176,14 @@ workflows:
               sys.exit(f"Runtime bundle contains {len(actual - (generated | approved))} unapproved file(s).")
           if approved - actual:
               sys.exit("Runtime bundle is missing a required resource.")
+          mismatch = {key: 0 for key in ("png", "jpg", "usdz", "json", "txt", "other")}
           for name in sorted(approved):
               with (app / name).open("rb") as installed, (source / name).open("rb") as tracked:
                   if hashlib.file_digest(installed, "sha256").digest() != hashlib.file_digest(tracked, "sha256").digest():
-                      sys.exit("Bundled runtime resource digest mismatch.")
+                      kind = pathlib.Path(name).suffix.lower().lstrip(".")
+                      mismatch[kind if kind in mismatch else "other"] += 1
+          if any(mismatch.values()):
+              sys.exit("Bundled runtime resource digest mismatch: " + ", ".join(f"{k}={v}" for k,v in mismatch.items()))
           hdr = (source / "DowntownDaylight.skybox/DowntownDaylight.hdr").read_bytes()
           blob = b"blob " + str(len(hdr)).encode() + b"\0" + hdr
           if hashlib.sha1(blob).hexdigest() != "2bbd6f70e4f80146bebd2f9c5538bf99033519be":
