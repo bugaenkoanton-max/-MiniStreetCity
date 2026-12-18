@@ -148,7 +148,7 @@ workflows:
           fi
           mkdir -p "$output"
           python3 - "$app" "$output/MiniStreetCity-unsigned.ipa" "$CM_BUILD_DIR/MiniStreetCity" <<'PY'
-          import hashlib, pathlib, plistlib, sys, zipfile
+          import ctypes, hashlib, pathlib, plistlib, struct, sys, zipfile, zlib
           app, out, source = map(pathlib.Path, sys.argv[1:])
           info = plistlib.loads((app / "Info.plist").read_bytes())
           if (info.get("CFBundleIdentifier") != "com.ministreetcity.game"
@@ -192,6 +192,41 @@ workflows:
           sky_members = set(""".align/ header.json assetMap.json
           assets/ImageBasedLight_0.compiledimagebasedlight assets/Texture_0.compiledtexture
           assets/Texture_1.compiledtexture assets/Texture_2.compiledtexture""".split())
+          def validate_sky_bytes(sky, members, raw):
+              if hashlib.sha256(raw).hexdigest() == "125ff5376079140e44cbcd02fc09b29b0cea80cd96088288423ecb0055823c1e":
+                  return True
+              decoder = None
+              for entry in members:
+                  if entry.flag_bits != 0 or entry.compress_type not in (0, 8, 99):
+                      return False
+                  if entry.compress_type != 99:
+                      sky.read(entry)
+                      continue
+                  off = entry.header_offset
+                  if off < 0 or off + 30 > sky.start_dir or raw[off:off + 4] != b"PK\x03\x04":
+                      return False
+                  flags, method = struct.unpack_from("<HH", raw, off + 6)
+                  nlen, xlen = struct.unpack_from("<HH", raw, off + 26)
+                  start = off + 30 + nlen + xlen
+                  end = start + entry.compress_size
+                  if (flags != 0 or method != 99 or end > sky.start_dir
+                      or raw[off + 30:off + 30 + nlen] != entry.filename.encode("ascii")
+                      or not 0 < entry.file_size <= 64 * 1024**2):
+                      return False
+                  data = raw[start:end]
+                  if data[:4] not in (b"bvxn", b"bvx1", b"bvx2", b"bvx-") or data[-4:] != b"bvx$":
+                      return False
+                  if decoder is None:
+                      lib = ctypes.CDLL("/usr/lib/libcompression.dylib")
+                      decoder = lib.compression_decode_buffer
+                      decoder.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p,
+                                          ctypes.c_size_t, ctypes.c_void_p, ctypes.c_int]
+                      decoder.restype = ctypes.c_size_t
+                  dst = ctypes.create_string_buffer(entry.file_size + 1)
+                  size = decoder(dst, len(dst), data, len(data), None, 0x801)
+                  if size != entry.file_size or zlib.crc32(dst.raw[:size]) != entry.CRC:
+                      return False
+              return True
           try:
               if not 0 < sky_path.stat().st_size <= 32 * 1024**2:
                   sys.exit("Unexpected compiled sky size.")
@@ -200,9 +235,9 @@ workflows:
                   if (len(members) != len(sky_members) or {x.filename for x in members} != sky_members
                       or sum(x.file_size for x in members) > 64 * 1024**2
                       or any((x.external_attr >> 16) & 0o170000 == 0o120000 for x in members)
-                      or sky.testzip() is not None):
+                      or not validate_sky_bytes(sky, members, sky_path.read_bytes())):
                       sys.exit("Unexpected compiled sky contents.")
-          except (OSError, zipfile.BadZipFile):
+          except (AttributeError, OSError, RuntimeError, struct.error, zipfile.BadZipFile):
               sys.exit("Compiled sky archive unavailable or invalid.")
           if not (app / "Assets.car").is_file():
               sys.exit("Expected compiled asset catalog not found.")
