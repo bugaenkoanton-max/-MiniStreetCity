@@ -39,10 +39,11 @@ workflows:
           root="$(mktemp -d)"
           trap 'rm -rf "$root"' EXIT
           status=0
-          probe="$(MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 MSC_SIM_BUILD_SDK=27.2 \
+          probe="$(MSC_SIM_CONTROL=1 MSC_SIM_DISPOSABLE=1 MSC_SIM_BUILD_SDK=27.2 \
             bash Tools/capture-gameplay.sh --build "$root/walking" walking 2>/dev/null)" || status=$?
           LC_ALL=C grep -Ex \
             -e '(Unsigned simulator compilation passed|Simulator compilation failed)[.]' \
+            -e 'Simulator (inventory: no-compatible-type|boot: (disposable|monitor-timeout|monitor-retry|device-unavailable|probe-timeout|settings-unavailable))' \
             -e 'Simulator inventory: (sdk-(ok|retry|timeout|rejected|mismatch)|(runtimes|devices|devicetypes)-(ok|retry|timeout|rejected|invalid)|runtime-unavailable)' \
             -e 'Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|terminate|capture-complete)' \
             -e 'Simulator control: (inventory-timeout|inventory-rejected|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)' \

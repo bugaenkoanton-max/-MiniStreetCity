@@ -10,6 +10,10 @@ if [[ "${3:-}" == walking && "$control_only" != 1 ]]; then
     exec >/dev/null 2>&1
 fi
 app=${1:-}
+disposable=${MSC_SIM_DISPOSABLE:-0}
+if [[ "$disposable" == 1 ]]; then
+    [[ "$app" == --build && -z "${MSC_SIM_DEVICE_STATE:-}" ]] || exit 2
+fi
 [[ "$control_only" == 1 || -n "$app" ]] || exit 2
 output=${2:?Pass the screenshot output directory}
 mkdir -p "$output"
@@ -135,6 +139,22 @@ if not compatible:
     installed = ", ".join(runtime["version"] for runtime in runtimes) or "none"
     sys.exit(f"No iOS Simulator runtime for SDK {sys.argv[2]}; available iOS runtimes: {installed}")
 runtime = max(compatible, key=lambda item: version_components(item["version"]))
+if targeted and os.environ.get("MSC_SIM_DISPOSABLE") == "1":
+    groups = listing("devices")
+    supported = {item.get("identifier") if isinstance(item, dict) else item
+                 for item in runtime.get("supportedDeviceTypes") or []}
+    if not supported:
+        supported = {d.get("deviceTypeIdentifier") for d in groups.get(runtime["identifier"], [])
+                     if d.get("isAvailable") is True}
+    types = {t["identifier"] for t in listing("devicetypes")}
+    for model in ("17", "17e", "18-Pro", "18-Pro-Max", "Air"):
+        candidate = "com.apple.CoreSimulator.SimDeviceType.iPhone-" + model
+        if candidate in supported and candidate in types:
+            # Keep the pre-create IDs private, including devices on other runtimes.
+            prior = ",".join(d["udid"].lower() for group in groups.values() for d in group)
+            print(candidate, runtime["identifier"], "-", prior)
+            sys.exit(0)
+    fail("no-compatible-type")
 if sys.argv[3] == "1":
     devices = listing("devices").get(runtime["identifier"], [])
     preferred_names = ("iPhone 17", "iPhone 17e", "iPhone 18 Pro", "iPhone 18 Pro Max", "iPhone Air")
@@ -169,7 +189,7 @@ if device_type is None:
 print(device_type, runtime["identifier"], "-")
 PY
 ) || inventory_failure "$?"
-read -r device_type runtime existing_device <<< "$selection"
+read -r device_type runtime existing_device prior <<< "$selection"
 if [[ "$device_type" == no-distinct-route ]]; then
     printf 'Simulator control: no-distinct-route\n' >&3
     exit 1
@@ -180,7 +200,7 @@ if [[ "$device_type" == existing-* ]]; then
     device="$existing_device"
 else
     printf 'Simulator checkpoint: create\n' >&3
-    if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+    if [[ "$disposable" == 1 || "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
         printf 'Simulator route: create-distinct-supported\n'
         create_status=0
         created=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime") || create_status=$?
@@ -195,6 +215,15 @@ else
         printf 'Simulator control: create-rejected\n' >&3
         exit 1
     fi
+    if [[ "$disposable" == 1 ]]; then
+        # Do not arm the EXIT trap for any UUID that existed before create.
+        key=$(printf '%s' "$created" | tr 'A-F' 'a-f')
+        if [[ ",$prior," == *",$key,"* ]]; then
+            printf 'Simulator control: create-rejected\n' >&3
+            exit 1
+        fi
+        printf 'Simulator boot: disposable\n' >&3
+    fi
     device="$created"
 fi
 # In CI the wrapper owns a bounded teardown after publishing the result.
@@ -202,7 +231,7 @@ if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
     printf '%s\n' "$device" > "$MSC_SIM_DEVICE_STATE"
 fi
 printf 'Simulator checkpoint: boot\n' >&3
-if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+if [[ "$disposable" == 1 || "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
     boot_status=0
     if [[ "$device_type" != existing-booted ]]; then
         run_bounded 45 xcrun simctl boot "$device" || boot_status=$?
@@ -215,9 +244,27 @@ else
     run_bounded 45 xcrun simctl boot "$device"
 fi
 printf 'Simulator checkpoint: boot-status\n' >&3
-if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
+if [[ "$disposable" == 1 || "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
     boot_status=0
-    run_bounded 180 xcrun simctl bootstatus "$device" -b || boot_status=$?
+    if [[ "$disposable" == 1 ]]; then
+        # One boot only. Split the 180 s monitor budget across 90 + 15 + 75.
+        run_bounded 90 xcrun simctl bootstatus "$device" || boot_status=$?
+        if [[ "$boot_status" == 124 ]]; then
+            printf 'Simulator boot: monitor-timeout\n' >&3
+            probe_status=0
+            run_bounded 15 ready "$device" "$runtime" com.apple.Preferences || probe_status=$?
+            case "$probe_status" in
+                0) printf 'Simulator boot: monitor-retry\n' >&3 ;;
+                2) printf 'Simulator boot: device-unavailable\n' >&3; exit 1 ;;
+                124) printf 'Simulator boot: probe-timeout\n' >&3; exit 1 ;;
+                *) printf 'Simulator boot: settings-unavailable\n' >&3; exit 1 ;;
+            esac
+            boot_status=0
+            run_bounded 75 xcrun simctl bootstatus "$device" || boot_status=$?
+        fi
+    else
+        run_bounded 180 xcrun simctl bootstatus "$device" -b || boot_status=$?
+    fi
     if [[ "$boot_status" != 0 ]]; then
         if [[ "$boot_status" == 124 ]]; then printf 'Simulator control: boot-status-timeout\n' >&3; else printf 'Simulator control: boot-status-rejected\n' >&3; fi
         exit 1
