@@ -35,6 +35,30 @@ final class CityScene {
     private var renderedRoadPose: [VehicleID: CarState] = [:]
     private var streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76, .bentley: 0.315, .ferrari: 0.31]
     private var companions: [CompanionID: Figure] = [:]
+    private struct CompanionMotion {
+        var position: SIMD2<Float>
+        var recent: Float = 0
+        var speed: Float = 0
+        var stationary: Float = 0
+
+        mutating func sample(_ next: SIMD2<Float>, delta: Float, leaderMoving: Bool) -> Float {
+            let distance = simd_distance(position, next)
+            position = next
+            stationary = distance == 0 ? stationary + delta : 0
+            guard delta > 0, stationary < 0.1, distance > 0 || leaderMoving else {
+                recent = 0
+                speed = 0
+                return 0
+            }
+            // The last substep can be idle even on a moving frame. Two 40 ms
+            // filters smooth the bursts of travel between formation corrections.
+            let blend = delta / (0.04 + delta)
+            recent += (distance / delta - recent) * blend
+            speed += (recent - speed) * blend
+            return speed
+        }
+    }
+    private var companionMotion: [CompanionID: CompanionMotion] = [:]
     private var layout: CityLayout
     private lazy var bossRig = BossRig()
     private var boss: Entity { bossRig.root }
@@ -418,9 +442,17 @@ final class CityScene {
         for companion in game.companions {
             guard let figure = companions[companion.id] else { continue }
             let anchor = companion.seat.flatMap { seatAnchors[$0] }
+            let speed: Float
+            if game.isDriving {
+                companionMotion[companion.id] = nil
+                speed = 0
+            } else {
+                speed = companionMotion[companion.id, default: CompanionMotion(position: companion.position)]
+                    .sample(companion.position, delta: delta, leaderMoving: playerSpeed > 0)
+            }
             figure.updateHuman(
                 at: world(companion.position), orientation: orientation(companion.yaw),
-                walkingSpeed: companion.movementSpeed, hiddenInOtherVehicle: game.isDriving,
+                walkingSpeed: speed, hiddenInOtherVehicle: game.isDriving,
                 seat: anchor, relativeTo: root, vehicleFacing: vehicleFacing,
                 allowsBoardingAnimation: canAnimateDoors, delta: delta,
                 phase: time * 11 + (companion.id == .tolik ? 0 : 1.7)
@@ -787,6 +819,7 @@ final class CityScene {
         lastDetailFocus = nil
         previousBuildingHealth.removeAll()
         pedestrianRenderPose.removeAll()
+        companionMotion.removeAll()
         destructionArt.reset()
         bossBreath.reset()
         threatenedFacade?.isEnabled = false
