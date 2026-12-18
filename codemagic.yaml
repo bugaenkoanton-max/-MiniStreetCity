@@ -162,9 +162,9 @@ workflows:
                  any(part.startswith(".") or part == "_CodeSignature"
                      for part in p.relative_to(app).parts) for p in entries):
               sys.exit("Unexpected source, signing file, or link in runtime bundle.")
-          generated = set("""MiniStreetCity Info.plist PkgInfo Assets.car
+          generated = set("""MiniStreetCity Info.plist PkgInfo Assets.car DowntownDaylight.realityenv
           AppIcon60x60@2x.png AppIcon76x76@2x~ipad.png AppIcon83.5x83.5@2x~ipad.png""".split())
-          approved = set("""DowntownDaylight.skybox/DowntownDaylight.hdr ThirdPartyNotices.txt
+          approved = set("""ThirdPartyNotices.txt
           asphalt-normal.jpg asphalt.jpg battle-tank-tracks.json battle-tank.usdz boss-flame.png
           boss-reptile-rig.json boss-reptile.usdz boss-strike-warning.png brick-normal.jpg brick.jpg
           character-preview-fit.json city-vegetation.usdz coastal-buildings.usdz collapse-rubble.usdz
@@ -173,13 +173,33 @@ workflows:
           mustang-gt-convertible.usdz roma.usdz street-sedan.usdz street-tree.usdz tolik.usdz zhiguli.usdz""".split())
           actual = {p.relative_to(app).as_posix() for p in entries if p.is_file()}
           if actual - (generated | approved):
-              sys.exit("Runtime bundle contains an unapproved file.")
+              sys.exit(f"Runtime bundle contains {len(actual - (generated | approved))} unapproved file(s).")
           if approved - actual:
               sys.exit("Runtime bundle is missing a required resource.")
           for name in sorted(approved):
               with (app / name).open("rb") as installed, (source / name).open("rb") as tracked:
                   if hashlib.file_digest(installed, "sha256").digest() != hashlib.file_digest(tracked, "sha256").digest():
                       sys.exit("Bundled runtime resource digest mismatch.")
+          hdr = (source / "DowntownDaylight.skybox/DowntownDaylight.hdr").read_bytes()
+          blob = b"blob " + str(len(hdr)).encode() + b"\0" + hdr
+          if hashlib.sha1(blob).hexdigest() != "2bbd6f70e4f80146bebd2f9c5538bf99033519be":
+              sys.exit("Unexpected tracked sky source.")
+          sky_path = app / "DowntownDaylight.realityenv"
+          sky_members = set(""".align/ header.json assetMap.json
+          assets/ImageBasedLight_0.compiledimagebasedlight assets/Texture_0.compiledtexture
+          assets/Texture_1.compiledtexture assets/Texture_2.compiledtexture""".split())
+          try:
+              if not 0 < sky_path.stat().st_size <= 32 * 1024**2:
+                  sys.exit("Unexpected compiled sky size.")
+              with zipfile.ZipFile(sky_path) as sky:
+                  members = sky.infolist()
+                  if (len(members) != len(sky_members) or {x.filename for x in members} != sky_members
+                      or sum(x.file_size for x in members) > 64 * 1024**2
+                      or any((x.external_attr >> 16) & 0o170000 == 0o120000 for x in members)
+                      or sky.testzip() is not None):
+                      sys.exit("Unexpected compiled sky contents.")
+          except (OSError, zipfile.BadZipFile):
+              sys.exit("Compiled sky archive unavailable or invalid.")
           if not (app / "Assets.car").is_file():
               sys.exit("Expected compiled asset catalog not found.")
           tmp = out.with_suffix(".tmp")
