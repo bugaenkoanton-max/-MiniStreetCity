@@ -194,19 +194,23 @@ progress="$container/Documents/ministreet-capture-progress.txt"
 failed=0
 
 walking_progress="$container/tmp/ministreet-walking-checkpoints.txt"
+walking_watch="$container/tmp/ministreet-walking-watch.txt"
 
 walking_marked() {
     [[ "$walking_marks" == *$'\n'"$1"$'\n'* ]]
 }
 
 report_walking() {
-    local label gate
+    local label gate watch
     walking_marks=
     if [[ -f "$walking_progress" ]]; then
         walking_marks=$'\n'$(<"$walking_progress")$'\n'
     fi
     # Iterate over constants, never echo the file or arbitrary lines from it.
     for label in walk-reset walk-update walk-draw walk-events walk-audio walk-timing walk-hud walk-report \
+                 walk-suspended walk-resumed walk-reset-again walk-menu walk-invalid-delta walk-gap-1s \
+                 walk-ticks-1 walk-ticks-2 walk-ticks-4 walk-ticks-8 walk-ticks-13 walk-ticks-30 walk-ticks-60 \
+                 walk-capped-1 walk-capped-4 walk-sim-100 walk-sim-300 walk-sim-600 \
                  walk-waiting walk-elapsed walk-strides walk-position walk-companions \
                  walk-ready walk-assets walk-write walk-written; do
         if walking_marked "$label"; then
@@ -218,6 +222,25 @@ report_walking() {
             printf 'Simulator walking: %s-unmet\n' "$gate" >&3
         fi
     done
+    if [[ ! -s "$receipt" ]]; then
+        if [[ ! -s "$walking_watch" ]]; then
+            printf 'Simulator walking watch: unseen\n' >&3
+        elif [[ ! "$walking_watch" -nt "$scratch/watch-cutoff" ]]; then
+            printf 'Simulator walking watch: stale\n' >&3
+        else
+            watch=$'\n'$(<"$walking_watch")$'\n'
+            for label in progress steady between main-live main-pending walk-suspended walk-resumed \
+                         walk-update walk-draw walk-events walk-audio walk-timing walk-hud walk-report \
+                         walk-assets walk-write walk-menu walk-invalid-delta; do
+                if [[ "$watch" == *$'\n'"$label"$'\n'* ]]; then
+                    printf 'Simulator walking watch: %s\n' "$label" >&3
+                fi
+                if [[ "$label" == walk-* && "$watch" == *$'\n'"slow-$label"$'\n'* ]]; then
+                    printf 'Simulator walking watch: slow-%s\n' "$label" >&3
+                fi
+            done
+        fi
+    fi
     if walking_marked walk-write-failed; then
         printf 'Simulator walking: receipt-write-failed\n' >&3
         [[ -s "$receipt" ]] || exit 1
@@ -268,7 +291,7 @@ for stage in "${stages[@]}"; do
     rm -f "$receipt" "$progress"
     launch_output="$output/$stage-launch.txt"
     if ((walking_smoke)); then
-        rm -f "$walking_progress"
+        rm -f "$walking_progress" "$walking_watch"
         launch_output=/dev/null
     fi
     last_app_checkpoint=
@@ -334,12 +357,16 @@ except subprocess.TimeoutExpired as error:
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
+        if ((walking_smoke && second == limit - 7)); then touch "$scratch/watch-cutoff"; fi
         if [[ -s "$progress" ]]; then
             app_checkpoint=$(<"$progress")
             case "$app_checkpoint" in
                 view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)
                     if [[ "$app_checkpoint" != "$last_app_checkpoint" ]]; then
                         printf 'Simulator app checkpoint: %s\n' "$app_checkpoint" >&3
+                        if ((walking_smoke && second >= 45)) && [[ "$app_checkpoint" == first-active-frame ]]; then
+                            printf 'Simulator app checkpoint: walk-active-late\n' >&3
+                        fi
                         last_app_checkpoint=$app_checkpoint
                     fi
                     ;;

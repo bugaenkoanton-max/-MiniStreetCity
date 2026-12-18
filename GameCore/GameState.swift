@@ -233,6 +233,12 @@ public struct GameState: Sendable {
         fleet[id]!
     }
 
+#if DEBUG && targetEnvironment(simulator)
+    public static func prepareWalkingRoutes() {
+        _ = CompanionRoute.downtown
+    }
+#endif
+
 #if DEBUG
     /// Start the simulator fixture within interaction range of the parked jeep.
     public mutating func prepareMonsterJeepCapture() {

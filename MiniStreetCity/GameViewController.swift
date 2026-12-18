@@ -15,6 +15,46 @@ nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
         atomically: true, encoding: .utf8
     )
 }
+
+// Sample later stalls even when the main queue cannot write a checkpoint.
+// All shared state is locked. The probe never drives a frame.
+private final class WalkingWatch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var phase = "between"
+    private var entered = ProcessInfo.processInfo.systemUptime
+    private var lastSlow = ""
+    private var revision = 0
+    private var reply = 0
+
+    func enter(_ name: String) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock {
+            if now - entered >= 1 && phase != "between" { lastSlow = "slow-" + phase }
+            entered = now
+            phase = name
+            revision += 1
+        }
+    }
+
+    func sample(_ round: Int = 1) {
+        let start = lock.withLock { revision }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.lock.withLock { self.reply = round }
+        }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self else { return }
+            let snapshot = self.lock.withLock {
+                [self.phase, self.revision == start ? "steady" : "progress",
+                 self.reply == round ? "main-live" : "main-pending", self.lastSlow]
+            }
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-watch.txt")
+            try? snapshot.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+            // The 60 s receipt wait begins after the bounded launch command returns.
+            if round < 42 { self.sample(round + 1) }
+        }
+    }
+}
 #endif
 
 final class GameViewController: UIViewController {
@@ -71,6 +111,10 @@ final class GameViewController: UIViewController {
     private var captureReportedFrame = false
     private var walkingCheckpoints: [String] = []
     private var walkingChecks: [String] = []
+    private var walkingWatch: WalkingWatch?
+    private var walkingTicks = 0
+    private var walkingClamps = 0
+    private var lastWalkingCallback: TimeInterval?
     private var captureEntered = false
     private var captureExited = false
     private var captureDamageReady = false
@@ -103,6 +147,10 @@ final class GameViewController: UIViewController {
 #if DEBUG && targetEnvironment(simulator)
         if let captureStage {
             NSLog("MiniStreetCity capture startup: %@", captureStage.rawValue)
+            if captureStage == .walking {
+                // Build the shared immutable route graph while the scene loads.
+                DispatchQueue.global(qos: .userInitiated).async { GameState.prepareWalkingRoutes() }
+            }
             if captureStage == .monsterJeep { game.prepareMonsterJeepCapture() }
         }
 #endif
@@ -150,11 +198,17 @@ final class GameViewController: UIViewController {
 
     func suspendGame() {
         active = false
+#if DEBUG && targetEnvironment(simulator)
+        markWalking("walk-suspended")
+#endif
         gameAudio.stop()
         hud.resetInput()
     }
 
     func resumeGame() {
+#if DEBUG && targetEnvironment(simulator)
+        if !active { markWalking("walk-resumed") }
+#endif
         resetClock = true
         active = true
     }
@@ -233,9 +287,29 @@ final class GameViewController: UIViewController {
     }
 
     private func tick(frameDuration: Double) {
+#if DEBUG && targetEnvironment(simulator)
+        if captureStage == .walking && active && !captureFinished {
+            if blasterMenuOpen { markWalking("walk-menu") }
+            else if !frameDuration.isFinite || frameDuration <= 0 { markWalking("walk-invalid-delta") }
+        }
+#endif
         guard active, !blasterMenuOpen, frameDuration.isFinite, frameDuration > 0 else { return }
 #if DEBUG && targetEnvironment(simulator)
         guard !captureFinished else { return }
+        if captureStage == .walking {
+            if walkingWatch == nil {
+                walkingWatch = WalkingWatch()
+                walkingWatch?.sample()
+            }
+            let now = ProcessInfo.processInfo.systemUptime
+            if resetClock && captureReportedFrame { markWalking("walk-reset-again") }
+            if !resetClock, let lastWalkingCallback, now - lastWalkingCallback >= 1 { markWalking("walk-gap-1s") }
+            lastWalkingCallback = now
+        }
+        defer {
+            if captureFinished { walkingWatch = nil }
+            else { walkingWatch?.enter("between") }
+        }
         if captureStage != nil && !captureReportedFrame {
             captureReportedFrame = true
             recordSimulatorCaptureCheckpoint("first-active-frame")
@@ -351,6 +425,10 @@ final class GameViewController: UIViewController {
 #endif
         refreshHUD()
 #if DEBUG && targetEnvironment(simulator)
+        if captureStage == .walking {
+            walkingTicks += 1
+            if frameDuration > 1.0 / 15.0 { walkingClamps += 1 }
+        }
         if let captureStage { reportCaptureFrame(captureStage) }
 #endif
     }
@@ -360,6 +438,15 @@ final class GameViewController: UIViewController {
     private func markWalking(_ label: StaticString, checks: [String]? = nil) {
         guard captureStage == .walking else { return }
         let name = label.description
+        walkingWatch?.enter(name)
+        // Batch fixed milestones with the gate snapshot. No per-frame file writes.
+        let checks = checks.map { gates in
+            var labels = gates
+            for n in [1, 2, 4, 8, 13, 30, 60] where walkingTicks >= n { labels.append("walk-ticks-\(n)") }
+            for n in [1, 4] where walkingClamps >= n { labels.append("walk-capped-\(n)") }
+            for ms in [100, 300, 600] where captureElapsed >= Float(ms) / 1000 { labels.append("walk-sim-\(ms)") }
+            return labels
+        }
         if !walkingCheckpoints.contains(name) {
             walkingCheckpoints.append(name)
         } else if checks == nil || checks == walkingChecks {
