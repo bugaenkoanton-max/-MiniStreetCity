@@ -23,3 +23,37 @@ workflows:
             bash Tools/capture-gameplay.sh "" "$logdir/control" >"$logdir/probe.log" 2>&1 || status=$?
           grep -E '^Simulator (checkpoint: (inventory|create|boot|boot-status|control)|control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed))$' "$logdir/probe.log" || true
           [[ "$status" == 0 ]] && grep -qx 'Simulator control: passed' "$logdir/probe.log"
+  walking-smoke:
+    name: MiniStreetCity simulator walking smoke
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      xcode: "27.3"
+    scripts:
+      - name: Compile unsigned simulator target and verify walking
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:?}"
+          [[ "${CM_BRANCH:-}" == realitykit-realism-0.6.0 ]]
+          [[ "$(git rev-parse HEAD)" == "${CM_COMMIT:?}" ]]
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          if ! sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>"$root/toolchain.log")" || [[ "$sdk" != 27.3 ]]; then
+            printf 'Provider simulator SDK did not match 27.3.\n'
+            exit 1
+          fi
+          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >"$root/build.log" 2>&1; then
+            printf 'Simulator compilation failed.\n'
+            python3 Tools/CI/summarize-xcode-errors.py "$root/build.log" "$CM_BUILD_DIR"
+            exit 1
+          fi
+          printf 'Unsigned simulator compilation passed.\n'
+          status=0
+          MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 \
+            bash Tools/capture-gameplay.sh "$root/build/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" "$root/walking" walking >"$root/probe.log" 2>&1 || status=$?
+          grep -E '^Simulator (checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)|control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)|app checkpoint: (view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame))$' "$root/probe.log" || true
+          if [[ "$status" != 0 ]] || ! grep -qx 'Simulator checkpoint: capture-complete' "$root/probe.log"; then
+            printf 'Simulator walking smoke failed.\n'
+            exit 1
+          fi
+          printf 'Simulator walking smoke passed; full acceptance not run.\n'
