@@ -1,0 +1,25 @@
+workflows:
+  settings-control:
+    name: MiniStreetCity Settings-only simulator control
+    instance_type: mac_mini_m2
+    max_build_duration: 12
+    environment:
+      xcode: "27.3"
+    scripts:
+      - name: Check iOS 27.3 simulator without building the game
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:?}"
+          [[ "${CM_BRANCH:-}" == realitykit-realism-0.6.0 ]]
+          [[ "$(git rev-parse HEAD)" == "${CM_COMMIT:?}" ]]
+          logdir="$(mktemp -d)"
+          trap 'rm -rf "$logdir"' EXIT
+          if ! sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>"$logdir/toolchain.log")" || [[ "$sdk" != 27.3 ]]; then
+            printf 'Provider simulator SDK did not match 27.3.\n'
+            exit 1
+          fi
+          status=0
+          MSC_SIM_CONTROL=1 MSC_SIM_CONTROL_ONLY=1 MSC_SIM_USE_EXISTING=1 \
+            bash Tools/capture-gameplay.sh "" "$logdir/control" >"$logdir/probe.log" 2>&1 || status=$?
+          grep -E '^Simulator (checkpoint: (inventory|create|boot|boot-status|control)|control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed))$' "$logdir/probe.log" || true
+          [[ "$status" == 0 ]] && grep -qx 'Simulator control: passed' "$logdir/probe.log"
