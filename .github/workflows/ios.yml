@@ -387,7 +387,9 @@ jobs:
           allowed = re.compile(r"^Launching capture (walking|parked|driving|boarding|alighting|damage|boss|collapse|gclass|lada|zhiguli|monster-jeep)$")
           checkpoint_pattern = re.compile(r"^Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|screenshot|terminate|capture-complete)$")
           app_checkpoint_labels = frozenset("view-loaded scene-started scene-lighting scene-city scene-bossArt scene-primaryCar scene-fleet scene-companions scene-pedestriansAndAttach initial-draw-finished first-active-frame".split())
-          control_pattern = re.compile(r"^Simulator control: (inventory-timeout|unavailable|device-unavailable|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)$")
+          control_pattern = re.compile(r"^Simulator control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)$")
+          route_pattern = re.compile(r"^Simulator route: (existing-booted|existing-shutdown|create-distinct-supported)$")
+          route = "none"
           control = "not-run"
           app_checkpoint = "none"
           checkpoint = "none"
@@ -397,6 +399,8 @@ jobs:
           with open(log_path, encoding="utf-8", errors="replace") as log:
               for raw in log:
                   line = raw.rstrip("\n")
+                  if route_match := route_pattern.fullmatch(line):
+                      route = route_match.group(1)
                   if control_match := control_pattern.fullmatch(line):
                       control = control_match.group(1)
                   if stage_match := checkpoint_pattern.fullmatch(line):
@@ -520,6 +524,8 @@ jobs:
               "Simulator receipt: " + receipt,
               "Simulator status flags: " + (",".join(sorted(flags)) or "none"),
           ]
+          if os.environ.get("MSC_SIM_USE_EXISTING") == "1":
+              summary.append("Simulator selected route: " + route)
           if result == 124:
               summary.append(f"Simulator scenario check exceeded {deadline} seconds.")
           report = "\n".join(summary)
@@ -535,7 +541,7 @@ jobs:
           except (OSError, ValueError):
               device = ""
           if re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", device):
-              reused = os.environ.get("MSC_SIM_USE_EXISTING") == "1"
+              reused = os.environ.get("MSC_SIM_USE_EXISTING") == "1" and route.startswith("existing-")
               for verb in (("shutdown",) if reused else ("shutdown", "delete")):
                   try:
                       subprocess.run(
@@ -544,7 +550,7 @@ jobs:
                       )
                   except (OSError, subprocess.SubprocessError):
                       print(f"Simulator {verb} did not finish cleanly.", flush=True)
-                      if reused:
+                      if os.environ.get("MSC_SIM_USE_EXISTING") == "1":
                           result = 1
           sys.exit(0 if result == 0 else 1)
           PY_CAPTURE
