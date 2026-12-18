@@ -112,3 +112,87 @@ workflows:
             exit 1
           fi
           printf 'Simulator walking smoke passed; full acceptance not run.\n'
+
+  unsigned-device-candidate:
+    name: MiniStreetCity unsigned device candidate for private owner signing
+    instance_type: mac_mini_m2
+    max_build_duration: 15
+    environment:
+      xcode: "26.3"
+    scripts:
+      - name: Compile and validate unsigned iPhone candidate
+        script: |
+          set -euo pipefail
+          cd "${CM_BUILD_DIR:?}"
+          [[ "${CM_BRANCH:-}" == realitykit-realism-0.6.0 ]]
+          [[ "$(git rev-parse HEAD)" == "${CM_COMMIT:?}" ]]
+          root="$(mktemp -d)"
+          trap 'rm -rf "$root"' EXIT
+          output="$CM_BUILD_DIR/.private-device-candidate"
+          [[ ! -e "$output" ]]
+          if ! sdk="$(xcrun --sdk iphoneos --show-sdk-version 2>/dev/null)" || [[ "$sdk" != 26.2 ]]; then
+            printf 'Provider device SDK did not match 26.2.\n'
+            exit 1
+          fi
+          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >"$root/build.log" 2>&1; then
+            python3 Tools/CI/summarize-xcode-errors.py "$root/build.log" "$CM_BUILD_DIR"
+            exit 1
+          fi
+          app="$root/build/Build/Products/Release-iphoneos/MiniStreetCity.app"
+          test -x "$app/MiniStreetCity"
+          xcrun lipo "$app/MiniStreetCity" -verify_arch arm64 >"$root/arch.log" 2>&1
+          xcrun vtool -show-build "$app/MiniStreetCity" >"$root/platform.log" 2>&1
+          grep -Eq '^[[:space:]]*platform[[:space:]]+IOS[[:space:]]*$' "$root/platform.log"
+          if codesign --display "$app/MiniStreetCity" >"$root/signature.log" 2>&1; then
+            codesign --remove-signature "$app/MiniStreetCity" >"$root/remove-signature.log" 2>&1
+          fi
+          mkdir -p "$output"
+          python3 - "$app" "$output/MiniStreetCity-unsigned.ipa" "$CM_BUILD_DIR/MiniStreetCity" <<'PY'
+          import hashlib, pathlib, plistlib, sys, zipfile
+          app, out, source = map(pathlib.Path, sys.argv[1:])
+          info = plistlib.loads((app / "Info.plist").read_bytes())
+          if (info.get("CFBundleIdentifier") != "com.ministreetcity.game"
+              or info.get("DTPlatformName") != "iphoneos"
+              or info.get("CFBundleExecutable") != "MiniStreetCity"):
+              sys.exit("Unexpected iPhone bundle metadata.")
+          forbidden = {".swift", ".xcodeproj", ".xcworkspace", ".git", ".p12", ".pfx", ".pem",
+                       ".key", ".cer", ".mobileprovision", ".entitlements", ".dSYM".lower()}
+          entries = sorted(app.rglob("*"))
+          if any(p.is_symlink() or p.suffix.lower() in forbidden or
+                 any(part.startswith(".") or part == "_CodeSignature"
+                     for part in p.relative_to(app).parts) for p in entries):
+              sys.exit("Unexpected source, signing file, or link in runtime bundle.")
+          generated = set("""MiniStreetCity Info.plist PkgInfo Assets.car
+          AppIcon60x60@2x.png AppIcon76x76@2x~ipad.png AppIcon83.5x83.5@2x~ipad.png""".split())
+          approved = set("""DowntownDaylight.skybox/DowntownDaylight.hdr ThirdPartyNotices.txt
+          asphalt-normal.jpg asphalt.jpg battle-tank-tracks.json battle-tank.usdz boss-flame.png
+          boss-reptile-rig.json boss-reptile.usdz boss-strike-warning.png brick-normal.jpg brick.jpg
+          character-preview-fit.json city-vegetation.usdz coastal-buildings.usdz collapse-rubble.usdz
+          concrete-normal.jpg concrete.jpg danya.usdz facade-fracture.png facade-scorch.png ferrari.usdz
+          g-class.usdz lada.usdz light-helicopter.usdz masonry-dust.png monster-jeep.usdz
+          mustang-gt-convertible.usdz roma.usdz street-sedan.usdz street-tree.usdz tolik.usdz zhiguli.usdz""".split())
+          actual = {p.relative_to(app).as_posix() for p in entries if p.is_file()}
+          if actual - (generated | approved):
+              sys.exit("Runtime bundle contains an unapproved file.")
+          if approved - actual:
+              sys.exit("Runtime bundle is missing a required resource.")
+          for name in sorted(approved):
+              with (app / name).open("rb") as installed, (source / name).open("rb") as tracked:
+                  if hashlib.file_digest(installed, "sha256").digest() != hashlib.file_digest(tracked, "sha256").digest():
+                      sys.exit("Bundled runtime resource digest mismatch.")
+          if not (app / "Assets.car").is_file():
+              sys.exit("Expected compiled asset catalog not found.")
+          tmp = out.with_suffix(".tmp")
+          with zipfile.ZipFile(tmp, "x", compression=zipfile.ZIP_DEFLATED) as z:
+              for p in entries:
+                  if p.is_file():
+                      z.write(p, "Payload/MiniStreetCity.app/" + p.relative_to(app).as_posix())
+          with zipfile.ZipFile(tmp) as z:
+              if z.testzip() is not None or z.read("Payload/MiniStreetCity.app/Info.plist") != (app / "Info.plist").read_bytes():
+                  sys.exit("Package integrity check failed.")
+          tmp.rename(out)
+          PY
+          printf 'Unsigned device IPA validated; authenticated download only. Not installable as-is.\n'
+          shasum -a 256 "$output/MiniStreetCity-unsigned.ipa" | awk '{print "Candidate SHA256: "$1}'
+    artifacts:
+      - .private-device-candidate/MiniStreetCity-unsigned.ipa
