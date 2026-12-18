@@ -16,25 +16,18 @@ mkdir -p "$output"
 
 scratch=$(mktemp -d)
 device=""
+device_type=""
 # CoreSimulator can stop responding at teardown or while collecting diagnostics.
 # Bound individual tool calls so a runner can retain the failing checkpoint.
+runner="$(dirname "$0")/simulator-command.py"
 run_bounded() {
-    python3 -c '
-import subprocess, sys
-seconds, *command = sys.argv[1:]
-try:
-    status = subprocess.run(command, timeout=float(seconds)).returncode
-except subprocess.TimeoutExpired:
-    print("Timed out after " + seconds + " s: " + " ".join(command[:3]), file=sys.stderr)
-    status = 124
-sys.exit(status)
-' "$@"
+    python3 "$runner" "$@"
 }
 
 cleanup() {
-    if [[ -n "$device" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
+    if [[ -n "$device" && "$device_type" != existing-booted && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
         run_bounded 20 xcrun simctl shutdown "$device" || true
-        if [[ "${MSC_SIM_USE_EXISTING:-0}" != 1 ]]; then
+        if [[ "$device_type" != existing-* ]]; then
             run_bounded 20 xcrun simctl delete "$device" || true
         fi
     fi
@@ -43,8 +36,17 @@ cleanup() {
 trap cleanup EXIT
 
 printf 'Simulator checkpoint: inventory\n' >&3
-run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json"
-sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version)
+inventory_failure() {
+    if [[ "$1" == 124 ]]; then printf 'Simulator control: inventory-timeout\n' >&3
+    else printf 'Simulator control: inventory-rejected\n' >&3; fi
+    exit 1
+}
+run_bounded 20 xcrun simctl list --json > "$scratch/simulators.json" || inventory_failure "$?"
+sdk_version=$(run_bounded 20 xcrun --sdk iphonesimulator --show-sdk-version) || inventory_failure "$?"
+if [[ "$app" == --build ]]; then
+    [[ "$walking_smoke" == 1 && "${MSC_SIM_CONTROL:-0}" == 1 && -n "$sdk_version" && "$sdk_version" == "${MSC_SIM_BUILD_SDK:-}" ]] ||
+        inventory_failure 1
+fi
 selection=$(python3 - "$scratch/simulators.json" "$sdk_version" "${MSC_SIM_USE_EXISTING:-0}" <<'PY'
 import json
 import re
@@ -98,7 +100,7 @@ if device_type is None:
     sys.exit("No supported iPhone device type for gameplay capture")
 print(device_type, runtime["identifier"], "-")
 PY
-)
+) || inventory_failure "$?"
 read -r device_type runtime existing_device <<< "$selection"
 if [[ "$device_type" == no-distinct-route ]]; then
     printf 'Simulator control: no-distinct-route\n' >&3
@@ -113,14 +115,19 @@ else
     if [[ "${MSC_SIM_USE_EXISTING:-0}" == 1 ]]; then
         printf 'Simulator route: create-distinct-supported\n'
         create_status=0
-        device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime") || create_status=$?
+        created=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime") || create_status=$?
         if [[ "$create_status" != 0 ]]; then
             if [[ "$create_status" == 124 ]]; then printf 'Simulator control: create-timeout\n' >&3; else printf 'Simulator control: create-rejected\n' >&3; fi
             exit 1
         fi
     else
-        device=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
+        created=$(run_bounded 45 xcrun simctl create 'Mini Street City Capture' "$device_type" "$runtime")
     fi
+    if [[ ! "$created" =~ ^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$ ]]; then
+        printf 'Simulator control: create-rejected\n' >&3
+        exit 1
+    fi
+    device="$created"
 fi
 # In CI the wrapper owns a bounded teardown after publishing the result.
 if [[ -n "${MSC_SIM_DEVICE_STATE:-}" ]]; then
@@ -154,23 +161,26 @@ if [[ "${MSC_SIM_CONTROL:-0}" == 1 || "$control_only" == 1 ]]; then
     printf 'Simulator checkpoint: control\n' >&3
     control_bundle=com.apple.Preferences
     control_status=0
-    run_bounded 15 xcrun simctl get_app_container "$device" "$control_bundle" app > /dev/null 2>&1 || control_status=$?
+    run_bounded 15 ready "$device" "$runtime" "$control_bundle" > /dev/null 2>&1 || control_status=$?
     if [[ "$control_status" == 124 ]]; then
         printf 'Simulator control: inventory-timeout\n' >&3
+        exit 1
+    elif [[ "$control_status" == 2 ]]; then
+        printf 'Simulator control: device-unavailable\n' >&3
         exit 1
     elif [[ "$control_status" != 0 ]]; then
         printf 'Simulator control: unavailable\n' >&3
         exit 1
     fi
-    control_result=$(run_bounded 20 xcrun simctl launch "$device" "$control_bundle" 2>&1) || control_status=$?
+    run_bounded 20 launch "$device" "$control_bundle" || control_status=$?
     if [[ "$control_status" == 124 ]]; then
         printf 'Simulator control: launch-timeout\n' >&3
         exit 1
+    elif [[ "$control_status" == 4 ]]; then
+        printf 'Simulator control: pid-unconfirmed\n' >&3
+        exit 1
     elif [[ "$control_status" != 0 ]]; then
         printf 'Simulator control: launch-rejected\n' >&3
-        exit 1
-    elif ! grep -Eq '^com[.]apple[.]Preferences: [1-9][0-9]{0,9}$' <<< "$control_result"; then
-        printf 'Simulator control: pid-unconfirmed\n' >&3
         exit 1
     fi
     run_bounded 12 xcrun simctl terminate "$device" "$control_bundle" > /dev/null 2>&1 || control_status=$?
@@ -184,11 +194,22 @@ if [[ "${MSC_SIM_CONTROL:-0}" == 1 || "$control_only" == 1 ]]; then
     printf 'Simulator control: passed\n' >&3
 fi
 [[ "$control_only" != 1 ]] || exit 0
+if [[ "$app" == --build ]]; then
+    app="$scratch/build/Build/Products/Debug-iphonesimulator/MiniStreetCity.app"
+    if ! run_bounded 240 xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity \
+        -configuration Debug -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$scratch/build" \
+        CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build || [[ ! -d "$app" ]]; then
+        printf 'Simulator compilation failed.\n' >&3
+        exit 1
+    fi
+    printf 'Unsigned simulator compilation passed.\n' >&3
+fi
 bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 printf 'Simulator checkpoint: install\n' >&3
 run_bounded 90 xcrun simctl install "$device" "$app"
 printf 'Simulator checkpoint: container\n' >&3
 container=$(run_bounded 25 xcrun simctl get_app_container "$device" "$bundle" data)
+[[ "$container" == /* && "$container" != / && -d "$container" ]] || exit 1
 receipt="$container/Documents/ministreet-capture-ready.txt"
 progress="$container/Documents/ministreet-capture-progress.txt"
 failed=0
@@ -301,34 +322,7 @@ for stage in "${stages[@]}"; do
     # Treat a successful launch command as setup only; the app must write a fresh receipt.
     printf 'Simulator checkpoint: app-launch\n' >&3
     if SIMCTL_CHILD_MINISTREET_CAPTURE="$stage" \
-        python3 -c '
-import pathlib, re, subprocess, sys
-device, bundle, previous, pid_file = sys.argv[1:]
-flags = []
-try:
-    if previous:
-        help_result = subprocess.run(["xcrun", "simctl", "help", "launch"],
-                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, errors="replace", timeout=5)
-        if help_result.returncode or not re.search(r"(?<![\w-])--terminate-running-process(?![\w-])", help_result.stdout):
-            sys.exit(3)
-        flags.append("--terminate-running-process")
-    result = subprocess.run(["xcrun", "simctl", "launch", *flags, device, bundle],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, errors="replace", timeout=60)
-    sys.stdout.write(result.stdout)
-    if result.returncode:
-        sys.exit(result.returncode)
-    pids = re.findall(r"^" + re.escape(bundle) + r": ([1-9][0-9]{0,9})$", result.stdout, re.M)
-    if len(pids) != 1 or pids[0] == previous:
-        sys.exit(4)
-    pathlib.Path(pid_file).write_text(pids[0], encoding="ascii")
-except subprocess.TimeoutExpired as error:
-    # Keep partial output in runner-local diagnostics for fixed-label classification.
-    if error.output:
-        sys.stdout.write(error.output.decode("utf-8", errors="replace"))
-    sys.exit(124)
-' "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$launch_output" 2>&1; then
+        run_bounded 60 launch "$device" "$bundle" "$previous_pid" "$scratch/launched.pid" > "$launch_output" 2>&1; then
         previous_pid=$(<"$scratch/launched.pid")
     else
         launch_exit=$?
@@ -532,13 +526,7 @@ except subprocess.TimeoutExpired as error:
     final_stage=${stages[${#stages[@]}-1]}
     if [[ "$stage" == "$final_stage" && -z "${MSC_SIM_DEVICE_STATE:-}" ]]; then
         printf 'Simulator checkpoint: terminate\n' >&3
-        if ! python3 -c '
-import subprocess, sys
-try:
-    sys.exit(subprocess.run(["xcrun", "simctl", "terminate", *sys.argv[1:]], timeout=12).returncode)
-except subprocess.TimeoutExpired:
-    sys.exit(124)
-' "$device" "$bundle"; then
+        if ! run_bounded 12 xcrun simctl terminate "$device" "$bundle"; then
             if ((walking_smoke)); then printf 'Simulator walking: termination-failed\n' >&3; fi
             printf 'Simulator scenario termination did not finish cleanly\n' >&2
             exit 1

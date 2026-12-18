@@ -28,37 +28,34 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 15
     environment:
-      xcode: "27.3"
+      xcode: "27.2"
     scripts:
-      - name: Compile unsigned simulator target and verify walking
+      - name: Check Settings, compile and walk on the same iOS 27.2 simulator
         script: |
           set -euo pipefail
           cd "${CM_BUILD_DIR:?}"
           [[ "${CM_BRANCH:-}" == realitykit-realism-0.6.0 ]]
-          [[ "$(git rev-parse HEAD)" == "${CM_COMMIT:?}" ]]
+          [[ "$(git rev-parse HEAD 2>/dev/null)" == "${CM_COMMIT:?}" ]]
           root="$(mktemp -d)"
           trap 'rm -rf "$root"' EXIT
-          if ! sdk="$(xcrun --sdk iphonesimulator --show-sdk-version 2>/dev/null)" || [[ "$sdk" != 27.3 ]]; then
-            printf 'Provider simulator SDK did not match 27.3.\n'
-            exit 1
-          fi
-          if ! xcodebuild -project MiniStreetCity.xcodeproj -scheme MiniStreetCity -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$root/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build >/dev/null 2>&1; then
-            printf 'Simulator compilation failed.\n'
-            exit 1
-          fi
-          printf 'Unsigned simulator compilation passed.\n'
           status=0
-          probe="$(MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 \
-            bash Tools/capture-gameplay.sh "$root/build/Build/Products/Debug-iphonesimulator/MiniStreetCity.app" "$root/walking" walking 2>/dev/null)" || status=$?
+          probe="$(MSC_SIM_CONTROL=1 MSC_SIM_USE_EXISTING=1 MSC_SIM_BUILD_SDK=27.2 \
+            bash Tools/capture-gameplay.sh --build "$root/walking" walking 2>/dev/null)" || status=$?
           LC_ALL=C grep -Ex \
+            -e '(Unsigned simulator compilation passed|Simulator compilation failed)[.]' \
             -e 'Simulator checkpoint: (inventory|create|boot|boot-status|control|install|container|app-launch|await-receipt|receipt-seen|terminate|capture-complete)' \
-            -e 'Simulator control: (inventory-timeout|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)' \
+            -e 'Simulator control: (inventory-timeout|inventory-rejected|unavailable|device-unavailable|no-distinct-route|create-timeout|create-rejected|boot-timeout|boot-rejected|boot-status-timeout|boot-status-rejected|launch-timeout|launch-rejected|pid-unconfirmed|termination-timeout|termination-rejected|passed)' \
             -e 'Simulator app checkpoint: (view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)' \
             -e 'Simulator app checkpoint: walk-(reset|update|draw|events|audio|timing|hud|report|waiting|elapsed|strides|position|companions|ready|assets|write|written)' \
             -e 'Simulator app checkpoint: walk-(active-late|suspended|resumed|reset-again|menu|invalid-delta|gap-1s|ticks-(1|2|4|8|13|30|60)|capped-(1|4)|sim-(100|300|600))' \
             -e 'Simulator walking watch: (unseen|stale|progress|steady|between|main-live|main-pending|(slow-)?walk-(suspended|resumed|update|draw|events|audio|timing|hud|report|assets|write|menu|invalid-delta))' \
             -e 'Simulator walking: (launch-timeout|launch-rejected|receipt-timeout|receipt-empty|receipt-missing|receipt-write-failed|receipt-unreadable|receipt-rejected|elapsed-unmet|strides-unmet|position-unmet|companions-unmet|asset-check-failed|timing-check-failed|termination-failed)' <<< "$probe" || true
-          if [[ "$status" != 0 ]] || ! grep -qx 'Simulator checkpoint: capture-complete' <<< "$probe"; then
+          if [[ "$status" != 0 ]] || ! awk '
+            /^Simulator control: passed$/ { steps = steps " control" }
+            /^Unsigned simulator compilation passed[.]$/ { steps = steps " build" }
+            /^Simulator checkpoint: (install|app-launch|receipt-seen|terminate|capture-complete)$/ { steps = steps " " $3 }
+            END { exit (steps != " control build install app-launch receipt-seen terminate capture-complete") }
+          ' <<< "$probe"; then
             printf 'Simulator walking smoke failed.\n'
             exit 1
           fi
