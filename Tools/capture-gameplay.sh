@@ -365,7 +365,9 @@ report_walking() {
             printf 'Simulator walking watch: stale\n' >&3
         else
             watch=$'\n'$(<"$walking_watch")$'\n'
-            for label in progress steady between main-live main-pending walk-suspended walk-resumed \
+            for label in awaiting-first steps-{0..13} caps-{0..13} \
+                 time-{load,first,inside,outside,tick,gap,draw,lost}-{lt100ms,ge100ms,ge1s,ge5s,ge15s,ge30s,ge45s,ge60s} \
+                 progress steady between main-live main-pending walk-suspended walk-resumed \
                          loop-callback loop-exit loop-return loop-timers loop-sources loop-prewait loop-wait loop-wake loop-moving loop-still \
                          walk-callback walk-reset walk-reset-again walk-gap-1s walk-waiting walk-ready \
                          walk-update walk-draw walk-events walk-audio walk-timing walk-hud walk-report \
@@ -484,6 +486,15 @@ for stage in "${stages[@]}"; do
                 view-loaded|scene-started|scene-lighting|scene-city|scene-bossArt|scene-primaryCar|scene-fleet|scene-companions|scene-pedestriansAndAttach|initial-draw-finished|first-active-frame)
                     if [[ "$app_checkpoint" != "$last_app_checkpoint" ]]; then
                         printf 'Simulator app checkpoint: %s\n' "$app_checkpoint" >&3
+                        if ((walking_smoke)) && [[ "$app_checkpoint" == first-active-frame ]]; then
+                            # First poll that sees the marker after launch returns.
+                            for threshold in 45 30 15 5 1 0; do
+                                if ((second >= threshold)); then
+                                    printf 'Simulator walking watch: first-poll-%s\n' "$threshold" >&3
+                                    break
+                                fi
+                            done
+                        fi
                         if ((walking_smoke && second >= 45)) && [[ "$app_checkpoint" == first-active-frame ]]; then
                             printf 'Simulator app checkpoint: walk-active-late\n' >&3
                         fi

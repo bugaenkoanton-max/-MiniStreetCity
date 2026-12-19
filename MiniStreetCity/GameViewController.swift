@@ -10,12 +10,16 @@ import CoreFoundation
 
 // One fixed label only, written atomically so the runner can sample a stalled app.
 nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
-    guard ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"] != nil,
-          let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-    try? label.write(
-        to: documents.appendingPathComponent("ministreet-capture-progress.txt"),
-        atomically: true, encoding: .utf8
-    )
+    guard let stage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"] else { return }
+    @Sendable func save() {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        try? label.write(
+            to: documents.appendingPathComponent("ministreet-capture-progress.txt"),
+            atomically: true, encoding: .utf8
+        )
+    }
+    if stage == "walking" { WalkingWatch.checkpoints.async(execute: save) }
+    else { save() }
 }
 
 // Sample later stalls even when the main queue cannot write a checkpoint.
@@ -23,7 +27,7 @@ nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
 private final class WalkingWatch: @unchecked Sendable {
     static let checkpoints = DispatchQueue(label: "walking.checkpoints", qos: .utility)
     private let lock = NSLock()
-    private var phase = "between"
+    private var phase = "awaiting-first"
     private var entered = ProcessInfo.processInfo.systemUptime
     private var lastSlow = ""
     private var revision = 0
@@ -32,7 +36,36 @@ private final class WalkingWatch: @unchecked Sendable {
     private var loopStep = "loop-callback"
     private var loopRevision = 0
 
-    init() {
+    private struct Cadence {
+        let viewStart: TimeInterval
+        let subscribed = ProcessInfo.processInfo.systemUptime
+        var first: TimeInterval?
+        var start: TimeInterval?
+        var end: TimeInterval?
+        var drawStart: TimeInterval?
+        var draw = 0.0
+        var inside = 0.0, outside = 0.0, longestTick = 0.0, longestGap = 0.0, lost = 0.0
+        var steps = 0, caps = 0
+
+        // Include the open interval if no further callback arrives. Format off the main thread.
+        func labels(at now: TimeInterval) -> [String] {
+            func band(_ value: Double) -> String {
+                for s in [60, 45, 30, 15, 5, 1] where value >= Double(s) { return "ge\(s)s" }
+                return value >= 0.1 ? "ge100ms" : "lt100ms"
+            }
+            let tick = start.map { now - $0 } ?? 0
+            let gap = end.map { now - $0 } ?? 0
+            return ["time-load-" + band(subscribed - viewStart), "time-first-" + band((first ?? now) - subscribed),
+                    "time-inside-" + band(inside + tick), "time-outside-" + band(outside + gap),
+                    "time-tick-" + band(max(longestTick, tick)), "time-gap-" + band(max(longestGap, gap)),
+                    "time-draw-" + band(draw + (drawStart.map { now - $0 } ?? 0)),
+                    "time-lost-" + band(lost), "steps-\(min(steps, 13))", "caps-\(min(caps, 13))"]
+        }
+    }
+    private var cadence: Cadence
+
+    init(viewStart: TimeInterval) {
+        cadence = Cadence(viewStart: viewStart)
         // Bracket other beforeWaiting observers without requesting a frame or waking the loop.
         func observe(_ activity: CFRunLoopActivity, _ step: String, order: CFIndex = 0) {
             guard let observer = CFRunLoopObserverCreateWithHandler(nil, activity.rawValue, true, order, {
@@ -63,15 +96,52 @@ private final class WalkingWatch: @unchecked Sendable {
             if now - entered >= 1 && phase != "between" { lastSlow = "slow-" + phase }
             entered = now
             phase = name
-            if name == "walk-callback" { loopStep = "loop-callback" }
+            if name == "walk-draw" { cadence.drawStart = now }
+            if name == "walk-events", let start = cadence.drawStart {
+                cadence.draw += now - start
+                cadence.drawStart = nil
+            }
+            if name == "walk-suspended" { cadence.end = nil }
             if name == "between" { loopStep = "loop-exit" }
             revision += 1
         }
     }
 
-    func tickReturned() {
+    func tickStarted() -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime
+        return lock.withLock {
+            let gap = cadence.end.map { now - $0 } ?? 0
+            cadence.outside += gap
+            cadence.longestGap = max(cadence.longestGap, gap)
+            cadence.end = nil
+            if cadence.first == nil { cadence.first = now }
+            cadence.start = now
+            entered = now
+            phase = "walk-callback"
+            loopStep = "loop-callback"
+            revision += 1
+            return gap >= 1
+        }
+    }
+
+    func tickReturned(steps: Int, delta: TimeInterval) {
+        let now = ProcessInfo.processInfo.systemUptime
         lock.withLock {
-            if phase == "between" { loopStep = "loop-return" }
+            guard let start = cadence.start else { return }
+            cadence.inside += now - start
+            cadence.longestTick = max(cadence.longestTick, now - start)
+            cadence.start = nil
+            cadence.end = now
+            // Clock resets and rejected callbacks do not advance the simulation.
+            if steps > cadence.steps {
+                cadence.steps = steps
+                if delta > 1.0 / 15.0 {
+                    cadence.caps += 1
+                    cadence.lost += delta - 1.0 / 15.0
+                }
+            }
+            phase = "between"
+            loopStep = "loop-return"
         }
     }
 
@@ -83,11 +153,13 @@ private final class WalkingWatch: @unchecked Sendable {
         }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self else { return }
-            let snapshot = self.lock.withLock {
-                [self.phase, self.revision == start ? "steady" : "progress",
+            let (status, timing, now) = self.lock.withLock {
+                ([self.phase, self.revision == start ? "steady" : "progress",
                  self.reply == round ? "main-live" : "main-pending", self.lastSlow,
-                 self.loopStep, self.loopRevision == loopStart ? "loop-still" : "loop-moving"]
+                 self.loopStep, self.loopRevision == loopStart ? "loop-still" : "loop-moving"],
+                 self.cadence, ProcessInfo.processInfo.systemUptime)
             }
+            let snapshot = status + timing.labels(at: now)
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-watch.txt")
             try? snapshot.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
             // The 60 s receipt wait begins after the bounded launch command returns.
@@ -154,7 +226,6 @@ final class GameViewController: UIViewController {
     private var walkingWatch: WalkingWatch?
     private var walkingTicks = 0
     private var walkingClamps = 0
-    private var lastWalkingCallback: TimeInterval?
     private var captureEntered = false
     private var captureExited = false
     private var captureDamageReady = false
@@ -169,6 +240,7 @@ final class GameViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 #if DEBUG && targetEnvironment(simulator)
+        let viewStart = ProcessInfo.processInfo.systemUptime
         recordSimulatorCaptureCheckpoint("view-loaded")
 #endif
         view.backgroundColor = CityArt.color(0xA1DAF8)
@@ -208,13 +280,21 @@ final class GameViewController: UIViewController {
         recordSimulatorCaptureCheckpoint("initial-draw-finished")
 #endif
         refreshCompanionMarkers()
+#if DEBUG && targetEnvironment(simulator)
+        if captureStage == .walking {
+            walkingWatch = WalkingWatch(viewStart: viewStart)
+            walkingWatch?.sample()
+        }
+#endif
         updates = arView.scene.subscribe(to: SceneEvents.Update.self) { [weak self] event in
 #if DEBUG && targetEnvironment(simulator)
-            if self?.active == true { self?.walkingWatch?.enter("walk-callback") }
+            if self?.active == true, self?.walkingWatch?.tickStarted() == true {
+                self?.markWalking("walk-gap-1s")
+            }
 #endif
             self?.tick(frameDuration: event.deltaTime)
 #if DEBUG && targetEnvironment(simulator)
-            self?.walkingWatch?.tickReturned()
+            if let self { self.walkingWatch?.tickReturned(steps: self.walkingTicks, delta: event.deltaTime) }
 #endif
         }
     }
@@ -343,14 +423,7 @@ final class GameViewController: UIViewController {
 #if DEBUG && targetEnvironment(simulator)
         guard !captureFinished else { return }
         if captureStage == .walking {
-            if walkingWatch == nil {
-                walkingWatch = WalkingWatch()
-                walkingWatch?.sample()
-            }
-            let now = ProcessInfo.processInfo.systemUptime
             if resetClock && captureReportedFrame { markWalking("walk-reset-again") }
-            if !resetClock, let lastWalkingCallback, now - lastWalkingCallback >= 1 { markWalking("walk-gap-1s") }
-            lastWalkingCallback = now
         }
         defer {
             if captureFinished { walkingWatch = nil }

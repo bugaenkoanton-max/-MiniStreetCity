@@ -32,7 +32,7 @@ final class CityScene {
     private var streetWheels: [VehicleID: [StreetWheel]] = [:]
     private var streetWheelState: [VehicleID: (roll: Float, steering: Float)] = [:]
     private var streetPreviousPose: [VehicleID: CarState] = [:]
-    private var renderedRoadPose: [VehicleID: CarState] = [:]
+    private var renderedVehiclePose: [VehicleID: CarState] = [:]
     private var streetWheelRadii: [VehicleID: Float] = [.gelandewagen: 0.37, .lada: 0.33, .zhiguli: 0.31, .monsterJeep: 0.76, .bentley: 0.315, .ferrari: 0.31]
     private var companions: [CompanionID: Figure] = [:]
     private struct CompanionMotion {
@@ -348,17 +348,13 @@ final class CityScene {
         activeVisualVehicle = game.drivenVehicle
         for (id, entity) in vehicles {
             let vehicle = game.vehicle(id)
-            if id == .tank || id == .helicopter {
-                entity.position = world(vehicle.position, y: vehicle.altitude)
-                entity.orientation = orientation(vehicle.yaw)
-            } else {
-                let previous = renderedRoadPose[id]
-                let moved = previous?.position != vehicle.position || previous?.altitude != vehicle.altitude
-                let turned = previous?.yaw != vehicle.yaw
-                if moved { entity.position = world(vehicle.position, y: vehicle.altitude) }
-                if turned { entity.orientation = orientation(vehicle.yaw) }
-                if moved || turned { renderedRoadPose[id] = vehicle }
-            }
+            let previous = renderedVehiclePose[id]
+            let moved = previous?.position != vehicle.position || previous?.altitude != vehicle.altitude
+            let turned = previous?.yaw != vehicle.yaw
+            if moved { entity.position = world(vehicle.position, y: vehicle.altitude) }
+            // Damage offsets use yaw only, even if the preceding frame was pitched.
+            if turned || (id == .helicopter && flightPitch != 0) { entity.orientation = orientation(vehicle.yaw) }
+            if moved || turned { renderedVehiclePose[id] = vehicle }
             updateVehicleDamage(id: id, vehicle: vehicle, entity: entity, focus: game.player.position, delta: delta)
             if let radius = streetWheelRadii[id], let wheels = streetWheels[id] {
                 let prior = streetPreviousPose[id]
@@ -400,7 +396,9 @@ final class CityScene {
                 let running = game.drivenVehicle == .helicopter || vehicle.altitude > 0.05
                 let desiredPitch = vehicle.altitude > 0.25 ? max(-0.15, min(0.15, vehicle.speed / 150)) : 0
                 flightPitch += (desiredPitch - flightPitch) * min(1, delta * 4)
-                entity.orientation = orientation(vehicle.yaw) * simd_quatf(angle: -flightPitch, axis: [1,0,0])
+                if flightPitch != 0 {
+                    entity.orientation = orientation(vehicle.yaw) * simd_quatf(angle: -flightPitch, axis: [1,0,0])
+                }
                 rotorSpeed = VehicleVisualMotion.rotorSpeed(previous: rotorSpeed, running: running, delta: delta)
                 rotorAngle = (rotorAngle + rotorSpeed * delta).truncatingRemainder(dividingBy: 2 * .pi)
                 if renderedRotorAngle != rotorAngle {
@@ -850,7 +848,7 @@ final class CityScene {
         lastCarSteering = nil
         wheelRoll = 0
         streetPreviousPose.removeAll()
-        renderedRoadPose.removeAll()
+        renderedVehiclePose.removeAll()
         streetWheelState.removeAll()
         trackTravel = 0
         renderedTrackTravel = nil
