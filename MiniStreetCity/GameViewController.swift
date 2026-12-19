@@ -44,7 +44,7 @@ private final class WalkingWatch: @unchecked Sendable {
                 }
             }) else { return }
             observers.append(observer)
-            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes)
+            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode.commonModes)
         }
         observe(.beforeTimers, "loop-timers")
         observe(.beforeSources, "loop-sources")
