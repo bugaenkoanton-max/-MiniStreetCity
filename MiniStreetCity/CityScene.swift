@@ -383,13 +383,23 @@ final class CityScene {
                 tankBarrel?.position = tankBarrelRestPosition + [0, 0, tankKick * 0.19]
                 if renderedTrackTravel != trackTravel {
                     renderedTrackTravel = trackTravel
-                    for track in tankTracks {
-                        for (index,tread) in track.enumerated() {
+                    // The parents supply the lateral offset. Matching links share a local pose.
+                    func placeLinks(_ track: [Entity], paired: [Entity]? = nil) {
+                        for (index, tread) in track.enumerated() {
                             let pose = tankTrackPath?.pose(travel: trackTravel, index: index, count: track.count) ??
                                 VehicleVisualMotion.trackPose(travel: trackTravel, index: index, count: track.count)
-                            tread.position = [0,pose.y,pose.z]
-                            tread.orientation = simd_quatf(angle:pose.pitch,axis:[1,0,0])
+                            let position = SIMD3<Float>(0, pose.y, pose.z)
+                            let rotation = simd_quatf(angle: pose.pitch, axis: [1, 0, 0])
+                            tread.position = position
+                            tread.orientation = rotation
+                            paired?[index].position = position
+                            paired?[index].orientation = rotation
                         }
+                    }
+                    if tankTracks.count == 2, tankTracks[0].count == tankTracks[1].count {
+                        placeLinks(tankTracks[0], paired: tankTracks[1])
+                    } else {
+                        for track in tankTracks { placeLinks(track) }
                     }
                 }
             } else if id == .helicopter {

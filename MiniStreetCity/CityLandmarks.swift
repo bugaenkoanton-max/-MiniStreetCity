@@ -5,6 +5,9 @@ import simd
 
 @MainActor
 enum CityLandmarks {
+    // Both storefronts use the same lettering, with separate materials and transforms.
+    private static let shopSign = textMesh("МАГАЗИН")
+
     static func make() -> Entity {
         let landmarks = Entity()
         for (index, lot) in CityLayout.downtown.buildings.enumerated() where lot.landmark != nil {
@@ -37,9 +40,9 @@ enum CityLandmarks {
         root.addChild(CityArt.box([frontage, 0.67, 0.24], at: [0, 3.30, face], color: yellow))
         root.addChild(CityArt.box([6.75, 0.91, 0.12], at: [doorway + 1.2, 3.29, face + 0.14],
                                   color: 0xFFE271, glow: true))
-        addText("LIPTON", in: root, at: [doorway + 1.2, 3.29, face + 0.23],
+        addText(textMesh("LIPTON"), in: root, at: [doorway + 1.2, 3.29, face + 0.23],
                 size: [4.9, 0.66], tint: red)
-        addText("МАГАЗИН", in: root, at: [5.35, 3.28, face + 0.15], size: [4.05, 0.34], tint: 0x602E26)
+        addText(shopSign, in: root, at: [5.35, 3.28, face + 0.15], size: [4.05, 0.34], tint: 0x602E26)
 
         let canopyDepth: Float = 1.55
         for stripe in 0..<16 {
@@ -100,7 +103,7 @@ enum CityLandmarks {
                                   color: orange))
         root.addChild(CityArt.box([5.15, 1.11, 0.16], at: [-4.2, 4.02, canopyFront],
                                   color: teal, glow: true))
-        addText("АЗС", in: root, at: [-4.2, 4.02, canopyFront + 0.13], size: [3.0, 0.67], tint: 0xFFFFFF)
+        addText(textMesh("АЗС"), in: root, at: [-4.2, 4.02, canopyFront + 0.13], size: [3.0, 0.67], tint: 0xFFFFFF)
 
         for side: Float in [-1, 1] {
             let x = side * (canopyWidth / 2 - 0.45)
@@ -125,20 +128,23 @@ enum CityLandmarks {
         root.addChild(CityArt.box([3.52, 2.18, 0.17], at: [6.2, 1.10, face], color: teal))
         root.addChild(CityArt.box([3.21, 1.65, 0.07],
                                   at: [6.2, 1.28, face + 0.11], color: 0x6D9CB1))
-        addText("МАГАЗИН", in: root, at: [6.2, 2.50, face + 0.10], size: [2.95, 0.24], tint: 0x214F58)
+        addText(shopSign, in: root, at: [6.2, 2.50, face + 0.10], size: [2.95, 0.24], tint: 0x214F58)
         for x: Float in [-8.12, -4.12, -0.08, 3.95] {
             root.addChild(CityArt.box([0.075, 0.008, 2.82], at: [x, 0.058, face + 3.00],
                                       color: 0xE4DFD4))
         }
     }
 
-    private static func addText(
-        _ text: String, in root: Entity, at center: SIMD3<Float>,
-        size: SIMD2<Float>, tint: UInt32
-    ) {
-        let mesh = MeshResource.generateText(
+    private static func textMesh(_ text: String) -> MeshResource {
+        MeshResource.generateText(
             text, extrusionDepth: 0.035, font: .systemFont(ofSize: 1, weight: .heavy)
         )
+    }
+
+    private static func addText(
+        _ mesh: MeshResource, in root: Entity, at center: SIMD3<Float>,
+        size: SIMD2<Float>, tint: UInt32
+    ) {
         let bounds = mesh.bounds
         guard bounds.extents.x > 0, bounds.extents.y > 0 else { return }
         let scale = min(size.x / bounds.extents.x, size.y / bounds.extents.y)
