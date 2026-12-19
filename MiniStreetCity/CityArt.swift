@@ -71,7 +71,22 @@ enum CityArt {
         return marker
     }
 
+    private struct Surface: Hashable {
+        let tint: UInt32
+        let glow: Bool
+    }
+
+    // Reuse value materials across repeated primitives, keeping textured surfaces separate.
+    private static var primitiveMaterials: [Surface: any Material] = [:]
     private static func material(_ tint: UInt32, glow: Bool = false) -> any Material {
+        let key = Surface(tint: tint, glow: glow)
+        if let cached = primitiveMaterials[key] { return cached }
+        let value = makeMaterial(tint, glow: glow)
+        if primitiveMaterials.count < 256 { primitiveMaterials[key] = value }
+        return value
+    }
+
+    private static func makeMaterial(_ tint: UInt32, glow: Bool) -> any Material {
         if glow { return UnlitMaterial(color: color(tint)) }
         if [0x8FA7B0, 0x657D89, 0x465C68, 0x437C95, 0x6D9CB1, 0x8CB9CC, 0x567D91].contains(tint) {
             var glass = PhysicallyBasedMaterial()
@@ -576,11 +591,6 @@ enum CityArt {
 
     // Batch the static geometry by material so windows and road markings share draw calls.
     private final class CityMesh {
-        private struct Surface: Hashable {
-            let tint: UInt32
-            let glow: Bool
-        }
-
         private struct Geometry {
             var positions: [SIMD3<Float>] = []
             var normals: [SIMD3<Float>] = []

@@ -331,13 +331,16 @@ failed=0
 
 walking_progress="$container/tmp/ministreet-walking-checkpoints.txt"
 walking_watch="$container/tmp/ministreet-walking-watch.txt"
+walking_cutoff="$container/tmp/ministreet-walking-cutoff"
 
 walking_marked() {
     [[ "$walking_marks" == *$'\n'"$1"$'\n'* ]]
 }
 
 report_walking() {
-    local label gate watch= stack
+    local label gate watch= stack result=missing
+    # Latch the result before reading diagnostics. A receipt arriving during reporting is late.
+    if [[ -s "$receipt" ]]; then result=ready; elif [[ -e "$receipt" ]]; then result=empty; fi
     walking_marks=
     if [[ -f "$walking_progress" ]]; then
         walking_marks=$'\n'$(<"$walking_progress")$'\n'
@@ -358,15 +361,27 @@ report_walking() {
             printf 'Simulator walking: %s-unmet\n' "$gate" >&3
         fi
     done
-    if [[ ! -s "$receipt" ]]; then
+    if [[ "$result" != ready ]]; then
         if [[ ! -s "$walking_watch" ]]; then
             printf 'Simulator walking watch: unseen\n' >&3
-        elif [[ ! "$walking_watch" -nt "$scratch/watch-cutoff" ]]; then
-            printf 'Simulator walking watch: stale\n' >&3
         else
             watch=$'\n'$(<"$walking_watch")$'\n'
-            for label in awaiting-first steps-{0..13} caps-{0..13} \
-                 time-{load,first,inside,outside,tick,gap,draw,lost}-{lt100ms,ge100ms,ge1s,ge5s,ge15s,ge30s,ge45s,ge60s} \
+        fi
+        local measurements=(awaiting-first steps-{0..13} caps-{0..13}
+            time-{init,scene,load,first,inside,outside,tick,gap,draw,lost}-{lt100ms,ge100ms,ge1s,ge5s,ge15s,ge30s,ge45s,ge60s})
+        if [[ "$watch" != *$'\nafter-cutoff\n'* ]]; then
+            if [[ -n "$watch" ]]; then printf 'Simulator walking watch: stale\n' >&3; fi
+            for label in "${measurements[@]}"; do
+                if [[ "$watch" == *$'\n'"$label"$'\n'* ]]; then
+                    printf 'Simulator walking history: %s\n' "$label" >&3
+                fi
+                if walking_marked "$label"; then
+                    printf 'Simulator walking milestone: %s\n' "$label" >&3
+                fi
+            done
+            watch= # Never diagnose a current stall from historical liveness flags.
+        else
+            for label in "${measurements[@]}" \
                  progress steady between main-live main-pending walk-suspended walk-resumed \
                          loop-callback loop-exit loop-return loop-timers loop-sources loop-prewait loop-wait loop-wake loop-moving loop-still \
                          walk-callback walk-reset walk-reset-again walk-gap-1s walk-waiting walk-ready \
@@ -383,9 +398,9 @@ report_walking() {
     fi
     if walking_marked walk-write-failed; then
         printf 'Simulator walking: receipt-write-failed\n' >&3
-        [[ -s "$receipt" ]] || exit 1
-    elif [[ ! -s "$receipt" ]]; then
-        if [[ -e "$receipt" ]]; then
+        [[ "$result" == ready ]] || exit 1
+    elif [[ "$result" != ready ]]; then
+        if [[ "$result" == empty ]]; then
             printf 'Simulator walking: receipt-empty\n' >&3
         elif walking_marked walk-written; then
             printf 'Simulator walking: receipt-missing\n' >&3
@@ -440,7 +455,7 @@ for stage in "${stages[@]}"; do
     rm -f "$receipt" "$progress"
     launch_output="$output/$stage-launch.txt"
     if ((walking_smoke)); then
-        rm -f "$walking_progress" "$walking_watch"
+        rm -f "$walking_progress" "$walking_watch" "$walking_cutoff"
         launch_output=/dev/null
     fi
     last_app_checkpoint=
@@ -479,7 +494,7 @@ for stage in "${stages[@]}"; do
     limit=60
     if [[ "$stage" == collapse ]]; then limit=120; fi
     for ((second = 0; second < limit; second++)); do
-        if ((walking_smoke && second == limit - 7)); then touch "$scratch/watch-cutoff"; fi
+        if ((walking_smoke && second == limit - 7)); then touch "$walking_cutoff"; fi
         if [[ -s "$progress" ]]; then
             app_checkpoint=$(<"$progress")
             case "$app_checkpoint" in

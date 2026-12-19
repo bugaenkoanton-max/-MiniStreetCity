@@ -26,6 +26,7 @@ nonisolated func recordSimulatorCaptureCheckpoint(_ label: String) {
 // All shared state is locked. The probe never drives a frame.
 private final class WalkingWatch: @unchecked Sendable {
     static let checkpoints = DispatchQueue(label: "walking.checkpoints", qos: .utility)
+    private static let reports = DispatchQueue(label: "walking.reports", qos: .utility)
     private let lock = NSLock()
     private var phase = "awaiting-first"
     private var entered = ProcessInfo.processInfo.systemUptime
@@ -37,7 +38,9 @@ private final class WalkingWatch: @unchecked Sendable {
     private var loopRevision = 0
 
     private struct Cadence {
+        let controllerStart: TimeInterval
         let viewStart: TimeInterval
+        let sceneMS: Int
         let subscribed = ProcessInfo.processInfo.systemUptime
         var first: TimeInterval?
         var start: TimeInterval?
@@ -55,7 +58,9 @@ private final class WalkingWatch: @unchecked Sendable {
             }
             let tick = start.map { now - $0 } ?? 0
             let gap = end.map { now - $0 } ?? 0
-            return ["time-load-" + band(subscribed - viewStart), "time-first-" + band((first ?? now) - subscribed),
+            // Scene construction is a subset of load. Controller properties precede viewDidLoad.
+            return ["time-init-" + band(viewStart - controllerStart), "time-scene-" + band(Double(sceneMS) / 1000),
+                    "time-load-" + band(subscribed - viewStart), "time-first-" + band((first ?? now) - subscribed),
                     "time-inside-" + band(inside + tick), "time-outside-" + band(outside + gap),
                     "time-tick-" + band(max(longestTick, tick)), "time-gap-" + band(max(longestGap, gap)),
                     "time-draw-" + band(draw + (drawStart.map { now - $0 } ?? 0)),
@@ -64,8 +69,8 @@ private final class WalkingWatch: @unchecked Sendable {
     }
     private var cadence: Cadence
 
-    init(viewStart: TimeInterval) {
-        cadence = Cadence(viewStart: viewStart)
+    init(controllerStart: TimeInterval, viewStart: TimeInterval, sceneMS: Int) {
+        cadence = Cadence(controllerStart: controllerStart, viewStart: viewStart, sceneMS: sceneMS)
         // Bracket other beforeWaiting observers without requesting a frame or waking the loop.
         func observe(_ activity: CFRunLoopActivity, _ step: String, order: CFIndex = 0) {
             guard let observer = CFRunLoopObserverCreateWithHandler(nil, activity.rawValue, true, order, {
@@ -124,7 +129,7 @@ private final class WalkingWatch: @unchecked Sendable {
         }
     }
 
-    func tickReturned(steps: Int, delta: TimeInterval) {
+    func tickReturned() {
         let now = ProcessInfo.processInfo.systemUptime
         lock.withLock {
             guard let start = cadence.start else { return }
@@ -132,17 +137,26 @@ private final class WalkingWatch: @unchecked Sendable {
             cadence.longestTick = max(cadence.longestTick, now - start)
             cadence.start = nil
             cadence.end = now
-            // Clock resets and rejected callbacks do not advance the simulation.
-            if steps > cadence.steps {
-                cadence.steps = steps
-                if delta > 1.0 / 15.0 {
-                    cadence.caps += 1
-                    cadence.lost += delta - 1.0 / 15.0
-                }
-            }
             phase = "between"
             loopStep = "loop-return"
         }
+    }
+
+    // Count the step before taking its gate snapshot. Resets and rejected callbacks skip this.
+    func advanced(steps: Int, delta: TimeInterval) {
+        lock.withLock {
+            cadence.steps = steps
+            if delta > 1.0 / 15.0 {
+                cadence.caps += 1
+                cadence.lost += delta - 1.0 / 15.0
+            }
+        }
+    }
+
+    // Preserve timing at the last changed milestone even if the periodic writer stalls.
+    func milestone() -> @Sendable () -> [String] {
+        let (timing, now) = lock.withLock { (cadence, ProcessInfo.processInfo.systemUptime) }
+        return { timing.labels(at: now) }
     }
 
     func sample(_ round: Int = 1) {
@@ -153,15 +167,21 @@ private final class WalkingWatch: @unchecked Sendable {
         }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) { [weak self] in
             guard let self else { return }
+            let tmp = FileManager.default.temporaryDirectory
+            // Tag the measurement before sampling. An atomic rename can finish much later.
+            let afterCutoff = FileManager.default.fileExists(atPath: tmp.appendingPathComponent("ministreet-walking-cutoff").path)
             let (status, timing, now) = self.lock.withLock {
                 ([self.phase, self.revision == start ? "steady" : "progress",
                  self.reply == round ? "main-live" : "main-pending", self.lastSlow,
                  self.loopStep, self.loopRevision == loopStart ? "loop-still" : "loop-moving"],
                  self.cadence, ProcessInfo.processInfo.systemUptime)
             }
-            let snapshot = status + timing.labels(at: now)
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-watch.txt")
-            try? snapshot.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+            // Serialize at most 42 writes independently of the sampling interval.
+            Self.reports.async {
+                let snapshot = status + timing.labels(at: now) + (afterCutoff ? ["after-cutoff"] : [])
+                let file = tmp.appendingPathComponent("ministreet-walking-watch.txt")
+                try? snapshot.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+            }
             // The 60 s receipt wait begins after the bounded launch command returns.
             if round < 42 { self.sample(round + 1) }
         }
@@ -170,6 +190,9 @@ private final class WalkingWatch: @unchecked Sendable {
 #endif
 
 final class GameViewController: UIViewController {
+#if DEBUG && targetEnvironment(simulator)
+    private let controllerStart = ProcessInfo.processInfo.systemUptime
+#endif
     private let arView = ARView(frame: .zero, cameraMode: .nonAR, automaticallyConfigureSession: false)
     private let hud = CityHUD()
     private let gameAudio = GameAudio()
@@ -282,7 +305,7 @@ final class GameViewController: UIViewController {
         refreshCompanionMarkers()
 #if DEBUG && targetEnvironment(simulator)
         if captureStage == .walking {
-            walkingWatch = WalkingWatch(viewStart: viewStart)
+            walkingWatch = WalkingWatch(controllerStart: controllerStart, viewStart: viewStart, sceneMS: sceneSetupMilliseconds)
             walkingWatch?.sample()
         }
 #endif
@@ -294,7 +317,7 @@ final class GameViewController: UIViewController {
 #endif
             self?.tick(frameDuration: event.deltaTime)
 #if DEBUG && targetEnvironment(simulator)
-            if let self { self.walkingWatch?.tickReturned(steps: self.walkingTicks, delta: event.deltaTime) }
+            self?.walkingWatch?.tickReturned()
 #endif
         }
     }
@@ -547,6 +570,7 @@ final class GameViewController: UIViewController {
         if captureStage == .walking {
             walkingTicks += 1
             if frameDuration > 1.0 / 15.0 { walkingClamps += 1 }
+            walkingWatch?.advanced(steps: walkingTicks, delta: frameDuration)
         }
         if let captureStage { reportCaptureFrame(captureStage) }
 #endif
@@ -573,8 +597,10 @@ final class GameViewController: UIViewController {
         }
         // A bounded snapshot, not a history. Companions can stop again before timeout.
         if let checks { walkingChecks = checks }
-        let snapshot = (walkingCheckpoints + walkingChecks).joined(separator: "\n")
+        let labels = walkingCheckpoints + walkingChecks
+        let milestone = walkingWatch?.milestone()
         WalkingWatch.checkpoints.async {
+            let snapshot = (labels + (milestone?() ?? [])).joined(separator: "\n")
             let file = FileManager.default.temporaryDirectory.appendingPathComponent("ministreet-walking-checkpoints.txt")
             try? snapshot.write(to: file, atomically: true, encoding: .utf8)
         }
