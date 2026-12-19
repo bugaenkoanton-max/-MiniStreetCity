@@ -589,16 +589,26 @@ enum CityArt {
 
             mutating func face(center: SIMD3<Float>, u: SIMD3<Float>, v: SIMD3<Float>, normal: SIMD3<Float>) {
                 let start = UInt32(positions.count)
-                positions += [center - u - v, center + u - v, center + u + v, center - u + v]
-                normals += [normal, normal, normal, normal]
-                for p in positions.suffix(4) {
+                // Write straight into the batch instead of building three arrays per quad.
+                func vertex(_ p: SIMD3<Float>) {
+                    positions.append(p)
+                    normals.append(normal)
                     let plane: SIMD2<Float>
                     if abs(normal.y) > 0.5 { plane = [p.x, p.z] }
                     else if abs(normal.x) > 0.5 { plane = [p.z, p.y] }
                     else { plane = [p.x, p.y] }
                     uvs.append(plane)
                 }
-                indices += [start, start + 1, start + 2, start, start + 2, start + 3]
+                vertex(center - u - v)
+                vertex(center + u - v)
+                vertex(center + u + v)
+                vertex(center - u + v)
+                indices.append(start)
+                indices.append(start + 1)
+                indices.append(start + 2)
+                indices.append(start)
+                indices.append(start + 2)
+                indices.append(start + 3)
             }
 
             mutating func box(size: SIMD3<Float>, center: SIMD3<Float>) {

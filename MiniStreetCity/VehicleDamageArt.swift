@@ -30,10 +30,10 @@ final class VehicleDamageArt {
         let right: Entity
     }
     private var splitScuffs: [SplitScuffs] = []
-    private var appliedFront: VehicleDamage.Appearance?
-    private var appliedRear: VehicleDamage.Appearance?
-    private var appliedLeft: VehicleDamage.Appearance?
-    private var appliedRight: VehicleDamage.Appearance?
+    private var appliedFront: VehicleDamage.Appearance = .pristine
+    private var appliedRear: VehicleDamage.Appearance = .pristine
+    private var appliedLeft: VehicleDamage.Appearance = .pristine
+    private var appliedRight: VehicleDamage.Appearance = .pristine
     private(set) var level: VehicleDamage.Appearance = .pristine
     var partCount: Int { parts.count }
     var hasPaint: Bool { parts.contains { $0.kind == .paint } }
@@ -143,11 +143,12 @@ final class VehicleDamageArt {
 
     func apply(condition: Int, panels: VehicleDamage.Panels? = nil) {
         let target = VehicleDamage.appearance(condition: condition)
-        let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) }
-        let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) }
+        // Cache the rendered bands. A reset without panels and the first intact draw look identical.
+        let front = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .front)) } ?? target
+        let rear = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .rear)) } ?? target
         // A pane can go from clear to fogged while its side scuffs stay visible.
-        let left = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .left)) }
-        let right = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .right)) }
+        let left = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .left)) } ?? target
+        let right = panels.map { VehicleDamage.appearance(condition: $0.condition(for: .right)) } ?? target
         guard target != level || front != appliedFront || rear != appliedRear ||
               left != appliedLeft || right != appliedRight else {
             return
@@ -168,12 +169,12 @@ final class VehicleDamageArt {
             part.entity.isEnabled = part.originalEnabled
             if let model = part.originalModel { part.entity.components.set(model) }
             let rank: Int
-            if part.kind == .bumper, let front, let rear {
+            if part.kind == .bumper {
                 let sign = part.originalTransform.translation.z
                 let name = part.entity.name.lowercased()
                 let isFront = name.hasSuffix("-front") || (!name.hasSuffix("-rear") && sign < 0)
                 rank = (isFront ? front : rear).rawValue
-            } else if part.kind == .crack, let front {
+            } else if part.kind == .crack {
                 // Crack overlays are authored on the front windshield.
                 rank = front.rawValue
             } else if let panel = part.panel, let panels {

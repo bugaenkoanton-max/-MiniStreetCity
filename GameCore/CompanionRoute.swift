@@ -42,7 +42,9 @@ struct CompanionRoute: Sendable {
     }
 
     func canTravel(from origin: SIMD2<Float>, to target: SIMD2<Float>, blockedBy cars: [SIMD2<Float>]) -> Bool {
-        Self.clearBuildings(from: origin, to: target, in: layout) && Self.clearCars(from: origin, to: target, cars: cars)
+        layout.isClear(at: target, radius: Self.radius) &&
+            Self.clearBuildings(from: origin, to: target, in: layout) &&
+            Self.clearCars(from: origin, to: target, cars: cars)
     }
 
     func waypoint(from origin: SIMD2<Float>, to target: SIMD2<Float>, blockedBy cars: [SIMD2<Float>]) -> SIMD2<Float>? {
@@ -55,6 +57,10 @@ struct CompanionRoute: Sendable {
                 if layout.isClear(at: point, radius: Self.radius) { points.append(point) }
             }
         }
+        // The direct path failed. Any remaining route needs a final edge from
+        // a corner or car waypoint. A rounded corner can be clear for standing
+        // but unreachable by the padded segment test. Avoid searching the entire graph.
+        guard points.contains(where: { canTravel(from: $0, to: target, blockedBy: cars) }) else { return nil }
         let startIndex = points.count
         points.append(origin)
         let endIndex = points.count
@@ -106,8 +112,8 @@ struct CompanionRoute: Sendable {
         return best
     }
 
+    // Corners passed a stricter clearance test at creation. Dynamic targets are checked by canTravel.
     private static func clearBuildings(from origin: SIMD2<Float>, to target: SIMD2<Float>, in layout: CityLayout) -> Bool {
-        guard layout.isClear(at: target, radius: radius) else { return false }
         let offset = target - origin
         let distance = length(offset)
         if distance <= 0.001 { return true }
