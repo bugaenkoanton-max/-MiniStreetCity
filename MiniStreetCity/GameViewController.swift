@@ -239,6 +239,7 @@ final class GameViewController: UIViewController {
         }
     }
 
+    private static let walkingCamera: (yaw: Float, pitch: Float) = (2.58, 0.25)
     private let captureStage = ProcessInfo.processInfo.environment["MINISTREET_CAPTURE"].flatMap(CaptureStage.init(rawValue:))
     private var captureElapsed: Float = 0
     private var captureDrivingElapsed: Float = 0
@@ -301,7 +302,12 @@ final class GameViewController: UIViewController {
         NSLog("MiniStreetCity scene setup: %d ms; %@",sceneSetupMilliseconds,city.startupProfile)
         connectHUD()
         refreshHUD()
-        city.draw(game, yaw: cameraYaw, pitch: cameraPitch, delta: 0)
+        var initialCamera = (yaw: cameraYaw, pitch: cameraPitch)
+#if DEBUG && targetEnvironment(simulator)
+        // Seed city LOD from the walking shot without rotating the input camera.
+        if captureStage == .walking { initialCamera = Self.walkingCamera }
+#endif
+        city.draw(game, yaw: initialCamera.yaw, pitch: initialCamera.pitch, delta: 0)
 #if DEBUG && targetEnvironment(simulator)
         recordSimulatorCaptureCheckpoint("initial-draw-finished")
 #endif
@@ -489,7 +495,7 @@ final class GameViewController: UIViewController {
         if let captureStage {
             advanceCapture(captureStage, delta: delta)
             switch captureStage {
-            case .walking, .boss, .collapse: (renderYaw, renderPitch) = (2.58, 0.25)
+            case .walking, .boss, .collapse: (renderYaw, renderPitch) = Self.walkingCamera
             case .gclass, .lada, .zhiguli, .monsterJeep:
                 (renderYaw, renderPitch) = (game.vehicle(captureStage.inspectedVehicle).yaw + 2.36, 0.28)
             case .parked, .damage: (renderYaw, renderPitch) = (2.30, 0.39)
