@@ -60,7 +60,10 @@ final class HumanAnimation {
             playback = controller
             pose = next
         }
-        playback?.speed = next.playbackRate(speed: walkingSpeed, height: height)
+        if let playback {
+            let rate = next.playbackRate(speed: walkingSpeed, height: height)
+            if playback.speed != rate { playback.speed = rate }
+        }
     }
 
     func startBoarding(entering: Bool) {

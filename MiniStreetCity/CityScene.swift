@@ -1293,8 +1293,9 @@ private final class Figure {
         allowsBoardingAnimation: Bool, delta: Float, phase: Float
     ) {
         let seated = human != nil && seat != nil
-        root.isEnabled = !hiddenInOtherVehicle || seated
-        guard root.isEnabled else {
+        let visible = !hiddenInOtherVehicle || seated
+        if root.isEnabled != visible { root.isEnabled = visible }
+        guard visible else {
             resetPlacement()
             return
         }
@@ -1356,14 +1357,16 @@ private final class Figure {
             root.position = fromPosition + (target - fromPosition) * weight
             root.orientation = simd_slerp(fromOrientation, rotation, weight)
         } else {
-            root.position = target
+            let current = root.transform
+            if current.translation != target { root.position = target }
             if human != nil, !seated, delta > 0 {
-                root.orientation = simd_slerp(root.orientation, rotation, min(1, delta * 12))
+                root.orientation = simd_slerp(current.rotation, rotation, min(1, delta * 12))
             } else {
                 root.orientation = rotation
             }
         }
-        shadow.isEnabled = !seated && human == nil
+        let showShadow = !seated && human == nil
+        if shadow.isEnabled != showShadow { shadow.isEnabled = showShadow }
         if let human {
             human.update(walkingSpeed: walkingSpeed, height: humanHeight, seated: seated)
         } else {
