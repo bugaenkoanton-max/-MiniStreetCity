@@ -1,0 +1,84 @@
+name: Mini Street City encrypted iPhone build 89
+on:
+  push:
+    branches: [build/ipa-89-c80342c]
+    paths: [.github/workflows/owner-ipa.yml]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    if: github.repository == 'bugaenkoanton-max/-MiniStreetCity' && github.event.repository.private == false
+    runs-on: macos-26
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      CM_BRANCH: realitykit-realism-0.6.0
+      CM_COMMIT: c80342c05dbffa08566ef7d994b00fe85edf8f33
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CM_COMMIT }}
+          persist-credentials: false
+      - name: Check SDK and game revision
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CM_COMMIT"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 --version
+      - name: Run gameplay tests
+        run: |
+          set -eo pipefail
+          swift test --scratch-path "$RUNNER_TEMP/core" 2>&1 | tee "$RUNNER_TEMP/tests.log" | tail -20
+      - name: Run the project's unsigned-device-candidate script
+        run: |
+          set -euo pipefail
+          export CM_BUILD_DIR="$GITHUB_WORKSPACE"
+          python3 - <<'PY'
+          from pathlib import Path
+          from textwrap import dedent
+          import subprocess
+          block = Path('codemagic.yaml').read_text().split('\n  unsigned-device-candidate:\n', 1)[1]
+          script = dedent(block.split('        script: |\n', 1)[1].split('\n    artifacts:', 1)[0])
+          subprocess.run(['bash', '-ec', script], check=True)
+          PY
+      - name: Encrypt validated IPA for private delivery
+        run: |
+          set -euo pipefail
+          cat >"$RUNNER_TEMP/recipient.crt" <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEJTCCAo2gAwIBAgIUQEbpcRAXfEds8Kd37iQxkWTyuvswDQYJKoZIhvcNAQEL
+          BQAwIjEgMB4GA1UEAwwXTWluaVN0cmVldENpdHkgYnVpbGQgODkwHhcNMjYxMjIw
+          MTYwMTQ2WhcNMjYxMjIzMTYwMTQ2WjAiMSAwHgYDVQQDDBdNaW5pU3RyZWV0Q2l0
+          eSBidWlsZCA4OTCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCCAYoCggGBAMuYnAu9
+          zYJmb/Z2EoiJt6iLDFDsyEJ1wwa9ZgLmJ44Xfn12k78FgJ7YnQo0uTaLdv4t09hk
+          1Gxsl70AjXzaW2YP32VzfCwNvyrVV9+/80KV9twrgwcPDlWLhRopoE7TDGPgldMZ
+          WsOt4Qn+Ee+icrbSr3PB+cqoO7IhyKbR2ku1wfMyg7bcxFMgUFw/eDkqkDyKV0e6
+          M2XZITraUfhDQjBlZbdSWcy/IY/rQWCUtIR0X030ibbyIHHayhwOLwDis0f35xhC
+          zyYEqDqSDlNzL3glrgxO5b1cYrdlxdDyMpn5+8apDCNxW12uKSdajqG+DNpQtgVG
+          Exhe8enWrQKX6sYlIoeDGh6YF57RQXvNc+0+1PbK5RzNeAwHxMYiPuJoXIm+L5xX
+          B0mKNNgvXwOhSstLz4SFfOxo8huvzjCjBu+78R6RdIhdV0wGhAuzpfyCW1LBDEMa
+          k8gLBbVRhN9LbA8BtbtZh7mFgCg1gx55dugr8Q1V0gkT36BD9vwy6+TDeQIDAQAB
+          o1MwUTAdBgNVHQ4EFgQUYHk37DCp96D9auxHBbPwZ6jKLrYwHwYDVR0jBBgwFoAU
+          YHk37DCp96D9auxHBbPwZ6jKLrYwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0B
+          AQsFAAOCAYEAs/42xDLFfrZJx+HXd4+ZLgHaD5iKQZ6cnEqJ5IMmIo5PGyHxFRjk
+          mVWLVmzwU+pLxdAd+PCXS1aHgkfatWg+3322tuGzdT8zAqnPhlOiL9lDTyKlFTMX
+          QjJ/RYd1WhDAEg6OQkuNnO3LV2AWPi7u318fsF2vkuQ4VQobP6iDKsLP2t66+UHN
+          eiiQL9hdNyie8OUjjc0jIZ85+bIpi5IuwBFvUVICcO5pTo7fGwRYaAhudEiH04BK
+          f9qlwMvSkW/l0SPWf1m7sWovm5d1drInJN9Jq/hx1tpvabRjXNAkv+5nTyD4cPbT
+          sBGUewRtCKLuZEcarfeq9xm9uuRCOcuquej2RUgQAV3GCTR7kroP2BdzR+Tr1pC2
+          jNLhP0NETJApDf9/sogf+9ylkSs67Iujwe0NA+CU2QREoy0Lr+sfANMwKySgHll4
+          /Q64wiT2GljD8JzlVZm0reIFe1PGjV2S8ZdThn94SSECU+0PLu+0EN0ObEETNpGj
+          nQtvaMj2axQs
+          -----END CERTIFICATE-----
+          CERT
+          openssl smime -encrypt -binary -aes256 -outform DER \
+            -in .private-device-candidate/MiniStreetCity-unsigned.ipa \
+            -out "$RUNNER_TEMP/owner.ipa.enc" "$RUNNER_TEMP/recipient.crt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-iphone-89
+          path: ${{ runner.temp }}/owner.ipa.enc
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
