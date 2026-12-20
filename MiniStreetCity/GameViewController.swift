@@ -262,9 +262,10 @@ final class GameViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        let firstLoad = updates == nil
 #if DEBUG && targetEnvironment(simulator)
         let viewStart = ProcessInfo.processInfo.systemUptime
-        recordSimulatorCaptureCheckpoint("view-loaded")
+        if firstLoad { recordSimulatorCaptureCheckpoint("view-loaded") }
 #endif
         view.backgroundColor = CityArt.color(0xA1DAF8)
         for layer in [arView as UIView, companionMarkers, hud] {
@@ -279,6 +280,8 @@ final class GameViewController: UIViewController {
         }
 
         installVersionLabel()
+        // Reloading the controller's view reattaches the same ARView, city and subscription.
+        guard firstLoad else { return }
 #if DEBUG && targetEnvironment(simulator)
         if let captureStage {
             NSLog("MiniStreetCity capture startup: %@", captureStage.rawValue)
