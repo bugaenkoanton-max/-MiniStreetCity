@@ -47,7 +47,8 @@ final class HumanAnimation {
     func update(walkingSpeed: Float, height: Float, seated: Bool) {
         let next: CharacterPose = seated ? .seated : .onFoot(speed: walkingSpeed, previous: pose)
         if next != pose, let clip = clips[next] {
-            let strideTime = playback.flatMap { next.timeMatchingStride(of: pose, at: $0.time) }
+            let changesGait = (pose == .walk && next == .run) || (pose == .run && next == .walk)
+            let strideTime = changesGait ? playback.flatMap { next.timeMatchingStride(of: pose, at: $0.time) } : nil
             let controller = animator.playAnimation(clip, transitionDuration: pose == nil ? 0 : 0.22)
             if let strideTime {
                 controller.time = strideTime
