@@ -205,7 +205,8 @@ final class GameViewController: UIViewController {
     private var fireHeld = false
     private var firePressed = false
     private var interactPressed = false
-    private var active = true
+    // The window can be visible before sceneDidBecomeActive.
+    private var active = false
     private var resetClock = true
     private var cameraYaw: Float = 0
     private var cameraPitch: Float = 0.28
@@ -365,7 +366,7 @@ final class GameViewController: UIViewController {
 
     func resumeGame() {
 #if DEBUG && targetEnvironment(simulator)
-        if !active { markWalking("walk-resumed") }
+        if !active, walkingCheckpoints.contains("walk-suspended") { markWalking("walk-resumed") }
 #endif
         resetClock = true
         active = true
