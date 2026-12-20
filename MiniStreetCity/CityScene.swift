@@ -16,8 +16,10 @@ final class CityScene {
     private var usesClearSky = false
     private var seatAnchors: [VehicleSeat: Entity] = [:]
     private var carWheels: [(pivot: VehiclePivot, front: Bool)] = []
-    private var leftDoor: VehiclePivot?
-    private var rightDoor: VehiclePivot?
+    private var leftDoor: VehiclePivot? { didSet { lastLeftOpenness = nil } }
+    private var rightDoor: VehiclePivot? { didSet { lastRightOpenness = nil } }
+    private var lastLeftOpenness: Float?
+    private var lastRightOpenness: Float?
     private var wheelRadius: Float = 0.331
     private var wheelRoll: Float = 0
     private var lastCarPosition: SIMD2<Float>?
@@ -469,12 +471,17 @@ final class CityScene {
 
         // The long front doors need their full swing to clear the actor's step.
         let maximumDoorSwing: Float = 1.27
-        let leftSwing = simd_quatf(angle: -actor.doorOpenness * maximumDoorSwing, axis: [0, 1, 0])
-        let rightSwing = simd_quatf(
-            angle: (companions[.tolik]?.doorOpenness ?? 0) * maximumDoorSwing, axis: [0, 1, 0]
-        )
-        leftDoor?.rotate(leftSwing, relativeTo: car)
-        rightDoor?.rotate(rightSwing, relativeTo: car)
+        // Both hinges inherit the car's motion. Only their individual swings change relative to it.
+        let left = actor.doorOpenness
+        if let leftDoor, left != lastLeftOpenness {
+            leftDoor.rotate(simd_quatf(angle: -left * maximumDoorSwing, axis: [0, 1, 0]), relativeTo: car)
+            lastLeftOpenness = left
+        }
+        let right = companions[.tolik]?.doorOpenness ?? 0
+        if let rightDoor, right != lastRightOpenness {
+            rightDoor.rotate(simd_quatf(angle: right * maximumDoorSwing, axis: [0, 1, 0]), relativeTo: car)
+            lastRightOpenness = right
+        }
 
         let surviving = Set(game.enemies.map(\.id))
         for id in robots.keys.filter({ !surviving.contains($0) }) {
@@ -871,6 +878,8 @@ final class CityScene {
         recoil = 0
         actor.resetForMission()
         companions.values.forEach { $0.resetForMission() }
+        lastLeftOpenness = nil
+        lastRightOpenness = nil
         cameraFocus = nil
         cameraDriveProgress = nil
         cameraClearFraction = nil
